@@ -4,6 +4,8 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { useLicense } from "../hooks/useLicense";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { murabahaReport } from "../lib/calculatorReports";
 
 type Installment = {
   month: number;
@@ -88,6 +90,20 @@ export default function MurabahaCalculator() {
       const reason = cause instanceof Error ? cause.message : "browser storage is unavailable";
       setError(`Calculation completed, but could not be saved to local history: ${reason}`);
     }
+  }
+
+  function getReportData(): ReportData | null {
+    if (!hasValidInputs) return null;
+    return murabahaReport(
+      { assetCost: cost, profitRate: rate, tenureMonths: tenure, downPayment: down },
+      { totalPayable, monthlyInstallment, profitAmount, profitRatio, amortizationSchedule: installments },
+    );
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Murabaha values before exporting a PDF.");
+    await downloadReport(data);
   }
 
   const maxPayment = Math.max(...installments.map((item) => item.payment), 0);
@@ -222,6 +238,7 @@ export default function MurabahaCalculator() {
       )}
       <SaveCalculationButton
         calculatorType="Murabaha"
+        onExportPdf={exportReport}
         disabled={!hasValidInputs}
         inputs={{ assetCost: cost, profitRate: rate, tenureMonths: tenure, downPayment: down }}
         results={{ totalPayable, monthlyInstallment, profitAmount, profitRatio, amortizationSchedule: installments }}
@@ -229,6 +246,7 @@ export default function MurabahaCalculator() {
       {hasCalculated && hasValidInputs ? (
         <ActionBar
           dealType="Murabaha"
+          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={{ assetCost: cost, profitRate: rate, tenureMonths: tenure, downPayment: down }}
           results={{ totalPayable, monthlyInstallment, monthlyPayment: monthlyInstallment, profitAmount, totalProfit: profitAmount, profitRatio, amortizationSchedule: installments }}

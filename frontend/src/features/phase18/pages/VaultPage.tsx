@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { useVault, type VaultDeal } from "../hooks/useVault";
 import { generateDealPDF, generateComparisonPdf } from "../utils/pdfGenerator";
 import { exportDealsToCSV } from "../../../lib/excelGenerator";
+import { calculatorReportFor } from "../../../lib/calculatorReports";
+import { downloadReport } from "../../../lib/pdfReport";
 
 type VaultFilter = "All" | "Debt" | "Equity" | "Social";
 type VaultSort = "newest" | "amount";
@@ -61,7 +63,9 @@ export default function VaultPage() {
     setActionError(null);
     setStatus(null);
     try {
-      await generateDealPDF({ title: deal.title, inputs: deal.inputs, results: deal.results });
+      const report = calculatorReportFor(deal.calculator_type, deal.inputs, deal.results);
+      if (report) await downloadReport(report);
+      else await generateDealPDF({ title: deal.title, inputs: deal.inputs, results: deal.results });
     } catch (cause) {
       reportActionError(cause, "Unable to export this deal as a PDF.");
     }
