@@ -4,6 +4,8 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import { useLicense } from "../hooks/useLicense";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { ijaraReport } from "../lib/calculatorReports";
 
 type Inputs = {
   propertyPrice: string;
@@ -183,6 +185,26 @@ export default function IjaraCalculator() {
     }
   }
 
+  function getReportData(): ReportData | null {
+    if (!valid) return null;
+    return ijaraReport(
+      {
+        propertyPrice,
+        downPaymentPercent,
+        ijaraRate: rate,
+        leaseTermYears: termYears,
+        residualValuePercent: residualPercent,
+      },
+      { monthlyPayment, totalPaid, totalRent, downAmount, financed, residualValue, amortizationSchedule: rows },
+    );
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Ijara values before exporting a PDF.");
+    await downloadReport(data);
+  }
+
   const fields: { key: keyof Inputs; label: string; suffix?: string; min: number; max?: number; step: string }[] = [
     { key: "propertyPrice", label: "Property Price", min: 0.01, step: "0.01" },
     { key: "downPaymentPercent", label: "Down Payment", suffix: "%", min: 0, max: 100, step: "0.01" },
@@ -329,6 +351,7 @@ export default function IjaraCalculator() {
       )}
       <SaveCalculationButton
         calculatorType="Ijara"
+        onExportPdf={exportReport}
         disabled={!valid}
         inputs={{
           propertyPrice,
@@ -342,6 +365,7 @@ export default function IjaraCalculator() {
       {valid && hasCalculated ? (
         <ActionBar
           dealType="Ijara"
+          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={{
             propertyPrice,

@@ -57,8 +57,48 @@ export function murabahaReport(inputs: Values, results: Values): ReportData {
   };
 }
 
+export function ijaraReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Ijara Lease-to-Own Report",
+    subtitle: "The bank owns the property and leases it to you; each payment is rent plus an equity purchase.",
+    inputs: [
+      { label: "Property price", value: inputs.propertyPrice, format: "money" },
+      { label: "Down payment", value: inputs.downPaymentPercent, format: "percent" },
+      { label: "Ijara rate p.a.", value: inputs.ijaraRate, format: "percent" },
+      { label: "Lease term", value: inputs.leaseTermYears, format: "number", decimals: 0, suffix: " yrs" },
+      { label: "Residual value", value: inputs.residualValuePercent, format: "percent" },
+    ],
+    results: [
+      { label: "Monthly Ijara payment (rent + equity)", value: results.monthlyPayment, format: "money" },
+      { label: "Total paid (incl. down payment)", value: results.totalPaid, format: "money" },
+      { label: "Total rent", value: results.totalRent, format: "money" },
+      { label: "Down payment amount", value: results.downAmount, format: "money" },
+      { label: "Financed amount", value: results.financed, format: "money" },
+      { label: "Residual value (informational, not in total paid)", value: results.residualValue, format: "money" },
+    ],
+    tables: [
+      {
+        title: "Monthly rent and equity schedule",
+        columns: [
+          { key: "year", label: "Year", format: "number", decimals: 0 },
+          { key: "month", label: "Month", format: "number", decimals: 0 },
+          { key: "monthlyPayment", label: "Monthly payment", format: "money" },
+          { key: "rent", label: "Rent portion", format: "money" },
+          { key: "equity", label: "Equity built", format: "money" },
+          { key: "cumulativeEquity", label: "Cumulative equity", format: "money" },
+          { key: "remainingFinanced", label: "Remaining financed", format: "money" },
+        ],
+        rows: scheduleRows(results.amortizationSchedule),
+        minRowsOnPage: 10,
+      },
+    ],
+    fileName: fileName("ijara"),
+  };
+}
+
 const BUILDERS: Record<string, ReportBuilder> = {
   Murabaha: murabahaReport,
+  Ijara: ijaraReport,
 };
 
 /** Report data for a saved Vault deal, or null when its calculator has no builder yet. */
