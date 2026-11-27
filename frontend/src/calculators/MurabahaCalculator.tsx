@@ -5,7 +5,7 @@ import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { useLicense } from "../hooks/useLicense";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
-import { csvFileName, downloadCsv } from "../lib/csvExport";
+import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { murabahaReport } from "../lib/calculatorReports";
 
@@ -105,7 +105,7 @@ export default function MurabahaCalculator() {
   function exportCsv() {
     const data = getReportData();
     if (!data) throw new Error("Enter valid Murabaha values before exporting a CSV.");
-    downloadCsv(data, csvFileName("murabaha"));
+    downloadCsv(data, "murabaha");
   }
 
   async function exportXlsx() {

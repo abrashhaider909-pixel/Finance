@@ -5,7 +5,7 @@ import { generateDealPDF, generateComparisonPdf } from "../utils/pdfGenerator";
 import { exportDealsToCSV } from "../../../lib/excelGenerator";
 import { calculatorReportFor, hasCalculatorReport } from "../../../lib/calculatorReports";
 import { downloadReport } from "../../../lib/pdfReport";
-import { csvFileName, downloadCsv } from "../../../lib/csvExport";
+import { downloadCsv } from "../../../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../../../lib/xlsxExport";
 
 type VaultFilter = "All" | "Debt" | "Equity" | "Social";
@@ -80,7 +80,7 @@ export default function VaultPage() {
     try {
       const report = calculatorReportFor(deal.calculator_type, deal.inputs, deal.results);
       if (!report) throw new Error("CSV export is not available for this calculator.");
-      downloadCsv(report, csvFileName(deal.calculator_type));
+      downloadCsv(report, deal.calculator_type);
     } catch (cause) {
       reportActionError(cause, "Unable to export this deal as a CSV.");
     }

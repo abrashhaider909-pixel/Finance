@@ -4,7 +4,7 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
-import { csvFileName, downloadCsv } from "../lib/csvExport";
+import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { musharakaReport } from "../lib/calculatorReports";
 
@@ -177,7 +177,7 @@ export default function MusharakaCalculator() {
   function exportCsv() {
     const data = getReportData();
     if (!data) throw new Error("Enter valid Musharaka values before exporting a CSV.");
-    downloadCsv(data, csvFileName("musharaka"));
+    downloadCsv(data, "musharaka");
   }
 
   async function exportXlsx() {

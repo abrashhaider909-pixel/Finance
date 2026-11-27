@@ -3,7 +3,7 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
-import { csvFileName, downloadCsv } from "../lib/csvExport";
+import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { mudarabaReport } from "../lib/calculatorReports";
 
@@ -49,7 +49,7 @@ export default function MudarabaCalculator() {
   function exportCsv() {
     const data = getReportData();
     if (!data) throw new Error("Calculate the allocation before exporting a CSV.");
-    downloadCsv(data, csvFileName("mudaraba"));
+    downloadCsv(data, "mudaraba");
   }
 
   async function exportXlsx() {

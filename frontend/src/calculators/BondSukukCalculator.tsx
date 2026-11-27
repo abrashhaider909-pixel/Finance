@@ -10,7 +10,7 @@ import { apiFetch, isOfflineResponse } from "../api/config";
 import { priceInstrument, type PricingResult } from "../lib/pricingEngine";
 import ProSensitivityPanel, { type ProAudit } from "../components/ProSensitivityPanel";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
-import { csvFileName, downloadCsv } from "../lib/csvExport";
+import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 
 type Kind = "bond" | "sukuk";
@@ -315,7 +315,7 @@ export default function App() {
   function exportCsv() {
     const data = getReportData();
     if (!data) throw new Error("Price an instrument before exporting a CSV.");
-    downloadCsv(data, csvFileName("bond-sukuk"));
+    downloadCsv(data, "bond-sukuk");
   }
 
   async function exportXlsx() {
