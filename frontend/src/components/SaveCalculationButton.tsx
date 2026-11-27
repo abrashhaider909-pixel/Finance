@@ -8,6 +8,8 @@ type Props = {
   inputs: Record<string, unknown>;
   results: Record<string, unknown>;
   disabled?: boolean;
+  /** Optional override for the Export PDF button. Defaults to window.print(). */
+  onExportPdf?: () => Promise<void>;
 };
 
 function displayLabel(key: string): string {
@@ -27,12 +29,30 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export default function SaveCalculationButton({ calculatorType, inputs, results, disabled = false }: Props) {
+export default function SaveCalculationButton({ calculatorType, inputs, results, disabled = false, onExportPdf }: Props) {
   const { user, loading: authLoading } = useAuth();
   const { saveCalculation } = useSavedCalculations({ autoFetch: false });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExportPdf() {
+    if (!onExportPdf) {
+      window.print();
+      return;
+    }
+    setExporting(true);
+    setMessage(null);
+    setError(null);
+    try {
+      await onExportPdf();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to export this calculation as a PDF.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function handleSave() {
     setSaving(true);
@@ -67,8 +87,8 @@ export default function SaveCalculationButton({ calculatorType, inputs, results,
             {authLoading ? "Checking session…" : "Login to Save"}
           </Link>
         )}
-        <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => window.print()} disabled={disabled}>
-          Export PDF
+        <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleExportPdf()} disabled={disabled || exporting}>
+          {exporting ? "Preparing PDF…" : "Export PDF"}
         </button>
         {message ? <span className="save-success" role="status">{message}</span> : null}
         {error ? <span className="page-error save-error" role="alert">{error}</span> : null}

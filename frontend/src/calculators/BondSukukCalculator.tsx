@@ -8,7 +8,8 @@ import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { apiFetch, isOfflineResponse } from "../api/config";
 import { priceInstrument, type PricingResult } from "../lib/pricingEngine";
-import ProSensitivityPanel from "../components/ProSensitivityPanel";
+import ProSensitivityPanel, { type ProAudit } from "../components/ProSensitivityPanel";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
 
 type Kind = "bond" | "sukuk";
 
@@ -36,6 +37,10 @@ type Comparison = {
 const fmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmt4 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const fmtPct = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const FREQUENCY_LABELS: Record<number, string> = { 1: "Annual", 2: "Semiannual", 4: "Quarterly", 12: "Monthly" };
+
+type PricedInputs = { face: number; coupon: number; yield: number; years: number; freq: number };
+
 const dateFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "2-digit" });
 
 function buildMonthlyCashflows(face: number, coupon: number, years: number): MonthlyCashflow[] {
@@ -75,6 +80,10 @@ export default function App() {
   const [pricedKind, setPricedKind] = useState<Kind>("bond");
   const [curveHint, setCurveHint] = useState<string>("");
   const [offlineMessage, setOfflineMessage] = useState<string | null>(null);
+  // Snapshot of the inputs behind `result`, so the PDF matches what was priced
+  // even if the form has been edited since.
+  const [pricedInputs, setPricedInputs] = useState<PricedInputs | null>(null);
+  const [proAudit, setProAudit] = useState<ProAudit | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -115,6 +124,7 @@ export default function App() {
       const monthlyCashflows = buildMonthlyCashflows(body.face, body.coupon, body.years);
       setResult(kind === "bond" ? bond : sukuk);
       setPricedKind(kind);
+      setPricedInputs(body);
       setCashflows(monthlyCashflows);
       setComparison({
         bond,
@@ -200,6 +210,118 @@ export default function App() {
     link.download = "bond-sukuk-cashflows.csv";
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function getReportData(): ReportData | null {
+    if (!result || !pricedInputs) return null;
+    const isSukuk = pricedKind === "sukuk";
+    const instrumentLabel = isSukuk ? "Ijara Sukuk" : "Bond";
+    const incomeLabel = isSukuk ? "Rental" : "Coupon";
+    // Only attach the audit record if it was computed for exactly these inputs.
+    const audit =
+      proAudit &&
+      proAudit.inputs.face === pricedInputs.face &&
+      proAudit.inputs.coupon === pricedInputs.coupon &&
+      proAudit.inputs.yieldRate === pricedInputs.yield &&
+      proAudit.inputs.years === pricedInputs.years &&
+      proAudit.inputs.freq === pricedInputs.freq
+        ? proAudit
+        : null;
+
+    const tables: NonNullable<ReportData["tables"]> = [
+      {
+        title: "Cash-flow schedule",
+        note: `All ${result.cashflows.length} periods, discounted at the quoted yield.`,
+        columns: [
+          { key: "period", label: "Period", format: "number", decimals: 0 },
+          { key: "time_years", label: "Time (yrs)", format: "number", decimals: 2 },
+          { key: "coupon_or_rental", label: incomeLabel, format: "money" },
+          { key: "principal", label: "Principal", format: "money" },
+          { key: "cashflow", label: "Cash flow", format: "money" },
+          { key: "df", label: "Discount factor", format: "number", decimals: 6 },
+          { key: "pv", label: "Present value", format: "money" },
+        ],
+        rows: result.cashflows,
+        minRowsOnPage: 10,
+      },
+    ];
+    // The monthly table assumes monthly rentals, so it only agrees with the
+    // priced schedule for an Ijara Sukuk paying monthly. Bonds never get it.
+    if (isSukuk && pricedInputs.freq === 12) {
+      tables.push({
+        title: "12-month cash flows",
+        columns: [
+          { key: "date", label: "Date", format: "date" },
+          { key: "rental", label: "Rental", format: "money" },
+          { key: "principal", label: "Principal", format: "money" },
+          { key: "total", label: "Total", format: "money" },
+          { key: "balance", label: "Balance", format: "money" },
+        ],
+        rows: cashflows,
+      });
+    }
+    if (audit) {
+      tables.push({
+        title: "Yield sensitivity (parallel shocks)",
+        columns: [
+          { key: "bump_bps", label: "Shock (bp)", format: "number", decimals: 0 },
+          { key: "yieldPct", label: "Yield", format: "percent", decimals: 3 },
+          { key: "price", label: "Price", format: "money" },
+          { key: "change", label: "Change", format: "money" },
+          { key: "change_pct", label: "Change %", format: "percent" },
+        ],
+        // API yields are decimals (0.05); display them as percentage points.
+        rows: audit.table.map((row) => ({ ...row, yieldPct: row.yield * 100 })),
+      });
+    }
+
+    return {
+      title: `Bond & Sukuk Pricing Report: ${instrumentLabel}`,
+      subtitle: result.structure?.note,
+      inputs: [
+        { label: "Instrument", value: instrumentLabel },
+        { label: "Face value", value: pricedInputs.face, format: "money" },
+        { label: isSukuk ? "Rental rate p.a." : "Coupon rate p.a.", value: pricedInputs.coupon, format: "percent" },
+        { label: "Yield p.a.", value: pricedInputs.yield, format: "percent" },
+        { label: "Term", value: pricedInputs.years, format: "number", decimals: 1, suffix: " yrs" },
+        { label: "Payment frequency", value: FREQUENCY_LABELS[pricedInputs.freq] ?? pricedInputs.freq },
+      ],
+      results: [
+        { label: "Price", value: result.price, format: "money" },
+        { label: "Premium / discount vs par", value: result.premium_discount, format: "money" },
+        { label: "Quote vs par", value: result.quote_vs_par },
+        { label: "Macaulay duration", value: result.macaulay_duration, format: "number", decimals: 4, suffix: " yrs" },
+        { label: "Modified duration", value: result.modified_duration, format: "number", decimals: 4 },
+        { label: "Convexity", value: result.convexity, format: "number", decimals: 4 },
+        { label: "DV01", value: result.dv01, format: "number", decimals: 4 },
+        { label: isSukuk ? "PV of rentals" : "PV of coupons", value: result.closed_form.pv_coupons_or_rentals, format: "money" },
+        { label: "PV of face", value: result.closed_form.pv_principal, format: "money" },
+        { label: "Annuity factor", value: result.closed_form.a_angle_n, format: "number", decimals: 4 },
+        { label: "Accumulation factor", value: result.closed_form.s_angle_n, format: "number", decimals: 4 },
+        { label: "Discount factor at maturity", value: result.closed_form.v_n, format: "number", decimals: 4 },
+        { label: "Bond price (same terms)", value: comparison?.bond.price, format: "money" },
+        { label: "Ijara Sukuk price (same terms)", value: comparison?.sukuk.price, format: "money" },
+        { label: "Bond total paid", value: comparison?.bondTotalPaid, format: "money" },
+        { label: "Sukuk total paid", value: comparison?.sukukTotalPaid, format: "money" },
+      ],
+      tables,
+      audit: audit ? { id: audit.id } : null,
+      fileName: `noorfinance-bond-sukuk-${audit ? audit.id.slice(0, 8) : new Date().toISOString().slice(0, 10)}`,
+    };
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Price an instrument before exporting a PDF.");
+    await downloadReport(data);
+  }
+
+  async function handlePrintPdf() {
+    try {
+      await exportReport();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to export the PDF report.");
+    }
   }
 
   const monthlyMax = comparison
@@ -326,6 +448,7 @@ export default function App() {
           )}
           {result ? (
             <ActionBar
+              onExportPdf={exportReport}
               dealType={pricedKind === "sukuk" ? "Ijara Sukuk" : "Bond"}
               vaultDealCount={vaultDeals.length}
               inputs={{
@@ -477,7 +600,7 @@ export default function App() {
               <button className="export-button" type="button" onClick={exportCashflows}>
                 Export CSV
               </button>
-              <button className="export-button print-button" type="button" onClick={() => window.print()}>
+              <button className="export-button print-button" type="button" onClick={() => void handlePrintPdf()}>
                 Print / PDF
               </button>
             </div>
@@ -511,6 +634,8 @@ export default function App() {
       {result ? (
         <ProSensitivityPanel
           proUnlocked={isPro}
+          onAudit={setProAudit}
+          onExportPdf={exportReport}
           inputs={{
             face: Number(face),
             coupon: Number(coupon),
@@ -522,6 +647,7 @@ export default function App() {
       ) : null}
       <SaveCalculationButton
         calculatorType="Bond & Sukuk"
+        onExportPdf={exportReport}
         disabled={!result || !comparison}
         inputs={{
           instrument: pricedKind,

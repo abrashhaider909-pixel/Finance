@@ -8,9 +8,11 @@ type Props = {
   inputs: Record<string, unknown>;
   results: Record<string, unknown>;
   vaultDealCount: number;
+  /** Optional override for the Export PDF button. Defaults to generateDealPDF. */
+  onExportPdf?: () => Promise<void>;
 };
 
-export default function ActionBar({ dealType, inputs, results, vaultDealCount }: Props) {
+export default function ActionBar({ dealType, inputs, results, vaultDealCount, onExportPdf }: Props) {
   const navigate = useNavigate();
   const { saveDeal, setShareToken } = useVault();
   const [savedDeal, setSavedDeal] = useState<VaultDeal | null>(null);
@@ -36,7 +38,8 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount }:
   async function handleExport() {
     resetFeedback();
     try {
-      await generateDealPDF({ title: dealType, inputs, results });
+      if (onExportPdf) await onExportPdf();
+      else await generateDealPDF({ title: dealType, inputs, results });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to export this deal as a PDF.");
     }

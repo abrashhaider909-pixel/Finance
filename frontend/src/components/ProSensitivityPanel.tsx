@@ -11,7 +11,10 @@ export type ProInputs = {
   freq: number;
 };
 
-type SensitivityRow = { bump_bps: number; yield: number; price: number };
+export type SensitivityRow = { bump_bps: number; yield: number; price: number; change?: number; change_pct?: number };
+
+/** Audit record from the sensitivity API, tied to the inputs it was computed for. */
+export type ProAudit = { id: string; inputs: ProInputs; table: SensitivityRow[] };
 
 type SensitivityResponse = {
   base: { price: number };
@@ -33,7 +36,16 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-export default function ProSensitivityPanel({ inputs, proUnlocked }: { inputs: ProInputs; proUnlocked: boolean }) {
+type Props = {
+  inputs: ProInputs;
+  proUnlocked: boolean;
+  /** Called with the latest audit record (or null when none is available). */
+  onAudit?: (audit: ProAudit | null) => void;
+  /** Optional override for the Download PDF button. Defaults to the built-in audit PDF. */
+  onExportPdf?: () => Promise<void>;
+};
+
+export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onExportPdf }: Props) {
   const [mode, setMode] = useState<Mode>("basic");
   const [data, setData] = useState<SensitivityResponse | null>(null);
   const [auditId, setAuditId] = useState<string | null>(null);
@@ -68,8 +80,11 @@ export default function ProSensitivityPanel({ inputs, proUnlocked }: { inputs: P
           setError(payload.message ?? "Sensitivity analysis failed.");
           return;
         }
-        setData(payload as SensitivityResponse);
-        setAuditId(response.headers.get("X-Audit-ID") ?? payload.audit?.id ?? null);
+        const sensitivity = payload as SensitivityResponse;
+        const id: string | null = response.headers.get("X-Audit-ID") ?? sensitivity.audit?.id ?? null;
+        setData(sensitivity);
+        setAuditId(id);
+        onAudit?.(id ? { id, inputs: { face, coupon, yieldRate, years, freq }, table: sensitivity.table } : null);
       })
       .catch(() => {
         if (active) setError("Sensitivity analysis failed.");
@@ -99,6 +114,18 @@ export default function ProSensitivityPanel({ inputs, proUnlocked }: { inputs: P
 
   async function downloadPdf() {
     if (!data) return;
+    if (onExportPdf) {
+      setPdfBusy(true);
+      setError(null);
+      try {
+        await onExportPdf();
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Unable to export the PDF report.");
+      } finally {
+        setPdfBusy(false);
+      }
+      return;
+    }
     const id = auditId ?? data.audit.id;
     setPdfBusy(true);
     try {
