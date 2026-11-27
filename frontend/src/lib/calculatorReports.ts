@@ -151,7 +151,49 @@ export function mudarabaReport(inputs: Values, results: Values): ReportData {
   };
 }
 
+export function musharakaReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Diminishing Musharaka Report",
+    subtitle: "Joint ownership: profit shared by agreement, bank share bought out in equal instalments.",
+    inputs: [
+      { label: "Total project cost", value: inputs.totalProjectCost, format: "money" },
+      { label: "Bank contribution", value: inputs.bankContributionPercent, format: "percent" },
+      { label: "Customer contribution", value: inputs.customerContributionPercent, format: "percent" },
+      { label: "Expected annual profit", value: inputs.expectedAnnualProfitPercent, format: "percent" },
+      { label: "Profit sharing ratio, bank", value: inputs.bankProfitSharePercent, format: "percent" },
+      { label: "Profit sharing ratio, customer", value: inputs.customerProfitSharePercent, format: "percent" },
+      { label: "Tenure", value: inputs.tenureYears, format: "number", decimals: 0, suffix: " yrs" },
+    ],
+    results: [
+      { label: "Bank investment", value: results.bankInvestment, format: "money" },
+      { label: "Customer investment", value: results.customerInvestment, format: "money" },
+      { label: "Expected annual profit (total)", value: results.annualProfit, format: "money" },
+      { label: "Bank's annual profit", value: results.bankProfit, format: "money" },
+      { label: "Customer's annual profit", value: results.customerProfit, format: "money" },
+      { label: "Monthly equity buyout", value: results.monthlyBuyout, format: "money" },
+      { label: "Bank ROE p.a. (bank profit / bank investment)", value: results.bankRoe, format: "percent" },
+      { label: "Customer ROE p.a. (customer profit / customer investment)", value: results.customerRoe, format: "percent" },
+    ],
+    tables: [
+      {
+        title: "Year-by-year ownership schedule",
+        columns: [
+          { key: "year", label: "Year", format: "number", decimals: 0 },
+          { key: "buyoutThisYear", label: "Buyout this year", format: "money" },
+          { key: "cumulativeBuyout", label: "Cumulative buyout", format: "money" },
+          { key: "bankOwnership", label: "Bank ownership", format: "percent" },
+          { key: "customerOwnership", label: "Customer ownership", format: "percent" },
+        ],
+        rows: scheduleRows(results.ownershipSchedule),
+        minRowsOnPage: 10,
+      },
+    ],
+    fileName: fileName("musharaka"),
+  };
+}
+
 const BUILDERS: Record<string, ReportBuilder> = {
+  Musharaka: musharakaReport,
   Mudaraba: mudarabaReport,
   Murabaha: murabahaReport,
   Ijara: ijaraReport,

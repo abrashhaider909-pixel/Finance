@@ -3,6 +3,8 @@ import { saveCalculation } from "./history";
 import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { musharakaReport } from "../lib/calculatorReports";
 
 type Inputs = {
   totalProjectCost: string;
@@ -142,6 +144,38 @@ export default function MusharakaCalculator() {
       const reason = cause instanceof Error ? cause.message : "browser storage is unavailable";
       setError(`Calculation completed, but could not be saved to local history: ${reason}`);
     }
+  }
+
+  function getReportData(): ReportData | null {
+    if (!valid) return null;
+    return musharakaReport(
+      {
+        totalProjectCost: projectCost,
+        bankContributionPercent,
+        customerContributionPercent: customerContribution,
+        expectedAnnualProfitPercent: annualProfitPercent,
+        bankProfitSharePercent: bankSharingPercent,
+        customerProfitSharePercent: customerSharingPercent,
+        tenureYears: tenure,
+      },
+      {
+        bankInvestment,
+        customerInvestment,
+        annualProfit,
+        bankProfit,
+        customerProfit,
+        monthlyBuyout,
+        bankRoe,
+        customerRoe,
+        ownershipSchedule: years,
+      },
+    );
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Musharaka values before exporting a PDF.");
+    await downloadReport(data);
   }
 
   const equitySeries = [bankContributionPercent, ...years.map((year) => year.bankOwnership)];
@@ -295,6 +329,7 @@ export default function MusharakaCalculator() {
       )}
       <SaveCalculationButton
         calculatorType="Musharaka"
+        onExportPdf={exportReport}
         disabled={!valid}
         inputs={{
           totalProjectCost: projectCost,
@@ -320,6 +355,7 @@ export default function MusharakaCalculator() {
       {valid ? (
         <ActionBar
           dealType="Musharaka"
+          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={{
             totalProjectCost: projectCost,
