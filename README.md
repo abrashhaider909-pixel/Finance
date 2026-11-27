@@ -60,7 +60,7 @@ profile before that profile is updated.
    - `SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (required for license lookup and update;
      server-side only; never use a `VITE_` prefix)
-   - `LEMONSQUEEZY_WEBHOOK_SECRET`
+   - `PAYMENT_WEBHOOK_SECRET` (the webhook signing secret)
    - `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (server-side Resend credentials;
      the sender address must be verified for production)
    - `LEMONSQUEEZY_BASIC_VARIANT_ID`, `LEMONSQUEEZY_PRO_VARIANT_ID`, and
@@ -79,31 +79,27 @@ profile before that profile is updated.
    and the shared `frontend/license_service.py` module.
 4. In Lemon Squeezy, create a webhook pointing to
    `https://noorfinance.vercel.app/api/webhook/simple`, using the same signing
-   secret as `LEMONSQUEEZY_WEBHOOK_SECRET`. This route delegates to the signed
-   `api/webhooks/lemonsqueezy` handler. Subscribe to `order_created`,
-   `order_refunded`, `subscription_created`, `subscription_updated`,
-   `subscription_cancelled`, `subscription_expired`, `subscription_paused`,
-   `subscription_resumed`, and `subscription_unpaused`. Both the simple and
-   plural webhook URLs delegate to the same signature-checked handler; configure
-   only one URL in Lemon Squeezy.
+   secret as `PAYMENT_WEBHOOK_SECRET`. Subscribe to `order_created`,
+   `order_refunded`, and `subscription_expired`. This is the only webhook
+   route; `/api/webhook/lemonsqueezy` and `/api/webhooks/lemonsqueezy` return 404.
 5. Set the successful checkout redirect to
    `https://noorfinance.vercel.app/activate` without license or email query
    parameters. The checkout requires a signed-in account; the webhook stores
    the variant-mapped plan and issues a license key to the purchaser email.
 
 The frontend checks `GET /api/license/verify` with the current Supabase access
-token. For paid order and subscription events, the webhook updates the matching
-profile and upserts the license by Lemon Squeezy order ID using the Supabase
-service-role key. Profiles are matched against the verified purchaser email in
-the signed webhook. Local development of these Vercel functions requires the
-Vercel CLI (`vercel dev`) from the repository root.
+token. The webhook rejects requests without a valid `X-Signature` (HTTP 401).
+For a paid `order_created` event it creates one license per order ID (repeated
+events are ignored), emails the key to the purchaser's email from the order,
+and never returns the key in the HTTP response. `order_refunded` and
+`subscription_expired` mark the license inactive. Local development of these
+Vercel functions requires the Vercel CLI (`vercel dev`).
 
-The legacy `/api/webhooks/lemonsqueezy` handler lives in the repository-root
-`api/` directory. The current Vercel setup uses `frontend` as its Root
-Directory, so the new `/api/webhook/simple` handler is served from
-`frontend/api/` without changing the existing deployment root.
+The handler lives in `frontend/api/webhook/simple.js`; the repository-root
+`api/webhook/simple.js` re-exports it. Provider-specific parsing is isolated in
+`readEvent()` and `SIGNATURE_HEADER` in that file.
 
 This repository is a Vite app with Vercel Python functions, not a Next.js
 App Router project. Frontend variables use `VITE_` or explicitly public
 `NEXT_PUBLIC_` checkout URL prefixes; `SUPABASE_SERVICE_ROLE_KEY` and
-`LEMONSQUEEZY_WEBHOOK_SECRET` are server-only.
+`PAYMENT_WEBHOOK_SECRET` are server-only.
