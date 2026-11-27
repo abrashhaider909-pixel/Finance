@@ -119,7 +119,7 @@ export function buildCsv(data: ReportData): string {
     lines.push("");
     row(text(table.title));
     if (table.note) row(text(table.note));
-    row(...table.columns.map((column) => text(column.format === "percent" ? `${column.label} (%)` : column.label)));
+    row(...table.columns.map((column) => text(column.format === "percent" && !column.label.includes("%") ? `${column.label} (%)` : column.label)));
     for (const source of table.rows) {
       row(...table.columns.map((column) => valueCell(source[column.key], column.format, column.decimals)));
     }
