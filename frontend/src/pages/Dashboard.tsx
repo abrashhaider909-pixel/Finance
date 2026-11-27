@@ -73,15 +73,8 @@ export default function Dashboard() {
   const { plan, tier, isPro, isLoading: subscriptionLoading } = useLicense();
   const { calculations, loading, error, deleteCalculation } = useSavedCalculations();
   const { deals, error: vaultError } = useVault();
-  const cachedTier =
-    window.localStorage.getItem("noorfinance_tier") ??
-    window.localStorage.getItem("tier") ??
-    window.localStorage.getItem("noorfinance_plan") ??
-    "free";
-  const proStatus =
-    cachedTier === "pro" || cachedTier === "enterprise"
-      ? "Pro active"
-      : `Not Pro · ${cachedTier}`;
+  // Use the server-verified tier, never the browser cache.
+  const proStatus = isPro ? "Pro active" : `Not Pro · ${tier}`;
   const licenseKey =
     window.localStorage.getItem("license_key") ??
     window.localStorage.getItem("noorfinance-license-key");

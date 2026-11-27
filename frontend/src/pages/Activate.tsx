@@ -51,18 +51,19 @@ export default function Activate() {
       const result = (await response.json()) as {
         ok?: boolean;
         success?: boolean;
+        valid?: boolean;
         plan?: string;
         tier?: string;
         error?: string;
       };
-      if (!response.ok || result.ok !== true || result.success !== true) {
+      if (!response.ok || result.ok !== true || result.success !== true || result.valid !== true) {
         if (result.error?.toLowerCase().includes("invalid")) {
           throw new Error("Invalid license. Check the key and the purchase email, then try again.");
         }
         throw new Error("We couldn't verify this license right now. Please try again shortly.");
       }
 
-      const normalizedPlan = (result.tier ?? result.plan ?? "pro").toLowerCase();
+      const normalizedPlan = (result.tier ?? result.plan ?? "").toLowerCase();
       if (!["basic", "pro", "enterprise"].includes(normalizedPlan)) {
         throw new Error("The license response contained an unknown subscription tier.");
       }
@@ -70,7 +71,10 @@ export default function Activate() {
       window.localStorage.setItem("noorfinance_tier", normalizedPlan);
       window.localStorage.setItem("noorfinance_plan", normalizedPlan);
       window.localStorage.setItem("tier", normalizedPlan);
-      window.localStorage.setItem("isPro", "true");
+      window.localStorage.setItem(
+        "isPro",
+        String(normalizedPlan === "pro" || normalizedPlan === "enterprise"),
+      );
       window.localStorage.setItem("hasLicense", "true");
       window.localStorage.setItem("license_key", normalizedKey);
       window.localStorage.setItem("noorfinance-license-key", normalizedKey);

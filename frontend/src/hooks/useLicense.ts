@@ -29,13 +29,12 @@ function normalizedTier(value: unknown): SubscriptionTier {
   return "free";
 }
 
-function cachedTier(): SubscriptionTier {
-  const storedTier =
-    window.localStorage.getItem("noorfinance_tier") ??
-    window.localStorage.getItem("noorfinance_plan");
-  const normalized = normalizedTier(storedTier);
-  if (normalized !== "free") return normalized;
-  return window.localStorage.getItem("isPro") === "true" ? "pro" : "free";
+const CACHED_TIER_KEYS = ["noorfinance_tier", "noorfinance_plan", "tier", "isPro", "hasLicense"];
+
+// The browser cache is never trusted to grant access; it is only cleared or
+// rewritten from the server's answer.
+function clearCachedTier(): void {
+  for (const key of CACHED_TIER_KEYS) window.localStorage.removeItem(key);
 }
 
 function readFreeCalculationCount(): number {
@@ -44,7 +43,7 @@ function readFreeCalculationCount(): number {
 }
 
 export function useLicense() {
-  const [tier, setTier] = useState<SubscriptionTier>(cachedTier);
+  const [tier, setTier] = useState<SubscriptionTier>("free");
   const [freeCalculationsUsed, setFreeCalculationsUsed] = useState(readFreeCalculationCount);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,9 +60,8 @@ export function useLicense() {
 
   const refreshLicense = useCallback(async () => {
     const currentRequestId = ++requestId.current;
-    const storedTier = cachedTier();
     if (authLoading) {
-      if (storedTier === "free") setIsLoading(true);
+      setIsLoading(true);
       return;
     }
 
@@ -74,47 +72,40 @@ export function useLicense() {
       return;
     }
 
-    if (storedTier !== "free") {
-      setTier(storedTier);
-      setIsLoading(false);
-      setError(null);
-    }
-
     if (!userEmail || !session?.access_token) {
-      setTier(storedTier);
+      setTier("free");
       setIsLoading(false);
       setError(null);
       return;
     }
 
-    if (storedTier === "free") setIsLoading(true);
+    setIsLoading(true);
     setError(null);
+    const key =
+      window.localStorage.getItem("license_key") ??
+      window.localStorage.getItem("noorfinance-license-key") ??
+      "";
+    if (!key) {
+      setTier("free");
+      clearCachedTier();
+      setIsLoading(false);
+      return;
+    }
     try {
-      const key =
-        window.localStorage.getItem("license_key") ??
-        window.localStorage.getItem("noorfinance-license-key") ??
-        "";
-      const query = new URLSearchParams();
-      if (key) query.set("licenseKey", key);
+      const query = new URLSearchParams({ licenseKey: key });
       const response = await fetch(`/api/license/verify?${query.toString()}`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
         cache: "no-store",
       });
-      const result = (await response.json()) as LicenseResponse;
-      if (!response.ok || result.error) {
-        throw new Error(result.error ?? "Unable to verify subscription.");
-      }
+      const result = (await response.json().catch(() => ({}))) as LicenseResponse;
       if (currentRequestId !== requestId.current) return;
 
-      const serverTier = result.valid ? normalizedTier(result.tier ?? result.plan) : "free";
-      const verifiedTier = serverTier === "free" ? storedTier : serverTier;
+      // Fail closed: only an explicit valid answer from the server grants a paid tier.
+      const verifiedTier =
+        response.ok && result.valid === true ? normalizedTier(result.tier ?? result.plan) : "free";
       setTier(verifiedTier);
       if (verifiedTier === "free") {
-        window.localStorage.removeItem("noorfinance_tier");
-        window.localStorage.removeItem("noorfinance_plan");
-        window.localStorage.removeItem("tier");
-        window.localStorage.removeItem("isPro");
-        window.localStorage.removeItem("hasLicense");
+        clearCachedTier();
       } else {
         window.localStorage.setItem("noorfinance_tier", verifiedTier);
         window.localStorage.setItem("noorfinance_plan", verifiedTier);
@@ -125,10 +116,10 @@ export function useLicense() {
         );
         window.localStorage.setItem("hasLicense", "true");
       }
-    } catch (cause) {
+    } catch {
       if (currentRequestId !== requestId.current) return;
-      setTier(storedTier);
-      setError(cause instanceof Error ? cause.message : "Unable to verify subscription.");
+      setTier("free");
+      setError("Unable to verify subscription.");
     } finally {
       if (currentRequestId === requestId.current) setIsLoading(false);
     }
