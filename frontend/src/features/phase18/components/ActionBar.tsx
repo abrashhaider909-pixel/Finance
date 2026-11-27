@@ -10,9 +10,11 @@ type Props = {
   vaultDealCount: number;
   /** Optional override for the Export PDF button. Defaults to generateDealPDF. */
   onExportPdf?: () => Promise<void>;
+  /** Hide Export PDF when the page already shows one (the SaveCalculationButton row). Defaults to true. */
+  showExportPdf?: boolean;
 };
 
-export default function ActionBar({ dealType, inputs, results, vaultDealCount, onExportPdf }: Props) {
+export default function ActionBar({ dealType, inputs, results, vaultDealCount, onExportPdf, showExportPdf = true }: Props) {
   const navigate = useNavigate();
   const { saveDeal, setShareToken } = useVault();
   const [savedDeal, setSavedDeal] = useState<VaultDeal | null>(null);
@@ -97,13 +99,15 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount, o
   return (
     <div>
       {/* Same classes as the SaveCalculationButton row above, so both rows match. */}
-      <div className="save-calculation-control">
+      <div className="save-calculation-control action-bar-buttons">
         <button className="button-primary save-calculation-button" type="button" onClick={handleSave}>Save to Vault</button>
-        <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleExport()}>Export PDF</button>
+        {showExportPdf ? (
+          <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleExport()}>Export PDF</button>
+        ) : null}
         <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleShare()}>Share Link</button>
         <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={handleCompare}>Compare</button>
       </div>
-      <p>{vaultDealCount} deal{vaultDealCount === 1 ? "" : "s"} in your local vault.</p>
+      <p className="action-bar-count">{vaultDealCount} deal{vaultDealCount === 1 ? "" : "s"} in your local vault.</p>
       {message ? <p role="status">{message}</p> : null}
       {error ? <p role="alert" style={{ color: "#a32020" }}>{error}</p> : null}
     </div>

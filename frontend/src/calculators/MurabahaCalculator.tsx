@@ -245,6 +245,7 @@ export default function MurabahaCalculator() {
       />
       {hasCalculated && hasValidInputs ? (
         <ActionBar
+          showExportPdf={false}
           dealType="Murabaha"
           onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}

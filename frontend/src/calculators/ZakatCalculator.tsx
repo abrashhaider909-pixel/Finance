@@ -200,6 +200,7 @@ export default function ZakatCalculator() {
       />
       {valid && hasCalculated ? (
         <ActionBar
+          showExportPdf={false}
           dealType="Zakat"
           onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}

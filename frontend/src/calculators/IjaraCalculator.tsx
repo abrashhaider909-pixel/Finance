@@ -364,6 +364,7 @@ export default function IjaraCalculator() {
       />
       {valid && hasCalculated ? (
         <ActionBar
+          showExportPdf={false}
           dealType="Ijara"
           onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}

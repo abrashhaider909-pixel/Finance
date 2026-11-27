@@ -128,6 +128,7 @@ export default function MudarabaCalculator() {
       />
       {valid && calculated ? (
         <ActionBar
+          showExportPdf={false}
           dealType="Mudaraba"
           onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}

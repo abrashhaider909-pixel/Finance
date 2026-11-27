@@ -160,6 +160,7 @@ export default function IslamicMortgageCalculator() {
       />
       {valid && hasCalculated ? (
         <ActionBar
+          showExportPdf={false}
           dealType="Islamic Mortgage"
           onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}

@@ -753,6 +753,25 @@ a {
   cursor: not-allowed;
 }
 
+/* ActionBar: same row as the save bar, with the vault count tucked under it. */
+.action-bar-buttons {
+  margin-bottom: 8px;
+}
+
+.action-bar-count {
+  margin: 0 0 24px;
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 580px) {
+  /* Equal-width buttons that wrap into tidy rows on a phone. */
+  .action-bar-buttons .save-calculation-button {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+}
+
 .save-success {
   color: #12372A;
   font-size: 0.9rem;

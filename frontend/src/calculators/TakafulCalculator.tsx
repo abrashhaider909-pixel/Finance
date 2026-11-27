@@ -92,6 +92,7 @@ export default function TakafulCalculator() {
       <SaveCalculationButton calculatorType="Takaful" onExportPdf={exportReport} inputs={inputs} results={results} disabled={!valid} />
       {valid ? (
         <ActionBar
+          showExportPdf={false}
           dealType="Takaful"
           onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
