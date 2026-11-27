@@ -10,6 +10,7 @@ import { toDate, toFiniteNumber, type ReportData, type ReportField, type ReportF
  *   No table            -> "<calc>-<YYYY-MM-DD>-data.csv" with Field,Value,Unit
  * - SUMMARY file: "<calc>-<YYYY-MM-DD>-summary.csv" with Section,Field,Value,Unit
  *   (Report: Title, Generated, Audit ID; then Inputs; then Key results).
+ *   Generated is "YYYY-MM-DD HH:mm UTC±hh:mm" (local time + offset) so it stays text.
  *
  * Values: money / percent / number are plain numbers (no grouping, no currency)
  * rounded to the same decimals the PDF shows; percent is in percentage points.
@@ -49,8 +50,15 @@ function isoDay(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function isoDateTime(d: Date): string {
-  return `${isoDay(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/**
+ * Local date-time with its UTC offset, e.g. "2026-11-27 10:00 UTC+05:00". The " UTC±hh:mm"
+ * suffix keeps spreadsheet programs from turning the cell into a date (no apostrophe needed).
+ */
+function localDateTimeWithOffset(d: Date): string {
+  const offset = -d.getTimezoneOffset();
+  const sign = offset < 0 ? "-" : "+";
+  const abs = Math.abs(offset);
+  return `${isoDay(d)} ${pad(d.getHours())}:${pad(d.getMinutes())} UTC${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
 function valueCell(value: unknown, format: ReportFormat = "text", decimals?: number): Cell {
@@ -152,7 +160,7 @@ export function buildCsvFiles(data: ReportData, calculator: string): CsvFile[] {
 
   const summary: Cell[][] = [[text("Section"), text("Field"), text("Value"), text("Unit")]];
   summary.push([text("Report"), text("Title"), text(data.title), null]);
-  summary.push([text("Report"), text("Generated"), text(isoDateTime(generated)), null]);
+  summary.push([text("Report"), text("Generated"), text(localDateTimeWithOffset(generated)), null]);
   if (data.audit?.id) summary.push([text("Report"), text("Audit ID"), text(data.audit.id), null]);
   for (const field of data.inputs) summary.push([text("Inputs"), ...fieldRow(field)]);
   for (const field of data.results) summary.push([text("Key results"), ...fieldRow(field)]);
