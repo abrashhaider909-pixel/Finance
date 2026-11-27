@@ -3,6 +3,14 @@ import { saveCalculation } from "./history";
 import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { downloadCsv } from "../lib/csvExport";
+import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
+import { musharakaReport } from "../lib/calculatorReports";
+import { MUSHARAKA, formLabel } from "../lib/glossary";
+
+const F = MUSHARAKA.fields;
+const COLUMNS = MUSHARAKA.tables.ownership.columns;
 
 type Inputs = {
   totalProjectCost: string;
@@ -144,6 +152,50 @@ export default function MusharakaCalculator() {
     }
   }
 
+  function getReportData(): ReportData | null {
+    if (!valid) return null;
+    return musharakaReport(
+      {
+        totalProjectCost: projectCost,
+        bankContributionPercent,
+        customerContributionPercent: customerContribution,
+        expectedAnnualProfitPercent: annualProfitPercent,
+        bankProfitSharePercent: bankSharingPercent,
+        customerProfitSharePercent: customerSharingPercent,
+        tenureYears: tenure,
+      },
+      {
+        bankInvestment,
+        customerInvestment,
+        annualProfit,
+        bankProfit,
+        customerProfit,
+        monthlyBuyout,
+        bankRoe,
+        customerRoe,
+        ownershipSchedule: years,
+      },
+    );
+  }
+
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Musharaka values before exporting a CSV.");
+    downloadCsv(data, "musharaka");
+  }
+
+  async function exportXlsx() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Musharaka values before exporting an Excel file.");
+    await downloadXlsx(data, xlsxFileName("musharaka"));
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Musharaka values before exporting a PDF.");
+    await downloadReport(data);
+  }
+
   const equitySeries = [bankContributionPercent, ...years.map((year) => year.bankOwnership)];
   const chartWidth = 720;
   const chartHeight = 250;
@@ -165,31 +217,31 @@ export default function MusharakaCalculator() {
     <div className="musharaka-calculator">
       <form className="panel inputs musharaka-inputs" onSubmit={saveResult}>
         <label>
-          Total Project Cost
+          {formLabel(F.totalProjectCost)}
           <input type="number" min="0.01" step="0.01" required value={inputs.totalProjectCost} onChange={(event) => update("totalProjectCost", event.target.value)} />
         </label>
         <label>
-          Bank Contribution %
+          {formLabel(F.bankContributionPercent)}
           <input type="number" min="0" max="100" step="0.01" required value={inputs.bankContributionPercent} onChange={(event) => update("bankContributionPercent", event.target.value)} />
         </label>
         <label>
-          Customer Contribution %
+          {formLabel(F.customerContributionPercent)}
           <input type="number" min="0" max="100" step="0.01" required value={inputs.customerContributionPercent} onChange={(event) => update("customerContributionPercent", event.target.value)} />
         </label>
         <label>
-          Expected Annual Profit %
+          {formLabel(F.expectedAnnualProfitPercent)}
           <input type="number" min="0" step="0.01" required value={inputs.expectedAnnualProfitPercent} onChange={(event) => update("expectedAnnualProfitPercent", event.target.value)} />
         </label>
         <label>
-          Profit Sharing Ratio Bank %
+          {formLabel(F.bankProfitSharePercent)}
           <input type="number" min="0" max="100" step="0.01" required value={inputs.bankProfitSharePercent} onChange={(event) => update("bankProfitSharePercent", event.target.value)} />
         </label>
         <label>
-          Profit Sharing Ratio Customer %
+          {formLabel(F.customerProfitSharePercent)}
           <input type="number" min="0" max="100" step="0.01" required value={inputs.customerProfitSharePercent} onChange={(event) => update("customerProfitSharePercent", event.target.value)} />
         </label>
         <label>
-          Tenure years
+          {formLabel(F.tenureYears)}
           <input type="number" min="1" max="50" step="1" required value={inputs.tenureYears} onChange={(event) => update("tenureYears", event.target.value)} />
         </label>
         <button className="go" type="submit" disabled={!valid}>Save Calculation</button>
@@ -203,14 +255,14 @@ export default function MusharakaCalculator() {
       ) : (
         <>
           <section className="musharaka-summary" aria-label="Musharaka calculation summary">
-            <article className="panel musharaka-metric"><span>Bank Investment</span><strong>{money.format(bankInvestment)}</strong></article>
-            <article className="panel musharaka-metric"><span>Customer Investment</span><strong>{money.format(customerInvestment)}</strong></article>
-            <article className="panel musharaka-metric"><span>Total Annual Profit</span><strong>{money.format(annualProfit)}</strong></article>
-            <article className="panel musharaka-metric"><span>Bank&apos;s Profit</span><strong>{money.format(bankProfit)}</strong></article>
-            <article className="panel musharaka-metric"><span>Customer&apos;s Profit</span><strong>{money.format(customerProfit)}</strong></article>
-            <article className="panel musharaka-metric"><span>Monthly Equity Buyout</span><strong>{money.format(monthlyBuyout)}</strong></article>
-            <article className="panel musharaka-metric"><span>ROE Bank</span><strong>{percent.format(bankRoe)}%</strong></article>
-            <article className="panel musharaka-metric"><span>ROE Customer</span><strong>{percent.format(customerRoe)}%</strong></article>
+            <article className="panel musharaka-metric"><span>{F.bankInvestment.label}</span><strong>{money.format(bankInvestment)}</strong></article>
+            <article className="panel musharaka-metric"><span>{F.customerInvestment.label}</span><strong>{money.format(customerInvestment)}</strong></article>
+            <article className="panel musharaka-metric"><span>{F.annualProfit.label}</span><strong>{money.format(annualProfit)}</strong></article>
+            <article className="panel musharaka-metric"><span>{F.bankProfit.label}</span><strong>{money.format(bankProfit)}</strong></article>
+            <article className="panel musharaka-metric"><span>{F.customerProfit.label}</span><strong>{money.format(customerProfit)}</strong></article>
+            <article className="panel musharaka-metric"><span>{F.monthlyBuyout.label}</span><strong>{money.format(monthlyBuyout)}</strong></article>
+            <article className="panel musharaka-metric"><span>{F.bankRoe.label}</span><strong>{percent.format(bankRoe)}%</strong></article>
+            <article className="panel musharaka-metric"><span>{F.customerRoe.label}</span><strong>{percent.format(customerRoe)}%</strong></article>
           </section>
 
           <section className="musharaka-charts">
@@ -263,12 +315,12 @@ export default function MusharakaCalculator() {
           <section className="panel musharaka-table-section">
             <div className="musharaka-chart-heading">
               <p className="eyebrow">DIMINISHING MUSHARAKA SCHEDULE</p>
-              <h2>Year-by-year ownership shift</h2>
+              <h2>{MUSHARAKA.tables.ownership.title}</h2>
             </div>
             <div className="cashflow-scroll musharaka-table-scroll">
               <table className="cashflow-table">
                 <thead>
-                  <tr><th>Year</th><th>Buyout this year</th><th>Cumulative buyout</th><th>Bank ownership</th><th>Customer ownership</th></tr>
+                  <tr><th>{COLUMNS.year}</th><th>{COLUMNS.buyoutThisYear}</th><th>{COLUMNS.cumulativeBuyout}</th><th>{COLUMNS.bankOwnership}</th><th>{COLUMNS.customerOwnership}</th></tr>
                 </thead>
                 <tbody>
                   {years.map((year) => (
@@ -295,6 +347,9 @@ export default function MusharakaCalculator() {
       )}
       <SaveCalculationButton
         calculatorType="Musharaka"
+        onExportPdf={exportReport}
+        onExportCsv={exportCsv}
+        onExportXlsx={exportXlsx}
         disabled={!valid}
         inputs={{
           totalProjectCost: projectCost,

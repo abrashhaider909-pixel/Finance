@@ -2,6 +2,13 @@ import { useMemo, useState, type FormEvent } from "react";
 import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { downloadCsv } from "../lib/csvExport";
+import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
+import { mudarabaReport } from "../lib/calculatorReports";
+import { MUDARABA, formLabel } from "../lib/glossary";
+
+const F = MUDARABA.fields;
 
 const money = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
@@ -37,6 +44,29 @@ export default function MudarabaCalculator() {
     [entrepreneurProfit, investorProfit, profitValue],
   );
 
+  function getReportData(): ReportData | null {
+    if (!valid || !calculated) return null;
+    return mudarabaReport(inputs, results);
+  }
+
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Calculate the allocation before exporting a CSV.");
+    downloadCsv(data, "mudaraba");
+  }
+
+  async function exportXlsx() {
+    const data = getReportData();
+    if (!data) throw new Error("Calculate the allocation before exporting an Excel file.");
+    await downloadXlsx(data, xlsxFileName("mudaraba"));
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Calculate the allocation before exporting a PDF.");
+    await downloadReport(data);
+  }
+
   function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (valid) setCalculated(true);
@@ -46,7 +76,7 @@ export default function MudarabaCalculator() {
     <div className="mudaraba-calculator">
       <form className="panel inputs" onSubmit={calculate}>
         <label>
-          Invested capital
+          {formLabel(F.capital)}
           <input
             type="number"
             min="0.01"
@@ -57,7 +87,7 @@ export default function MudarabaCalculator() {
           />
         </label>
         <label>
-          Net profit
+          {formLabel(F.netProfit)}
           <input
             type="number"
             min="0"
@@ -68,7 +98,7 @@ export default function MudarabaCalculator() {
           />
         </label>
         <label>
-          Investor's agreed profit share %
+          {formLabel(F.investorSharePercent)}
           <input
             type="number"
             min="0"
@@ -88,15 +118,15 @@ export default function MudarabaCalculator() {
       ) : calculated ? (
         <section className="special-calculator-summary" aria-label="Mudaraba profit allocation">
           <article className="panel special-calculator-metric">
-            <span>Investor profit</span>
+            <span>{F.investorProfit.label}</span>
             <strong>{money.format(investorProfit)}</strong>
           </article>
           <article className="panel special-calculator-metric">
-            <span>Entrepreneur profit</span>
+            <span>{F.entrepreneurProfit.label}</span>
             <strong>{money.format(entrepreneurProfit)}</strong>
           </article>
           <article className="panel special-calculator-metric">
-            <span>Total profit</span>
+            <span>{F.totalProfit.label}</span>
             <strong>{money.format(profitValue)}</strong>
           </article>
           <p className="calculator-assumption">
@@ -108,6 +138,9 @@ export default function MudarabaCalculator() {
       )}
       <SaveCalculationButton
         calculatorType="Mudaraba"
+        onExportPdf={exportReport}
+        onExportCsv={exportCsv}
+        onExportXlsx={exportXlsx}
         inputs={inputs}
         results={results}
         disabled={!valid || !calculated}

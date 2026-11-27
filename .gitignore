@@ -9,3 +9,7 @@ dist/
 .DS_Store
 .env
 *.env.local
+
+# Archives (never commit)
+frontend/src/api/config.zip
+*.zip

@@ -22,6 +22,24 @@ npm run dev
 
 Open http://localhost:5173 (Vite proxies `/api` to uvicorn on port 8000).
 
+## How to run the tests
+
+```bash
+cd frontend
+npm install
+npm test            # one run, about 45-55 s
+npm run test:watch  # re-runs on save
+```
+
+The tests render the real calculator components in jsdom (Vitest + Testing
+Library, dev dependencies only) and prove, for all 8 calculators, that the
+numbers on screen match the PDF report data and text, the CSV files and the
+Excel cells. They also cover hand-checked known answers, empty/zero/huge and
+NaN/Infinity/null values, CSV/ZIP/Excel file structure, 30- and 40-year
+schedules, and Vault exports (including old saved deals). No backend, network
+or Supabase is needed: the license, auth, Vault store and API are mocked in
+`frontend/src/__tests__/setup.ts`. Test files live in `frontend/src/__tests__/`.
+
 ## Endpoints
 
 - `POST /api/price/bond`

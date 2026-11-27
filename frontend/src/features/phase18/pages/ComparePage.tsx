@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useVault, COMPARE_STORAGE_KEY, type VaultDeal } from "../hooks/useVault";
 import { generateComparisonPdf } from "../utils/pdfGenerator";
+import { keyToLabel } from "../../../lib/glossary";
 
 type Metric = { label: string; keys: string[] };
 
@@ -141,7 +142,7 @@ export default function ComparePage() {
                 : key.startsWith("result:") ? key.slice(7) : key;
               return (
                 <tr key={key}>
-                  <th>{label.replace(/([A-Z])/g, " $1").replace(/_/g, " ")}</th>
+                  <th>{keyToLabel(label)}</th>
                   {selectedDeals.map((deal, index) => {
                     const value = valueFor(deal, key);
                     return (

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Plot from "react-plotly.js";
 import { apiFetch, isOfflineResponse } from "../api/config";
+import { makeQrDataUrl } from "../lib/pdfReport";
 
 export type ProInputs = {
   face: number;
@@ -11,7 +12,10 @@ export type ProInputs = {
   freq: number;
 };
 
-type SensitivityRow = { bump_bps: number; yield: number; price: number };
+export type SensitivityRow = { bump_bps: number; yield: number; price: number; change?: number; change_pct?: number };
+
+/** Audit record from the sensitivity API, tied to the inputs it was computed for. */
+export type ProAudit = { id: string; inputs: ProInputs; table: SensitivityRow[] };
 
 type SensitivityResponse = {
   base: { price: number };
@@ -22,24 +26,28 @@ type SensitivityResponse = {
 type Mode = "basic" | "pro";
 
 const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const QR_ENDPOINT = "https://api.qrserver.com/v1/create-qr-code/";
 
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
+type Props = {
+  inputs: ProInputs;
+  proUnlocked: boolean;
+  /** Called with the latest audit record (or null when none is available). */
+  onAudit?: (audit: ProAudit | null) => void;
+  /** Optional override for the Download PDF button. Defaults to the built-in audit PDF. */
+  onExportPdf?: () => Promise<void>;
+  /** Shows an Export CSV button next to Download PDF (same style and enabled state). */
+  onExportCsv?: () => void;
+  /** Shows an Export Excel button next to Export CSV (same style and enabled state). */
+  onExportXlsx?: () => Promise<void>;
+};
 
-export default function ProSensitivityPanel({ inputs, proUnlocked }: { inputs: ProInputs; proUnlocked: boolean }) {
+export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onExportPdf, onExportCsv, onExportXlsx }: Props) {
   const [mode, setMode] = useState<Mode>("basic");
   const [data, setData] = useState<SensitivityResponse | null>(null);
   const [auditId, setAuditId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [xlsxBusy, setXlsxBusy] = useState(false);
   const { face, coupon, yieldRate, years, freq } = inputs;
   const proActive = mode === "pro" && proUnlocked;
 
@@ -68,8 +76,11 @@ export default function ProSensitivityPanel({ inputs, proUnlocked }: { inputs: P
           setError(payload.message ?? "Sensitivity analysis failed.");
           return;
         }
-        setData(payload as SensitivityResponse);
-        setAuditId(response.headers.get("X-Audit-ID") ?? payload.audit?.id ?? null);
+        const sensitivity = payload as SensitivityResponse;
+        const id: string | null = response.headers.get("X-Audit-ID") ?? sensitivity.audit?.id ?? null;
+        setData(sensitivity);
+        setAuditId(id);
+        onAudit?.(id ? { id, inputs: { face, coupon, yieldRate, years, freq }, table: sensitivity.table } : null);
       })
       .catch(() => {
         if (active) setError("Sensitivity analysis failed.");
@@ -99,6 +110,18 @@ export default function ProSensitivityPanel({ inputs, proUnlocked }: { inputs: P
 
   async function downloadPdf() {
     if (!data) return;
+    if (onExportPdf) {
+      setPdfBusy(true);
+      setError(null);
+      try {
+        await onExportPdf();
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Unable to export the PDF report.");
+      } finally {
+        setPdfBusy(false);
+      }
+      return;
+    }
     const id = auditId ?? data.audit.id;
     setPdfBusy(true);
     try {
@@ -115,9 +138,8 @@ export default function ProSensitivityPanel({ inputs, proUnlocked }: { inputs: P
       pdf.text(`Audit ID: ${id}`, 18, 44);
       pdf.text(`Generated: ${new Date().toISOString()}`, 18, 52);
       try {
-        const qr = await fetch(`${QR_ENDPOINT}?size=200x200&data=${encodeURIComponent(id)}`);
-        if (!qr.ok) throw new Error(`QR service returned ${qr.status}`);
-        const dataUrl = await blobToDataUrl(await qr.blob());
+        const dataUrl = await makeQrDataUrl(id);
+        if (!dataUrl) throw new Error("QR generation failed");
         pdf.addImage(dataUrl, "PNG", 18, 60, 45, 45);
         pdf.text("Scan to verify the audit record.", 18, 110);
       } catch {
@@ -174,6 +196,41 @@ export default function ProSensitivityPanel({ inputs, proUnlocked }: { inputs: P
               <button className="export-button" type="button" disabled={pdfBusy} onClick={() => void downloadPdf()}>
                 {pdfBusy ? "Preparing PDF…" : "Download PDF"}
               </button>
+              {onExportCsv ? (
+                <button
+                  className="export-button"
+                  type="button"
+                  disabled={pdfBusy}
+                  onClick={() => {
+                    setError(null);
+                    try {
+                      onExportCsv();
+                    } catch (cause) {
+                      setError(cause instanceof Error ? cause.message : "Unable to export the CSV report.");
+                    }
+                  }}
+                >
+                  Export CSV
+                </button>
+              ) : null}
+              {onExportXlsx ? (
+                <button
+                  className="export-button"
+                  type="button"
+                  disabled={pdfBusy || xlsxBusy}
+                  onClick={() => {
+                    setError(null);
+                    setXlsxBusy(true);
+                    onExportXlsx()
+                      .catch((cause: unknown) => {
+                        setError(cause instanceof Error ? cause.message : "Unable to export the Excel report.");
+                      })
+                      .finally(() => setXlsxBusy(false));
+                  }}
+                >
+                  {xlsxBusy ? "Preparing…" : "Export Excel"}
+                </button>
+              ) : null}
             </>
           ) : null}
         </>

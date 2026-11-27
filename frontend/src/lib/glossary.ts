@@ -1,0 +1,252 @@
+/**
+ * One glossary of display labels, shared by the screen and the PDF / CSV / Excel exports.
+ *
+ * Each calculator has one entry per field, keyed by the name the calculator saves to the
+ * Vault (inputs / results), plus its schedule tables (title and column labels by row key).
+ *
+ * - `label` is the one display name.
+ * - `note` qualifies a result. Exports print "label (note)"; the screen prints the label
+ *   with the note as small text under the value.
+ * - `unit` is shown only on form fields: "label (unit)". Exports show units in the value
+ *   (e.g. "%", " yrs") or the CSV/Excel Unit column instead.
+ *
+ * Labels only: no values, formats or math live here.
+ */
+
+export type Term = {
+  readonly label: string;
+  readonly note?: string;
+  readonly unit?: string;
+};
+
+export type TableTerms = {
+  readonly title: string;
+  readonly columns: Readonly<Record<string, string>>;
+};
+
+/** Export label: "label (note)" when there is a note. */
+export function exportLabel(term: Term): string {
+  return term.note ? `${term.label} (${term.note})` : term.label;
+}
+
+/**
+ * Fallback for raw saved keys with no glossary entry (Vault, Compare, Dashboard):
+ * "totalPaid" -> "total Paid", "pv_face" -> "pv face".
+ */
+export function keyToLabel(key: string): string {
+  return key.replace(/([A-Z])/g, " $1").replace(/_/g, " ");
+}
+
+/** Form field label: "label (unit)" when there is a unit. */
+export function formLabel(term: Term): string {
+  return term.unit ? `${term.label} (${term.unit})` : term.label;
+}
+
+export const BOND_SUKUK = {
+  fields: {
+    instrument: { label: "Instrument" },
+    face: { label: "Face value" },
+    couponRate: { label: "Coupon rate p.a.", unit: "%" },
+    rentalRate: { label: "Rental rate p.a.", unit: "%" },
+    yield: { label: "Yield p.a.", unit: "%" },
+    years: { label: "Term", unit: "years" },
+    frequency: { label: "Payment frequency" },
+    price: { label: "Price" },
+    premiumDiscount: { label: "Premium / discount vs par" },
+    quoteVsPar: { label: "Quote vs par" },
+    macaulayDuration: { label: "Macaulay duration" },
+    modifiedDuration: { label: "Modified duration" },
+    convexity: { label: "Convexity" },
+    dv01: { label: "DV01" },
+    pvCoupons: { label: "PV of coupons" },
+    pvRentals: { label: "PV of rentals" },
+    pvFace: { label: "PV of face" },
+    annuityFactor: { label: "Annuity factor" },
+    accumulationFactor: { label: "Accumulation factor" },
+    discountFactorAtMaturity: { label: "Discount factor at maturity" },
+    bondPrice: { label: "Bond price (same terms)" },
+    sukukPrice: { label: "Ijara Sukuk price (same terms)" },
+    bondTotalPaid: { label: "Bond total paid" },
+    sukukTotalPaid: { label: "Sukuk total paid" },
+    /** Screen only (Bond vs Sukuk comparison). */
+    totalCoupons: { label: "Total coupons" },
+    totalRentals: { label: "Total rentals" },
+  },
+  tables: {
+    cashflows: {
+      title: "Cash-flow schedule",
+      columns: {
+        period: "Period",
+        time_years: "Time (yrs)",
+        coupon: "Coupon",
+        rental: "Rental",
+        principal: "Principal",
+        cashflow: "Cash flow",
+        df: "Discount factor",
+        pv: "Present value",
+      },
+    },
+    monthly: {
+      title: "12-month cash flows",
+      columns: { date: "Date", rental: "Rental", principal: "Principal", total: "Total", balance: "Balance" },
+    },
+    sensitivity: {
+      title: "Yield sensitivity (parallel shocks)",
+      columns: { bump_bps: "Shock (bp)", yieldPct: "Yield", price: "Price", change: "Change", change_pct: "Change %" },
+    },
+  },
+} as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
+
+export const MURABAHA = {
+  fields: {
+    assetCost: { label: "Asset cost" },
+    profitRate: { label: "Profit rate p.a.", unit: "%" },
+    tenureMonths: { label: "Tenure", unit: "months" },
+    downPayment: { label: "Down payment" },
+    totalPayable: { label: "Total payable", note: "cost + profit, incl. down payment" },
+    monthlyInstallment: { label: "Monthly installment" },
+    profitAmount: { label: "Profit amount" },
+    profitRatio: { label: "Profit as % of asset cost" },
+  },
+  tables: {
+    schedule: {
+      title: "Installment schedule",
+      columns: { month: "Month", payment: "Installment", profit: "Profit portion", principal: "Cost portion", balance: "Balance" },
+    },
+  },
+} as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
+
+export const IJARA = {
+  fields: {
+    propertyPrice: { label: "Property price" },
+    downPaymentPercent: { label: "Down payment" },
+    ijaraRate: { label: "Ijara rate p.a.", unit: "%" },
+    leaseTermYears: { label: "Lease term", unit: "years" },
+    residualValuePercent: { label: "Residual value" },
+    monthlyPayment: { label: "Monthly Ijara payment", note: "rent + equity" },
+    totalPaid: { label: "Total paid", note: "incl. down payment" },
+    totalRent: { label: "Total rent" },
+    downAmount: { label: "Down payment amount" },
+    financed: { label: "Financed amount" },
+    residualValue: { label: "Residual value", note: "informational, not in total paid" },
+  },
+  tables: {
+    schedule: {
+      title: "Monthly rent and equity schedule",
+      columns: {
+        year: "Year",
+        month: "Month",
+        monthlyPayment: "Monthly payment",
+        rent: "Rent portion",
+        equity: "Equity built",
+        cumulativeEquity: "Cumulative equity",
+        remainingFinanced: "Remaining financed",
+      },
+    },
+  },
+} as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
+
+export const ISLAMIC_MORTGAGE = {
+  fields: {
+    propertyPrice: { label: "Property price" },
+    downPaymentPercent: { label: "Down payment", unit: "%" },
+    profitRatePercent: { label: "Profit rate p.a.", unit: "%" },
+    tenureYears: { label: "Tenure", unit: "years" },
+    type: { label: "Finance type" },
+    monthlyPayment: { label: "First monthly payment" },
+    totalPaid: { label: "Total paid", note: "incl. down payment" },
+  },
+  tables: {
+    schedule: {
+      title: "Payment schedule",
+      columns: { month: "Month", payment: "Payment", principal: "Principal / Equity", profit: "Profit / Rent", balance: "Balance" },
+    },
+  },
+} as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
+
+/** Murabaha earns profit; Ijara and Diminishing Musharakah charge rent. Unknown type (old deals): both. */
+export function mortgageTotalProfit(type: string | null): Term {
+  return { label: type === "Murabaha" ? "Total profit" : type ? "Total rent" : "Total profit / rent" };
+}
+
+/** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
+export function mortgageScheduleTitle(type: string | null): string {
+  return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;
+}
+
+export const MUDARABA = {
+  fields: {
+    capital: { label: "Invested capital" },
+    netProfit: { label: "Net profit" },
+    investorSharePercent: { label: "Investor's agreed profit share", unit: "%" },
+    investorProfit: { label: "Investor profit" },
+    entrepreneurProfit: { label: "Entrepreneur profit" },
+    totalProfit: { label: "Total net profit" },
+  },
+  tables: {},
+} as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
+
+export const MUSHARAKA = {
+  fields: {
+    totalProjectCost: { label: "Total project cost" },
+    bankContributionPercent: { label: "Bank contribution", unit: "%" },
+    customerContributionPercent: { label: "Customer contribution", unit: "%" },
+    expectedAnnualProfitPercent: { label: "Expected annual profit", unit: "%" },
+    bankProfitSharePercent: { label: "Profit sharing ratio, bank", unit: "%" },
+    customerProfitSharePercent: { label: "Profit sharing ratio, customer", unit: "%" },
+    tenureYears: { label: "Tenure", unit: "years" },
+    bankInvestment: { label: "Bank investment" },
+    customerInvestment: { label: "Customer investment" },
+    annualProfit: { label: "Expected annual profit (total)" },
+    bankProfit: { label: "Bank's annual profit" },
+    customerProfit: { label: "Customer's annual profit" },
+    monthlyBuyout: { label: "Monthly equity buyout" },
+    bankRoe: { label: "Bank ROE p.a." },
+    customerRoe: { label: "Customer ROE p.a." },
+  },
+  tables: {
+    ownership: {
+      title: "Year-by-year ownership schedule",
+      columns: {
+        year: "Year",
+        buyoutThisYear: "Buyout this year",
+        cumulativeBuyout: "Cumulative buyout",
+        bankOwnership: "Bank ownership",
+        customerOwnership: "Customer ownership",
+      },
+    },
+  },
+} as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
+
+export const TAKAFUL = {
+  fields: {
+    age: { label: "Age" },
+    coverageAmount: { label: "Coverage amount" },
+    termYears: { label: "Term", unit: "years" },
+    model: { label: "Model" },
+    tabarruPercent: { label: "Tabarru allocation", unit: "%" },
+    monthlyContribution: { label: "Monthly contribution" },
+    total: { label: "Total contributions" },
+    surplus: { label: "Illustrative surplus to participants" },
+    tabarruPool: { label: "Tabarru pool" },
+    annualRiskRatePercent: { label: "Assumed annual contribution rate (% of coverage)" },
+  },
+  tables: {},
+} as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
+
+export const ZAKAT = {
+  fields: {
+    goldPricePerGram: { label: "Gold price per gram" },
+    goldValue: { label: "Gold value" },
+    silverValue: { label: "Silver value" },
+    cashSavings: { label: "Cash savings" },
+    inventory: { label: "Business inventory" },
+    receivables: { label: "Debts owed to you" },
+    debtsOwed: { label: "Debts you owe" },
+    nisab: { label: "Nisab threshold", note: "85 g gold" },
+    zakatableWealth: { label: "Total zakatable wealth", note: "assets less debts you owe" },
+    eligible: { label: "Wealth meets nisab?" },
+    zakatPayable: { label: "Zakat payable", note: "2.5% when eligible" },
+  },
+  tables: {},
+} as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };

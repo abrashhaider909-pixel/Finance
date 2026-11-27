@@ -1,0 +1,271 @@
+import type { ReportData } from "./pdfReport";
+import {
+  IJARA,
+  ISLAMIC_MORTGAGE,
+  MUDARABA,
+  MURABAHA,
+  MUSHARAKA,
+  TAKAFUL,
+  ZAKAT,
+  exportLabel,
+  mortgageScheduleTitle,
+  mortgageTotalProfit,
+} from "./glossary";
+
+/**
+ * PDF report data for the Islamic-finance calculators.
+ *
+ * Each builder takes the same `inputs` / `results` objects the calculator
+ * saves to the Vault, so a live export and a Vault export of the same deal
+ * produce the same report. Missing fields (older saved deals) print as "-".
+ * Builders only read values; they never recompute the calculator math.
+ */
+
+type Values = Record<string, unknown>;
+type ReportBuilder = (inputs: Values, results: Values) => ReportData;
+
+function scheduleRows(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (row): row is Record<string, unknown> => typeof row === "object" && row !== null && !Array.isArray(row),
+  );
+}
+
+function fileName(slug: string): string {
+  return `noorfinance-${slug}-${new Date().toISOString().slice(0, 10)}`;
+}
+
+export function murabahaReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Murabaha Financing Report",
+    subtitle: "Cost-plus sale with deferred monthly installments.",
+    inputs: [
+      { label: exportLabel(MURABAHA.fields.assetCost), value: inputs.assetCost, format: "money" },
+      { label: exportLabel(MURABAHA.fields.profitRate), value: inputs.profitRate, format: "percent" },
+      { label: exportLabel(MURABAHA.fields.tenureMonths), value: inputs.tenureMonths, format: "number", decimals: 0, suffix: " months" },
+      { label: exportLabel(MURABAHA.fields.downPayment), value: inputs.downPayment, format: "money" },
+    ],
+    results: [
+      { label: exportLabel(MURABAHA.fields.totalPayable), value: results.totalPayable, format: "money" },
+      { label: exportLabel(MURABAHA.fields.monthlyInstallment), value: results.monthlyInstallment, format: "money" },
+      { label: exportLabel(MURABAHA.fields.profitAmount), value: results.profitAmount, format: "money" },
+      { label: exportLabel(MURABAHA.fields.profitRatio), value: results.profitRatio, format: "percent" },
+    ],
+    tables: [
+      {
+        title: MURABAHA.tables.schedule.title,
+        columns: [
+          { key: "month", label: MURABAHA.tables.schedule.columns.month, format: "number", decimals: 0 },
+          { key: "payment", label: MURABAHA.tables.schedule.columns.payment, format: "money" },
+          { key: "profit", label: MURABAHA.tables.schedule.columns.profit, format: "money" },
+          { key: "principal", label: MURABAHA.tables.schedule.columns.principal, format: "money" },
+          { key: "balance", label: MURABAHA.tables.schedule.columns.balance, format: "money" },
+        ],
+        rows: scheduleRows(results.amortizationSchedule),
+        minRowsOnPage: 10,
+      },
+    ],
+    fileName: fileName("murabaha"),
+  };
+}
+
+export function ijaraReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Ijara Lease-to-Own Report",
+    subtitle: "The bank owns the property and leases it to you; each payment is rent plus an equity purchase.",
+    inputs: [
+      { label: exportLabel(IJARA.fields.propertyPrice), value: inputs.propertyPrice, format: "money" },
+      { label: exportLabel(IJARA.fields.downPaymentPercent), value: inputs.downPaymentPercent, format: "percent" },
+      { label: exportLabel(IJARA.fields.ijaraRate), value: inputs.ijaraRate, format: "percent" },
+      { label: exportLabel(IJARA.fields.leaseTermYears), value: inputs.leaseTermYears, format: "number", decimals: 0, suffix: " yrs" },
+      { label: exportLabel(IJARA.fields.residualValuePercent), value: inputs.residualValuePercent, format: "percent" },
+    ],
+    results: [
+      { label: exportLabel(IJARA.fields.monthlyPayment), value: results.monthlyPayment, format: "money" },
+      { label: exportLabel(IJARA.fields.totalPaid), value: results.totalPaid, format: "money" },
+      { label: exportLabel(IJARA.fields.totalRent), value: results.totalRent, format: "money" },
+      { label: exportLabel(IJARA.fields.downAmount), value: results.downAmount, format: "money" },
+      { label: exportLabel(IJARA.fields.financed), value: results.financed, format: "money" },
+      { label: exportLabel(IJARA.fields.residualValue), value: results.residualValue, format: "money" },
+    ],
+    tables: [
+      {
+        title: IJARA.tables.schedule.title,
+        columns: [
+          { key: "year", label: IJARA.tables.schedule.columns.year, format: "number", decimals: 0 },
+          { key: "month", label: IJARA.tables.schedule.columns.month, format: "number", decimals: 0 },
+          { key: "monthlyPayment", label: IJARA.tables.schedule.columns.monthlyPayment, format: "money" },
+          { key: "rent", label: IJARA.tables.schedule.columns.rent, format: "money" },
+          { key: "equity", label: IJARA.tables.schedule.columns.equity, format: "money" },
+          { key: "cumulativeEquity", label: IJARA.tables.schedule.columns.cumulativeEquity, format: "money" },
+          { key: "remainingFinanced", label: IJARA.tables.schedule.columns.remainingFinanced, format: "money" },
+        ],
+        rows: scheduleRows(results.amortizationSchedule),
+        minRowsOnPage: 10,
+      },
+    ],
+    fileName: fileName("ijara"),
+  };
+}
+
+export function islamicMortgageReport(inputs: Values, results: Values): ReportData {
+  const type = typeof inputs.type === "string" ? inputs.type : null;
+  return {
+    title: "Islamic Mortgage Report",
+    subtitle: type ? `Finance type: ${type}` : undefined,
+    inputs: [
+      { label: exportLabel(ISLAMIC_MORTGAGE.fields.propertyPrice), value: inputs.propertyPrice, format: "money" },
+      { label: exportLabel(ISLAMIC_MORTGAGE.fields.downPaymentPercent), value: inputs.downPaymentPercent, format: "percent" },
+      { label: exportLabel(ISLAMIC_MORTGAGE.fields.profitRatePercent), value: inputs.profitRatePercent, format: "percent" },
+      { label: exportLabel(ISLAMIC_MORTGAGE.fields.tenureYears), value: inputs.tenureYears, format: "number", decimals: 0, suffix: " yrs" },
+      { label: exportLabel(ISLAMIC_MORTGAGE.fields.type), value: type },
+    ],
+    results: [
+      { label: exportLabel(ISLAMIC_MORTGAGE.fields.monthlyPayment), value: results.monthlyPayment, format: "money" },
+      { label: exportLabel(mortgageTotalProfit(type)), value: results.totalProfit, format: "money" },
+      { label: exportLabel(ISLAMIC_MORTGAGE.fields.totalPaid), value: results.totalPaid, format: "money" },
+    ],
+    tables: [
+      {
+        title: mortgageScheduleTitle(type),
+        columns: [
+          { key: "month", label: ISLAMIC_MORTGAGE.tables.schedule.columns.month, format: "number", decimals: 0 },
+          { key: "payment", label: ISLAMIC_MORTGAGE.tables.schedule.columns.payment, format: "money" },
+          { key: "principal", label: ISLAMIC_MORTGAGE.tables.schedule.columns.principal, format: "money" },
+          { key: "profit", label: ISLAMIC_MORTGAGE.tables.schedule.columns.profit, format: "money" },
+          { key: "balance", label: ISLAMIC_MORTGAGE.tables.schedule.columns.balance, format: "money" },
+        ],
+        rows: scheduleRows(results.amortizationSchedule),
+        minRowsOnPage: 10,
+      },
+    ],
+    fileName: fileName("islamic-mortgage"),
+  };
+}
+
+export function mudarabaReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Mudaraba Profit Allocation Report",
+    subtitle: "Profit split by the agreed ratio. Capital loss, fees and contract terms are not modelled.",
+    inputs: [
+      { label: exportLabel(MUDARABA.fields.capital), value: inputs.capital, format: "money" },
+      { label: exportLabel(MUDARABA.fields.netProfit), value: inputs.netProfit, format: "money" },
+      { label: exportLabel(MUDARABA.fields.investorSharePercent), value: inputs.investorSharePercent, format: "percent" },
+    ],
+    results: [
+      { label: exportLabel(MUDARABA.fields.investorProfit), value: results.investorProfit, format: "money" },
+      { label: exportLabel(MUDARABA.fields.entrepreneurProfit), value: results.entrepreneurProfit, format: "money" },
+      { label: exportLabel(MUDARABA.fields.totalProfit), value: results.totalProfit, format: "money" },
+    ],
+    fileName: fileName("mudaraba"),
+  };
+}
+
+export function musharakaReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Diminishing Musharaka Report",
+    subtitle:
+      "Joint ownership: profit shared by agreement, bank share bought out in equal instalments. ROE = annual profit / own investment.",
+    inputs: [
+      { label: exportLabel(MUSHARAKA.fields.totalProjectCost), value: inputs.totalProjectCost, format: "money" },
+      { label: exportLabel(MUSHARAKA.fields.bankContributionPercent), value: inputs.bankContributionPercent, format: "percent" },
+      { label: exportLabel(MUSHARAKA.fields.customerContributionPercent), value: inputs.customerContributionPercent, format: "percent" },
+      { label: exportLabel(MUSHARAKA.fields.expectedAnnualProfitPercent), value: inputs.expectedAnnualProfitPercent, format: "percent" },
+      { label: exportLabel(MUSHARAKA.fields.bankProfitSharePercent), value: inputs.bankProfitSharePercent, format: "percent" },
+      { label: exportLabel(MUSHARAKA.fields.customerProfitSharePercent), value: inputs.customerProfitSharePercent, format: "percent" },
+      { label: exportLabel(MUSHARAKA.fields.tenureYears), value: inputs.tenureYears, format: "number", decimals: 0, suffix: " yrs" },
+    ],
+    results: [
+      { label: exportLabel(MUSHARAKA.fields.bankInvestment), value: results.bankInvestment, format: "money" },
+      { label: exportLabel(MUSHARAKA.fields.customerInvestment), value: results.customerInvestment, format: "money" },
+      { label: exportLabel(MUSHARAKA.fields.annualProfit), value: results.annualProfit, format: "money" },
+      { label: exportLabel(MUSHARAKA.fields.bankProfit), value: results.bankProfit, format: "money" },
+      { label: exportLabel(MUSHARAKA.fields.customerProfit), value: results.customerProfit, format: "money" },
+      { label: exportLabel(MUSHARAKA.fields.monthlyBuyout), value: results.monthlyBuyout, format: "money" },
+      { label: exportLabel(MUSHARAKA.fields.bankRoe), value: results.bankRoe, format: "percent" },
+      { label: exportLabel(MUSHARAKA.fields.customerRoe), value: results.customerRoe, format: "percent" },
+    ],
+    tables: [
+      {
+        title: MUSHARAKA.tables.ownership.title,
+        columns: [
+          { key: "year", label: MUSHARAKA.tables.ownership.columns.year, format: "number", decimals: 0 },
+          { key: "buyoutThisYear", label: MUSHARAKA.tables.ownership.columns.buyoutThisYear, format: "money" },
+          { key: "cumulativeBuyout", label: MUSHARAKA.tables.ownership.columns.cumulativeBuyout, format: "money" },
+          { key: "bankOwnership", label: MUSHARAKA.tables.ownership.columns.bankOwnership, format: "percent" },
+          { key: "customerOwnership", label: MUSHARAKA.tables.ownership.columns.customerOwnership, format: "percent" },
+        ],
+        rows: scheduleRows(results.ownershipSchedule),
+        minRowsOnPage: 10,
+      },
+    ],
+    fileName: fileName("musharaka"),
+  };
+}
+
+export function takafulReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Takaful Contribution Report",
+    subtitle:
+      "Illustration only. Annual contribution rate assumed as 0.1% + 0.01% per year of age. Surplus assumes no claims and a 10% pool surplus; Wakalah allocates 100% to participants and Mudarabah 70%.",
+    inputs: [
+      { label: exportLabel(TAKAFUL.fields.age), value: inputs.age, format: "number", decimals: 0 },
+      { label: exportLabel(TAKAFUL.fields.coverageAmount), value: inputs.coverageAmount, format: "money" },
+      { label: exportLabel(TAKAFUL.fields.termYears), value: inputs.termYears, format: "number", decimals: 0, suffix: " yrs" },
+      { label: exportLabel(TAKAFUL.fields.model), value: inputs.model },
+      { label: exportLabel(TAKAFUL.fields.tabarruPercent), value: inputs.tabarruPercent, format: "percent" },
+    ],
+    results: [
+      { label: exportLabel(TAKAFUL.fields.monthlyContribution), value: results.monthlyContribution, format: "money" },
+      { label: exportLabel(TAKAFUL.fields.total), value: results.total, format: "money" },
+      { label: exportLabel(TAKAFUL.fields.surplus), value: results.surplus, format: "money" },
+      { label: exportLabel(TAKAFUL.fields.tabarruPool), value: results.tabarruPool, format: "money" },
+      { label: exportLabel(TAKAFUL.fields.annualRiskRatePercent), value: results.annualRiskRatePercent, format: "percent" },
+    ],
+    fileName: fileName("takaful"),
+  };
+}
+
+export function zakatReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Zakat Calculation Report",
+    subtitle: "Nisab based on 85 g gold (Hanafi standard). Consult a scholar.",
+    inputs: [
+      { label: exportLabel(ZAKAT.fields.goldPricePerGram), value: inputs.goldPricePerGram, format: "money" },
+      { label: exportLabel(ZAKAT.fields.goldValue), value: inputs.goldValue, format: "money" },
+      { label: exportLabel(ZAKAT.fields.silverValue), value: inputs.silverValue, format: "money" },
+      { label: exportLabel(ZAKAT.fields.cashSavings), value: inputs.cashSavings, format: "money" },
+      { label: exportLabel(ZAKAT.fields.inventory), value: inputs.inventory, format: "money" },
+      { label: exportLabel(ZAKAT.fields.receivables), value: inputs.receivables, format: "money" },
+      { label: exportLabel(ZAKAT.fields.debtsOwed), value: inputs.debtsOwed, format: "money" },
+    ],
+    results: [
+      { label: exportLabel(ZAKAT.fields.nisab), value: results.nisab, format: "money" },
+      { label: exportLabel(ZAKAT.fields.zakatableWealth), value: results.zakatableWealth, format: "money" },
+      { label: exportLabel(ZAKAT.fields.eligible), value: typeof results.eligible === "boolean" ? results.eligible : null },
+      { label: exportLabel(ZAKAT.fields.zakatPayable), value: results.zakatPayable, format: "money" },
+    ],
+    fileName: fileName("zakat"),
+  };
+}
+
+const BUILDERS: Record<string, ReportBuilder> = {
+  Zakat: zakatReport,
+  Takaful: takafulReport,
+  Musharaka: musharakaReport,
+  Mudaraba: mudarabaReport,
+  Murabaha: murabahaReport,
+  Ijara: ijaraReport,
+  "Islamic Mortgage": islamicMortgageReport,
+};
+
+/** True when a saved Vault deal of this calculator type has a shared report builder. */
+export function hasCalculatorReport(calculatorType: string): boolean {
+  return Object.prototype.hasOwnProperty.call(BUILDERS, calculatorType);
+}
+
+/** Report data for a saved Vault deal, or null when its calculator has no builder yet. */
+export function calculatorReportFor(calculatorType: string, inputs: Values, results: Values): ReportData | null {
+  const builder = BUILDERS[calculatorType];
+  return builder ? builder(inputs ?? {}, results ?? {}) : null;
+}

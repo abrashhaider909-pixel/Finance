@@ -8,6 +8,14 @@ import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { apiFetch, isOfflineResponse } from "../api/config";
 import { priceInstrument, type PricingResult } from "../lib/pricingEngine";
+import ProSensitivityPanel, { type ProAudit } from "../components/ProSensitivityPanel";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { downloadCsv } from "../lib/csvExport";
+import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
+import { BOND_SUKUK, exportLabel, formLabel } from "../lib/glossary";
+
+const F = BOND_SUKUK.fields;
+const T = BOND_SUKUK.tables;
 
 type Kind = "bond" | "sukuk";
 
@@ -35,6 +43,10 @@ type Comparison = {
 const fmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmt4 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const fmtPct = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const FREQUENCY_LABELS: Record<number, string> = { 1: "Annual", 2: "Semiannual", 4: "Quarterly", 12: "Monthly" };
+
+type PricedInputs = { face: number; coupon: number; yield: number; years: number; freq: number };
+
 const dateFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "2-digit" });
 
 function buildMonthlyCashflows(face: number, coupon: number, years: number): MonthlyCashflow[] {
@@ -57,7 +69,7 @@ function buildMonthlyCashflows(face: number, coupon: number, years: number): Mon
 }
 
 export default function App() {
-  const { consumeFreeCalculation, freeCalculationsUsed, tier } = useLicense();
+  const { consumeFreeCalculation, freeCalculationsUsed, tier, isPro } = useLicense();
   const { deals: vaultDeals } = useVault();
   const freeLimitReached = tier === "free" && freeCalculationsUsed >= 1;
   const [kind, setKind] = useState<Kind>("bond");
@@ -74,6 +86,10 @@ export default function App() {
   const [pricedKind, setPricedKind] = useState<Kind>("bond");
   const [curveHint, setCurveHint] = useState<string>("");
   const [offlineMessage, setOfflineMessage] = useState<string | null>(null);
+  // Snapshot of the inputs behind `result`, so the PDF matches what was priced
+  // even if the form has been edited since.
+  const [pricedInputs, setPricedInputs] = useState<PricedInputs | null>(null);
+  const [proAudit, setProAudit] = useState<ProAudit | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -114,6 +130,7 @@ export default function App() {
       const monthlyCashflows = buildMonthlyCashflows(body.face, body.coupon, body.years);
       setResult(kind === "bond" ? bond : sukuk);
       setPricedKind(kind);
+      setPricedInputs(body);
       setCashflows(monthlyCashflows);
       setComparison({
         bond,
@@ -201,6 +218,130 @@ export default function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function getReportData(): ReportData | null {
+    if (!result || !pricedInputs) return null;
+    const isSukuk = pricedKind === "sukuk";
+    const instrumentLabel = isSukuk ? "Ijara Sukuk" : "Bond";
+    const incomeLabel = isSukuk ? T.cashflows.columns.rental : T.cashflows.columns.coupon;
+    // Only attach the audit record if it was computed for exactly these inputs.
+    const audit =
+      proAudit &&
+      proAudit.inputs.face === pricedInputs.face &&
+      proAudit.inputs.coupon === pricedInputs.coupon &&
+      proAudit.inputs.yieldRate === pricedInputs.yield &&
+      proAudit.inputs.years === pricedInputs.years &&
+      proAudit.inputs.freq === pricedInputs.freq
+        ? proAudit
+        : null;
+
+    const tables: NonNullable<ReportData["tables"]> = [
+      {
+        title: T.cashflows.title,
+        note: `All ${result.cashflows.length} periods, discounted at the quoted yield.`,
+        columns: [
+          { key: "period", label: T.cashflows.columns.period, format: "number", decimals: 0 },
+          { key: "time_years", label: T.cashflows.columns.time_years, format: "number", decimals: 2 },
+          { key: "coupon_or_rental", label: incomeLabel, format: "money" },
+          { key: "principal", label: T.cashflows.columns.principal, format: "money" },
+          { key: "cashflow", label: T.cashflows.columns.cashflow, format: "money" },
+          { key: "df", label: T.cashflows.columns.df, format: "number", decimals: 6 },
+          { key: "pv", label: T.cashflows.columns.pv, format: "money" },
+        ],
+        rows: result.cashflows,
+        minRowsOnPage: 10,
+      },
+    ];
+    // The monthly table assumes monthly rentals, so it only agrees with the
+    // priced schedule for an Ijara Sukuk paying monthly. Bonds never get it.
+    if (isSukuk && pricedInputs.freq === 12) {
+      tables.push({
+        title: T.monthly.title,
+        columns: [
+          { key: "date", label: T.monthly.columns.date, format: "date" },
+          { key: "rental", label: T.monthly.columns.rental, format: "money" },
+          { key: "principal", label: T.monthly.columns.principal, format: "money" },
+          { key: "total", label: T.monthly.columns.total, format: "money" },
+          { key: "balance", label: T.monthly.columns.balance, format: "money" },
+        ],
+        rows: cashflows,
+      });
+    }
+    if (audit) {
+      tables.push({
+        title: T.sensitivity.title,
+        columns: [
+          { key: "bump_bps", label: T.sensitivity.columns.bump_bps, format: "number", decimals: 0 },
+          { key: "yieldPct", label: T.sensitivity.columns.yieldPct, format: "percent", decimals: 3 },
+          { key: "price", label: T.sensitivity.columns.price, format: "money" },
+          { key: "change", label: T.sensitivity.columns.change, format: "money" },
+          { key: "change_pct", label: T.sensitivity.columns.change_pct, format: "percent" },
+        ],
+        // API yields are decimals (0.05); display them as percentage points.
+        rows: audit.table.map((row) => ({ ...row, yieldPct: row.yield * 100 })),
+      });
+    }
+
+    return {
+      title: `Bond & Sukuk Pricing Report: ${instrumentLabel}`,
+      subtitle: result.structure?.note,
+      inputs: [
+        { label: exportLabel(F.instrument), value: instrumentLabel },
+        { label: exportLabel(F.face), value: pricedInputs.face, format: "money" },
+        { label: exportLabel(isSukuk ? F.rentalRate : F.couponRate), value: pricedInputs.coupon, format: "percent" },
+        { label: exportLabel(F.yield), value: pricedInputs.yield, format: "percent" },
+        { label: exportLabel(F.years), value: pricedInputs.years, format: "number", decimals: 1, suffix: " yrs" },
+        { label: exportLabel(F.frequency), value: FREQUENCY_LABELS[pricedInputs.freq] ?? pricedInputs.freq },
+      ],
+      results: [
+        { label: exportLabel(F.price), value: result.price, format: "money" },
+        { label: exportLabel(F.premiumDiscount), value: result.premium_discount, format: "money" },
+        { label: exportLabel(F.quoteVsPar), value: result.quote_vs_par },
+        { label: exportLabel(F.macaulayDuration), value: result.macaulay_duration, format: "number", decimals: 4, suffix: " yrs" },
+        { label: exportLabel(F.modifiedDuration), value: result.modified_duration, format: "number", decimals: 4 },
+        { label: exportLabel(F.convexity), value: result.convexity, format: "number", decimals: 4 },
+        { label: exportLabel(F.dv01), value: result.dv01, format: "number", decimals: 4 },
+        { label: exportLabel(isSukuk ? F.pvRentals : F.pvCoupons), value: result.closed_form.pv_coupons_or_rentals, format: "money" },
+        { label: exportLabel(F.pvFace), value: result.closed_form.pv_principal, format: "money" },
+        { label: exportLabel(F.annuityFactor), value: result.closed_form.a_angle_n, format: "number", decimals: 4 },
+        { label: exportLabel(F.accumulationFactor), value: result.closed_form.s_angle_n, format: "number", decimals: 4 },
+        { label: exportLabel(F.discountFactorAtMaturity), value: result.closed_form.v_n, format: "number", decimals: 4 },
+        { label: exportLabel(F.bondPrice), value: comparison?.bond.price, format: "money" },
+        { label: exportLabel(F.sukukPrice), value: comparison?.sukuk.price, format: "money" },
+        { label: exportLabel(F.bondTotalPaid), value: comparison?.bondTotalPaid, format: "money" },
+        { label: exportLabel(F.sukukTotalPaid), value: comparison?.sukukTotalPaid, format: "money" },
+      ],
+      tables,
+      audit: audit ? { id: audit.id } : null,
+      fileName: `noorfinance-bond-sukuk-${audit ? audit.id.slice(0, 8) : new Date().toISOString().slice(0, 10)}`,
+    };
+  }
+
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Price an instrument before exporting a CSV.");
+    downloadCsv(data, "bond-sukuk");
+  }
+
+  async function exportXlsx() {
+    const data = getReportData();
+    if (!data) throw new Error("Price an instrument before exporting an Excel file.");
+    await downloadXlsx(data, xlsxFileName("bond-sukuk"));
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Price an instrument before exporting a PDF.");
+    await downloadReport(data);
+  }
+
+  async function handlePrintPdf() {
+    try {
+      await exportReport();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to export the PDF report.");
+    }
+  }
+
   const monthlyMax = comparison
     ? Math.max(...comparison.monthlyCashflows.map((cashflow) => cashflow.rental), 0)
     : 0;
@@ -234,23 +375,23 @@ export default function App() {
           </div>
 
           <label>
-            Face value
+            {formLabel(F.face)}
             <input value={face} onChange={(e) => setFace(e.target.value)} type="number" min={1} step="1" required disabled={freeLimitReached} />
           </label>
           <label>
-            {kind === "sukuk" ? "Rental rate % p.a." : "Coupon % p.a."}
+            {formLabel(kind === "sukuk" ? F.rentalRate : F.couponRate)}
             <input value={coupon} onChange={(e) => setCoupon(e.target.value)} type="number" min={0} step="0.01" required disabled={freeLimitReached} />
           </label>
           <label>
-            Yield % p.a.
+            {formLabel(F.yield)}
             <input value={yieldRate} onChange={(e) => setYieldRate(e.target.value)} type="number" min={0} step="0.01" required disabled={freeLimitReached} />
           </label>
           <label>
-            Years
+            {formLabel(F.years)}
             <input value={years} onChange={(e) => setYears(e.target.value)} type="number" min={0.5} step="0.5" required disabled={freeLimitReached} />
           </label>
           <label>
-            Frequency
+            {formLabel(F.frequency)}
             <select value={freq} onChange={(e) => setFreq(e.target.value)} disabled={freeLimitReached}>
               <option value="1">Annual</option>
               <option value="2">Semiannual</option>
@@ -285,39 +426,39 @@ export default function App() {
               {result.structure ? <p className="note">{result.structure.note}</p> : null}
               <dl>
                 <div>
-                  <dt>a-angle-n</dt>
+                  <dt title="a-angle-n">{F.annuityFactor.label}</dt>
                   <dd>{fmt4.format(result.closed_form.a_angle_n)}</dd>
                 </div>
                 <div>
-                  <dt>s-angle-n</dt>
+                  <dt title="s-angle-n">{F.accumulationFactor.label}</dt>
                   <dd>{fmt4.format(result.closed_form.s_angle_n)}</dd>
                 </div>
                 <div>
-                  <dt>vⁿ</dt>
+                  <dt title="vⁿ">{F.discountFactorAtMaturity.label}</dt>
                   <dd>{fmt4.format(result.closed_form.v_n)}</dd>
                 </div>
                 <div>
-                  <dt>{kind === "sukuk" ? "PV rentals" : "PV coupons"}</dt>
+                  <dt>{(pricedKind === "sukuk" ? F.pvRentals : F.pvCoupons).label}</dt>
                   <dd>{fmt.format(result.closed_form.pv_coupons_or_rentals)}</dd>
                 </div>
                 <div>
-                  <dt>PV face</dt>
+                  <dt>{F.pvFace.label}</dt>
                   <dd>{fmt.format(result.closed_form.pv_principal)}</dd>
                 </div>
                 <div>
-                  <dt>Macaulay</dt>
+                  <dt>{F.macaulayDuration.label}</dt>
                   <dd>{fmt4.format(result.macaulay_duration)} y</dd>
                 </div>
                 <div>
-                  <dt>Modified</dt>
+                  <dt>{F.modifiedDuration.label}</dt>
                   <dd>{fmt4.format(result.modified_duration)}</dd>
                 </div>
                 <div>
-                  <dt>Convexity</dt>
+                  <dt>{F.convexity.label}</dt>
                   <dd>{fmt4.format(result.convexity)}</dd>
                 </div>
                 <div>
-                  <dt>DV01</dt>
+                  <dt>{F.dv01.label}</dt>
                   <dd>{fmt4.format(result.dv01)}</dd>
                 </div>
               </dl>
@@ -392,7 +533,7 @@ export default function App() {
               <div><span>Sukuk</span><strong>{fmt.format(comparison.sukukTotalPaid)}</strong></div>
             </article>
             <article className="panel summary-card">
-              <h3>Total Rental / Profit</h3>
+              <h3>{F.totalCoupons.label} / {F.totalRentals.label}</h3>
               <div><span>Bond</span><strong>{fmt.format(comparison.bondIncome)}</strong></div>
               <div><span>Sukuk</span><strong>{fmt.format(comparison.sukukIncome)}</strong></div>
             </article>
@@ -411,7 +552,7 @@ export default function App() {
               <p className="comparison-price">{fmt.format(comparison.bond.price)}</p>
               <p className="comparison-caption">Calculated price</p>
               <dl>
-                <div><dt>Rental / profit PV</dt><dd>{fmt.format(comparison.bond.closed_form.pv_coupons_or_rentals)}</dd></div>
+                <div><dt>{F.pvCoupons.label}</dt><dd>{fmt.format(comparison.bond.closed_form.pv_coupons_or_rentals)}</dd></div>
                 <div><dt>Yield</dt><dd>{fmtPct.format(comparison.yieldRate)}%</dd></div>
               </dl>
             </article>
@@ -423,7 +564,7 @@ export default function App() {
               <p className="comparison-price">{fmt.format(comparison.sukuk.price)}</p>
               <p className="comparison-caption">Calculated price</p>
               <dl>
-                <div><dt>Rental / profit PV</dt><dd>{fmt.format(comparison.sukuk.closed_form.pv_coupons_or_rentals)}</dd></div>
+                <div><dt>{F.pvRentals.label}</dt><dd>{fmt.format(comparison.sukuk.closed_form.pv_coupons_or_rentals)}</dd></div>
                 <div><dt>Yield</dt><dd>{fmtPct.format(comparison.yieldRate)}%</dd></div>
               </dl>
             </article>
@@ -471,13 +612,13 @@ export default function App() {
       {result ? (
         <section className="panel cashflow-section" id="cashflow-section">
           <div className="cashflow-heading">
-            <h2>12-month cash flows</h2>
+            <h2>{T.monthly.title}</h2>
             <div className="cashflow-actions">
               <button className="export-button" type="button" onClick={exportCashflows}>
                 Export CSV
               </button>
-              <button className="export-button print-button" type="button" onClick={() => window.print()}>
-                Print / PDF
+              <button className="export-button print-button" type="button" onClick={() => void handlePrintPdf()}>
+                Export PDF
               </button>
             </div>
           </div>
@@ -485,11 +626,11 @@ export default function App() {
             <table className="cashflow-table">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Rental</th>
-                  <th>Principal</th>
-                  <th>Total</th>
-                  <th>Balance</th>
+                  <th>{T.monthly.columns.date}</th>
+                  <th>{T.monthly.columns.rental}</th>
+                  <th>{T.monthly.columns.principal}</th>
+                  <th>{T.monthly.columns.total}</th>
+                  <th>{T.monthly.columns.balance}</th>
                 </tr>
               </thead>
               <tbody>
@@ -507,8 +648,27 @@ export default function App() {
           </div>
         </section>
       ) : null}
+      {result ? (
+        <ProSensitivityPanel
+          proUnlocked={isPro}
+          onAudit={setProAudit}
+          onExportPdf={exportReport}
+          onExportCsv={exportCsv}
+          onExportXlsx={exportXlsx}
+          inputs={{
+            face: Number(face),
+            coupon: Number(coupon),
+            yieldRate: Number(yieldRate),
+            years: Number(years),
+            freq: Number(freq),
+          }}
+        />
+      ) : null}
       <SaveCalculationButton
         calculatorType="Bond & Sukuk"
+        onExportPdf={exportReport}
+        onExportCsv={exportCsv}
+        onExportXlsx={exportXlsx}
         disabled={!result || !comparison}
         inputs={{
           instrument: pricedKind,

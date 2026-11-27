@@ -4,6 +4,14 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import { useLicense } from "../hooks/useLicense";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { downloadCsv } from "../lib/csvExport";
+import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
+import { ijaraReport } from "../lib/calculatorReports";
+import { IJARA, formLabel } from "../lib/glossary";
+
+const F = IJARA.fields;
+const COLUMNS = IJARA.tables.schedule.columns;
 
 type Inputs = {
   propertyPrice: string;
@@ -183,12 +191,44 @@ export default function IjaraCalculator() {
     }
   }
 
+  function getReportData(): ReportData | null {
+    if (!valid) return null;
+    return ijaraReport(
+      {
+        propertyPrice,
+        downPaymentPercent,
+        ijaraRate: rate,
+        leaseTermYears: termYears,
+        residualValuePercent: residualPercent,
+      },
+      { monthlyPayment, totalPaid, totalRent, downAmount, financed, residualValue, amortizationSchedule: rows },
+    );
+  }
+
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Ijara values before exporting a CSV.");
+    downloadCsv(data, "ijara");
+  }
+
+  async function exportXlsx() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Ijara values before exporting an Excel file.");
+    await downloadXlsx(data, xlsxFileName("ijara"));
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Ijara values before exporting a PDF.");
+    await downloadReport(data);
+  }
+
   const fields: { key: keyof Inputs; label: string; suffix?: string; min: number; max?: number; step: string }[] = [
-    { key: "propertyPrice", label: "Property Price", min: 0.01, step: "0.01" },
-    { key: "downPaymentPercent", label: "Down Payment", suffix: "%", min: 0, max: 100, step: "0.01" },
-    { key: "ijaraRate", label: "Ijara Rate % annual", min: 0, step: "0.01" },
-    { key: "leaseTermYears", label: "Lease Term years", min: 1, max: 30, step: "1" },
-    { key: "residualValuePercent", label: "Residual Value", suffix: "%", min: 0, max: 100, step: "0.01" },
+    { key: "propertyPrice", label: formLabel(F.propertyPrice), min: 0.01, step: "0.01" },
+    { key: "downPaymentPercent", label: formLabel(F.downPaymentPercent), suffix: "%", min: 0, max: 100, step: "0.01" },
+    { key: "ijaraRate", label: formLabel(F.ijaraRate), min: 0, step: "0.01" },
+    { key: "leaseTermYears", label: formLabel(F.leaseTermYears), min: 1, max: 30, step: "1" },
+    { key: "residualValuePercent", label: formLabel(F.residualValuePercent), suffix: "%", min: 0, max: 100, step: "0.01" },
   ];
 
   return (
@@ -226,28 +266,31 @@ export default function IjaraCalculator() {
         <>
           <section className="ijara-summary" aria-label="Ijara calculation summary">
             <article className="panel ijara-metric">
-              <span>Monthly Ijara Payment</span>
+              <span>{F.monthlyPayment.label}</span>
               <strong>{money.format(monthlyPayment)}</strong>
+              <small>{F.monthlyPayment.note}</small>
             </article>
             <article className="panel ijara-metric">
-              <span>Total Paid</span>
+              <span>{F.totalPaid.label}</span>
               <strong>{money.format(totalPaid)}</strong>
+              <small>{F.totalPaid.note}</small>
             </article>
             <article className="panel ijara-metric">
-              <span>Total Rent / Profit</span>
+              <span>{F.totalRent.label}</span>
               <strong>{money.format(totalRent)}</strong>
             </article>
             <article className="panel ijara-metric">
-              <span>Down Amount</span>
+              <span>{F.downAmount.label}</span>
               <strong>{money.format(downAmount)}</strong>
             </article>
             <article className="panel ijara-metric">
-              <span>Financed Amount</span>
+              <span>{F.financed.label}</span>
               <strong>{money.format(financed)}</strong>
             </article>
             <article className="panel ijara-metric ijara-residual">
-              <span>Residual value (informational)</span>
+              <span>{F.residualValue.label}</span>
               <strong>{money.format(residualValue)}</strong>
+              <small>{F.residualValue.note}</small>
             </article>
           </section>
 
@@ -285,7 +328,7 @@ export default function IjaraCalculator() {
             <div className="ijara-section-heading">
               <div>
                 <p className="eyebrow">MONTH-BY-MONTH SCHEDULE</p>
-                <h2>Monthly rent and equity breakdown</h2>
+                <h2>{IJARA.tables.schedule.title}</h2>
               </div>
               <span className="ijara-term-chip">{termYears} {termYears === 1 ? "year" : "years"} · {rows.length} months</span>
             </div>
@@ -293,13 +336,13 @@ export default function IjaraCalculator() {
               <table className="cashflow-table ijara-table">
                 <thead>
                   <tr>
-                    <th>Year</th>
-                    <th>Month</th>
-                    <th>Monthly payment</th>
-                    <th>Rent portion</th>
-                    <th>Equity built</th>
-                    <th>Cumulative equity</th>
-                    <th>Remaining financed</th>
+                    <th>{COLUMNS.year}</th>
+                    <th>{COLUMNS.month}</th>
+                    <th>{COLUMNS.monthlyPayment}</th>
+                    <th>{COLUMNS.rent}</th>
+                    <th>{COLUMNS.equity}</th>
+                    <th>{COLUMNS.cumulativeEquity}</th>
+                    <th>{COLUMNS.remainingFinanced}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -329,6 +372,9 @@ export default function IjaraCalculator() {
       )}
       <SaveCalculationButton
         calculatorType="Ijara"
+        onExportPdf={exportReport}
+        onExportCsv={exportCsv}
+        onExportXlsx={exportXlsx}
         disabled={!valid}
         inputs={{
           propertyPrice,

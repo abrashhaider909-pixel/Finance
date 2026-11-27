@@ -5,6 +5,7 @@ import { useSavedCalculations } from "../hooks/useSavedCalculations";
 import { useLicense } from "../hooks/useLicense";
 import type { SavedCalculation } from "../hooks/useSavedCalculations";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { keyToLabel } from "../lib/glossary";
 
 function formatPreview(value: unknown): string {
   if (typeof value === "number") return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
@@ -19,7 +20,7 @@ function ResultsPreview({ results }: { results: Record<string, unknown> }) {
     <dl className="saved-results-preview">
       {entries.map(([label, value]) => (
         <div key={label}>
-          <dt>{label.replace(/([A-Z])/g, " $1").replace(/_/g, " ")}</dt>
+          <dt>{keyToLabel(label)}</dt>
           <dd>{formatPreview(value)}</dd>
         </div>
       ))}

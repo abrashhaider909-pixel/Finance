@@ -4,6 +4,11 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import { useLicense } from "../hooks/useLicense";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { downloadCsv } from "../lib/csvExport";
+import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
+import { zakatReport } from "../lib/calculatorReports";
+import { ZAKAT, formLabel } from "../lib/glossary";
 
 type ZakatInputs = {
   goldValue: string;
@@ -28,12 +33,12 @@ const initialInputs: ZakatInputs = {
 };
 
 const assetFields: { key: keyof ZakatInputs; label: string }[] = [
-  { key: "goldValue", label: "Gold value" },
-  { key: "silverValue", label: "Silver value" },
-  { key: "cashSavings", label: "Cash savings" },
-  { key: "inventory", label: "Business inventory" },
-  { key: "receivables", label: "Debts owed to you" },
-  { key: "debtsOwed", label: "Debts you owe" },
+  { key: "goldValue", label: formLabel(ZAKAT.fields.goldValue) },
+  { key: "silverValue", label: formLabel(ZAKAT.fields.silverValue) },
+  { key: "cashSavings", label: formLabel(ZAKAT.fields.cashSavings) },
+  { key: "inventory", label: formLabel(ZAKAT.fields.inventory) },
+  { key: "receivables", label: formLabel(ZAKAT.fields.receivables) },
+  { key: "debtsOwed", label: formLabel(ZAKAT.fields.debtsOwed) },
 ];
 
 export default function ZakatCalculator() {
@@ -60,6 +65,29 @@ export default function ZakatCalculator() {
   const valid =
     Object.values(values).every((value) => Number.isFinite(value) && value >= 0) &&
     values.goldPricePerGram > 0;
+
+  function getReportData(): ReportData | null {
+    if (!valid) return null;
+    return zakatReport(values, { nisab, zakatableWealth, zakatPayable, eligible: isEligible });
+  }
+
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Zakat values before exporting a CSV.");
+    downloadCsv(data, "zakat");
+  }
+
+  async function exportXlsx() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Zakat values before exporting an Excel file.");
+    await downloadXlsx(data, xlsxFileName("zakat"));
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Zakat values before exporting a PDF.");
+    await downloadReport(data);
+  }
 
   function updateInput(key: keyof ZakatInputs, value: string) {
     setInputs((previous) => ({ ...previous, [key]: value }));
@@ -100,7 +128,7 @@ export default function ZakatCalculator() {
     <div className="zakat-calculator">
       <form className="panel inputs zakat-inputs" onSubmit={saveResult}>
         <label className="gold-price-field">
-          Gold price per gram
+          {formLabel(ZAKAT.fields.goldPricePerGram)}
           <input
             type="number"
             min="0"
@@ -141,22 +169,22 @@ export default function ZakatCalculator() {
         <>
           <section className="zakat-metrics" aria-label="Zakat calculation summary">
             <article className="panel zakat-metric">
-              <span>Nisab threshold</span>
+              <span>{ZAKAT.fields.nisab.label}</span>
               <strong>{amountFormat.format(nisab)}</strong>
-              <small>85 g gold</small>
+              <small>{ZAKAT.fields.nisab.note}</small>
             </article>
             <article className="panel zakat-metric">
-              <span>Total zakatable wealth</span>
+              <span>{ZAKAT.fields.zakatableWealth.label}</span>
               <strong>{amountFormat.format(zakatableWealth)}</strong>
-              <small>Assets less debts owed</small>
+              <small>{ZAKAT.fields.zakatableWealth.note}</small>
             </article>
             <article className="panel zakat-metric">
-              <span>Zakat payable</span>
+              <span>{ZAKAT.fields.zakatPayable.label}</span>
               <strong>{amountFormat.format(zakatPayable)}</strong>
-              <small>2.5% when eligible</small>
+              <small>{ZAKAT.fields.zakatPayable.note}</small>
             </article>
             <article className="panel zakat-metric">
-              <span>Eligible?</span>
+              <span>{ZAKAT.fields.eligible.label}</span>
               <strong className={isEligible ? "eligible-label" : "not-eligible-label"}>
                 {isEligible ? "Yes" : "No"}
               </strong>
@@ -180,6 +208,9 @@ export default function ZakatCalculator() {
       )}
       <SaveCalculationButton
         calculatorType="Zakat"
+        onExportPdf={exportReport}
+        onExportCsv={exportCsv}
+        onExportXlsx={exportXlsx}
         disabled={!valid}
         inputs={Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, Number(value)]))}
         results={{ nisab, zakatableWealth, zakatPayable, eligible: isEligible }}

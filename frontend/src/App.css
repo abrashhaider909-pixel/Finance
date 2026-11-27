@@ -481,33 +481,3 @@ dd {
     padding: 14px;
   }
 }
-
-@media print {
-  body * {
-    visibility: hidden !important;
-  }
-
-  .cashflow-section,
-  .cashflow-section * {
-    visibility: visible !important;
-  }
-
-  .cashflow-section {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: 100%;
-    margin: 0;
-    border: 0;
-    background: #fff;
-    box-shadow: none;
-  }
-
-  .cashflow-actions {
-    display: none;
-  }
-
-  .cashflow-table th,
-  .cashflow-table td {
-    color: #000;
-  }
-}

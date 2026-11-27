@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useVault, type VaultDeal, COMPARE_STORAGE_KEY } from "../hooks/useVault";
-import { generateDealPDF } from "../utils/pdfGenerator";
 
 type Props = {
   dealType: string;
@@ -30,15 +29,6 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount }:
       setMessage("Saved to your local vault.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save this deal.");
-    }
-  }
-
-  async function handleExport() {
-    resetFeedback();
-    try {
-      await generateDealPDF({ title: dealType, inputs, results });
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to export this deal as a PDF.");
     }
   }
 
@@ -93,13 +83,13 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount }:
 
   return (
     <div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 18 }}>
-        <button type="button" onClick={handleSave}>Save to Vault</button>
-        <button type="button" onClick={() => void handleExport()}>Export PDF</button>
-        <button type="button" onClick={() => void handleShare()}>Share Link</button>
-        <button type="button" onClick={handleCompare}>Compare</button>
+      {/* Same classes as the SaveCalculationButton row above, so both rows match. */}
+      <div className="save-calculation-control action-bar-buttons">
+        <button className="button-primary save-calculation-button" type="button" onClick={handleSave}>Save to Vault</button>
+        <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleShare()}>Share Link</button>
+        <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={handleCompare}>Compare</button>
       </div>
-      <p>{vaultDealCount} deal{vaultDealCount === 1 ? "" : "s"} in your local vault.</p>
+      <p className="action-bar-count">{vaultDealCount} deal{vaultDealCount === 1 ? "" : "s"} in your local vault.</p>
       {message ? <p role="status">{message}</p> : null}
       {error ? <p role="alert" style={{ color: "#a32020" }}>{error}</p> : null}
     </div>
