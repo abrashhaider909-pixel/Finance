@@ -133,7 +133,26 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
   };
 }
 
+export function mudarabaReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Mudaraba Profit Allocation Report",
+    subtitle: "Profit split by the agreed ratio. Capital loss, fees and contract terms are not modelled.",
+    inputs: [
+      { label: "Invested capital", value: inputs.capital, format: "money" },
+      { label: "Net profit", value: inputs.netProfit, format: "money" },
+      { label: "Investor's agreed profit share", value: inputs.investorSharePercent, format: "percent" },
+    ],
+    results: [
+      { label: "Investor profit", value: results.investorProfit, format: "money" },
+      { label: "Entrepreneur profit", value: results.entrepreneurProfit, format: "money" },
+      { label: "Total net profit", value: results.totalProfit, format: "money" },
+    ],
+    fileName: fileName("mudaraba"),
+  };
+}
+
 const BUILDERS: Record<string, ReportBuilder> = {
+  Mudaraba: mudarabaReport,
   Murabaha: murabahaReport,
   Ijara: ijaraReport,
   "Islamic Mortgage": islamicMortgageReport,
