@@ -96,11 +96,12 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount, o
 
   return (
     <div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 18 }}>
-        <button type="button" onClick={handleSave}>Save to Vault</button>
-        <button type="button" onClick={() => void handleExport()}>Export PDF</button>
-        <button type="button" onClick={() => void handleShare()}>Share Link</button>
-        <button type="button" onClick={handleCompare}>Compare</button>
+      {/* Same classes as the SaveCalculationButton row above, so both rows match. */}
+      <div className="save-calculation-control">
+        <button className="button-primary save-calculation-button" type="button" onClick={handleSave}>Save to Vault</button>
+        <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleExport()}>Export PDF</button>
+        <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleShare()}>Share Link</button>
+        <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={handleCompare}>Compare</button>
       </div>
       <p>{vaultDealCount} deal{vaultDealCount === 1 ? "" : "s"} in your local vault.</p>
       {message ? <p role="status">{message}</p> : null}
