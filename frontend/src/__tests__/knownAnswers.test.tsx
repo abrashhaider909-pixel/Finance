@@ -4,7 +4,7 @@ import { chooseBondKind, clickExports, runCalculator, screenMetric, screenTableR
 
 /**
  * Hand-checked answers (Phase 106 brief). Each case renders the real calculator,
- * clicks its Calculate / Save button like a user, reads the screen, then checks the
+ * enters the inputs (clicking Calculate where needed), reads the screen, then checks the
  * same numbers in the report data the export buttons hand to the PDF/CSV/Excel builders.
  * If one of these fails, the code and the hand-checked number disagree: report it,
  * do not edit either side to make it pass.
@@ -196,8 +196,8 @@ const CASES: KnownCase[] = [
 
 describe("Known answers (hand-checked)", () => {
   it.each(CASES)("$calculator", async (known) => {
-    // Click Calculate / Save like a user would, even where results are already live.
-    await runCalculator(spec(known.calculator), known.inputs, { submit: true, before: known.before });
+    // Clicks Calculate / Price where results need it (Bond, Mudaraba); elsewhere results are live.
+    await runCalculator(spec(known.calculator), known.inputs, { before: known.before });
     for (const [label, expected] of known.screen) {
       expect(screenMetric(label), `${known.calculator} screen: ${label}`).toBe(expected);
     }

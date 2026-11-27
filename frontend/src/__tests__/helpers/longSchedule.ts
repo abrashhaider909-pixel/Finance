@@ -1,6 +1,9 @@
 import { expect } from "vitest";
+import type { ReportData } from "../../lib/pdfReport";
 import { clickExports, screenTableRows } from "./calculators";
-import { checkTable, pdfFormattedRows, renderAll } from "./check";
+import { checkTable, pdfFormattedRows, renderAll, type Rendered } from "./check";
+
+export type LongSchedule = { months: number; title: RegExp };
 
 /**
  * After a calculator has been rendered with a long monthly term: the schedule has
@@ -10,14 +13,21 @@ import { checkTable, pdfFormattedRows, renderAll } from "./check";
 export async function checkLongSchedule(months: number, tableTitle: RegExp, fromScreen: boolean) {
   const exported = await clickExports();
   const data = exported.pdf;
+  const out = await renderAll(data, exported.csv.data, exported.csv.calculator, exported.xlsx.data);
   const index = data.tables!.findIndex((t) => tableTitle.test(t.title));
   expect(index, `table ${tableTitle}`).toBeGreaterThanOrEqual(0);
-  const table = data.tables![index];
-  expect(table.rows, "report rows").toHaveLength(months);
-
-  const out = await renderAll(data, exported.csv.data, exported.csv.calculator, exported.xlsx.data);
   // Row counts and every cell value: report = PDF = CSV = Excel (and = screen when shown).
   checkTable(out, data, index, fromScreen ? screenTableRows() : pdfFormattedRows(data, index));
+  checkLongSchedulePages(out, data, { months, title: tableTitle });
+}
+
+/** Row count plus the multi-page PDF checks, on already-built outputs. */
+export function checkLongSchedulePages(out: Rendered, data: ReportData, long: LongSchedule) {
+  const index = data.tables!.findIndex((t) => long.title.test(t.title));
+  expect(index, `table ${long.title}`).toBeGreaterThanOrEqual(0);
+  const table = data.tables![index];
+  expect(table.rows, "report rows").toHaveLength(long.months);
+  expect(out.csv.filter((f) => !f.name.endsWith("-summary.csv"))[data.tables!.length === 1 ? 0 : index].rows.length - 1, "CSV rows").toBe(long.months);
 
   const { pdf } = out;
   expect(pdf.pageCount, "PDF pages").toBeGreaterThanOrEqual(5);

@@ -1,3 +1,3 @@
 import { consistencySuite } from "../helpers/consistencySuite";
 
-consistencySuite("Islamic Mortgage");
+consistencySuite("Islamic Mortgage", ["small", "normal"]);

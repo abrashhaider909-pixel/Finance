@@ -26,3 +26,4 @@ export function resetCaptured(): void {
   captured.vaultDeals.length = 0;
   captured.genericPdf = 0;
 }
+

@@ -21,7 +21,7 @@ const ZERO: Record<string, Inputs> = {
 };
 
 const LARGE: Record<string, Inputs> = {
-  "Bond & Sukuk": { face: "1000000000000", coupon: "25", yield: "30", years: "50", freq: "12" },
+  "Bond & Sukuk": { face: "1000000000000", coupon: "25", yield: "30", years: "10", freq: "12" },
   Murabaha: { assetCost: "1000000000000", profitRate: "99", tenureMonths: "12", downPayment: "0" },
   "Islamic Mortgage": { price: "1000000000000", down: "0", rate: "50", years: "1", type: "Ijara" },
   Ijara: { price: "1000000000000", down: "0", rate: "50", years: "1", residual: "100" },

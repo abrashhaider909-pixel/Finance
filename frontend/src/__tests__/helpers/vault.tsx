@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import VaultPage from "../../features/phase18/pages/VaultPage";
 import type { VaultDeal } from "../../features/phase18/hooks/useVault";
 import { captured } from "./capture";
+import { page } from "./page";
 
 /** Render the real Vault page listing exactly these deals (the mocked useVault returns them). */
 export function renderVault(deals: VaultDeal[]) {
@@ -18,7 +19,7 @@ export function renderVault(deals: VaultDeal[]) {
 
 /** The card for one deal on the Vault page. */
 export function dealCard(title: string) {
-  const heading = screen.getByRole("heading", { name: title });
+  const heading = page().getByRole("heading", { name: title });
   return within(heading.closest("article") as HTMLElement);
 }
 

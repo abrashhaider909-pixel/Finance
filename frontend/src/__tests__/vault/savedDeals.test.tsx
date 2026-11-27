@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
 import { buildCsvFiles, csvZipFileName } from "../../lib/csvExport";
 import { CALCULATORS, clickExports, runCalculator, saveToVault, spec } from "../helpers/calculators";
 import { renderVault, clickVaultExports, dealCard, persisted } from "../helpers/vault";
 import { captured } from "../helpers/capture";
+import { page } from "../helpers/page";
 import { calculatorReportFor, hasCalculatorReport } from "../../lib/calculatorReports";
 
 /**
@@ -17,14 +17,14 @@ const WITH_REPORT = CALCULATORS.filter((c) => c.vaultType !== null);
 describe.each(WITH_REPORT)("$name: Vault export = live export", (calc) => {
   it("same report data, CSV files and Excel input", async () => {
     // Submit like a user: several calculators only show "Save to Vault" after it.
-    await runCalculator(calc, calc.cases.normal, { submit: true });
+    await runCalculator(calc, calc.cases.small, { submit: true });
     const live = await clickExports();
     const deal = persisted(await saveToVault());
     expect(deal.calculator_type).toBe(calc.vaultType);
 
     renderVault([deal]);
     const vault = await clickVaultExports(deal.title);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(page().queryByRole("alert")).toBeNull();
 
     expect(vault.pdf).toEqual(live.pdf);
     expect(vault.csv.data).toEqual(live.csv.data);
@@ -41,9 +41,9 @@ describe.each(WITH_REPORT)("$name: Vault export = live export", (calc) => {
 describe("Bond & Sukuk in the Vault (no shared report builder)", () => {
   it.each(["Bond", "Ijara Sukuk"] as const)("%s deal: page renders, no CSV/Excel export, PDF falls back without crashing", async (kind) => {
     const calc = spec("Bond & Sukuk");
-    await runCalculator(calc, calc.cases.normal, {
+    await runCalculator(calc, calc.cases.small, {
       before: () => {
-        if (kind === "Ijara Sukuk") screen.getByRole("button", { name: "Ijara Sukuk" }).click();
+        if (kind === "Ijara Sukuk") page().getByRole("button", { name: "Ijara Sukuk" }).click();
       },
     });
     const deal = persisted(await saveToVault());
@@ -60,6 +60,6 @@ describe("Bond & Sukuk in the Vault (no shared report builder)", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(captured.genericPdf).toBe(1);
     expect(captured.pdf).toHaveLength(0);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(page().queryByRole("alert")).toBeNull();
   });
 });

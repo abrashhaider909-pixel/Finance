@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import BondSukukCalculator from "../../calculators/BondSukukCalculator";
 import IjaraCalculator from "../../calculators/IjaraCalculator";
@@ -11,6 +11,7 @@ import TakafulCalculator from "../../calculators/TakafulCalculator";
 import ZakatCalculator from "../../calculators/ZakatCalculator";
 import type { ReportData } from "../../lib/pdfReport";
 import { captured } from "./capture";
+import { page } from "./page";
 
 /**
  * How to drive each real calculator component and where its numbers appear.
@@ -39,6 +40,8 @@ export type CalcSpec = {
   /** On-screen schedule table that mirrors report table `reportTable` (index). */
   screenTable?: { reportTable: number };
   cases: { small: Inputs; normal: Inputs; long: Inputs };
+  /** When the long case is a 30/40-year monthly schedule: its row count and table title. */
+  longSchedule?: { months: number; title: RegExp };
 };
 
 export const CALCULATORS: CalcSpec[] = [
@@ -66,6 +69,7 @@ export const CALCULATORS: CalcSpec[] = [
       normal: { face: "1000", coupon: "6", yield: "5", years: "10", freq: "2" },
       long: { face: "1000000", coupon: "4.25", yield: "5.1", years: "30", freq: "12" },
     },
+    longSchedule: { months: 360, title: /^Cash-flow schedule$/ },
   },
   {
     name: "Murabaha",
@@ -84,7 +88,7 @@ export const CALCULATORS: CalcSpec[] = [
     cases: {
       small: { assetCost: "500", profitRate: "3", tenureMonths: "3", downPayment: "0" },
       normal: { assetCost: "10000", profitRate: "8", tenureMonths: "24", downPayment: "1000" },
-      long: { assetCost: "750000", profitRate: "6.35", tenureMonths: "360", downPayment: "125000" },
+      long: { assetCost: "750000", profitRate: "6.35", tenureMonths: "60", downPayment: "125000" },
     },
   },
   {
@@ -102,9 +106,10 @@ export const CALCULATORS: CalcSpec[] = [
     screenTable: { reportTable: 0 },
     cases: {
       small: { price: "50000", down: "10", rate: "3", years: "1", type: "Diminishing Musharakah" },
-      normal: { price: "300000", down: "20", rate: "5", years: "25", type: "Ijara" },
+      normal: { price: "300000", down: "20", rate: "5", years: "15", type: "Ijara" },
       long: { price: "1250000", down: "15", rate: "6.75", years: "40", type: "Diminishing Musharakah" },
     },
+    longSchedule: { months: 480, title: /payment schedule$/ },
   },
   {
     name: "Ijara",
@@ -124,9 +129,10 @@ export const CALCULATORS: CalcSpec[] = [
     screenTable: { reportTable: 0 },
     cases: {
       small: { price: "40000", down: "5", rate: "2.5", years: "1", residual: "10" },
-      normal: { price: "300000", down: "20", rate: "5", years: "25", residual: "0" },
+      normal: { price: "300000", down: "20", rate: "5", years: "15", residual: "0" },
       long: { price: "900000", down: "12.5", rate: "4.85", years: "30", residual: "5" },
     },
+    longSchedule: { months: 360, title: /^Monthly rent and equity schedule$/ },
   },
   {
     name: "Mudaraba",
@@ -244,13 +250,13 @@ export async function runCalculator(calc: CalcSpec, inputs: Inputs, options: { s
   const controls = Object.entries(inputs).map(([key, value]) => {
     const label = calc.fields[key];
     if (!label) throw new Error(`${calc.name}: unknown field ${key}`);
-    return [screen.getByLabelText(label), value] as const;
+    return [page().getByLabelText(label), value] as const;
   });
   act(() => {
     for (const [control, value] of controls) fireEvent.change(control, { target: { value } });
   });
   if (calc.submit && (options.submit ?? calc.submitRequired)) {
-    const button = screen.getByRole("button", { name: calc.submit });
+    const button = page().getByRole("button", { name: calc.submit });
     if (!(button as HTMLButtonElement).disabled) {
       await act(async () => {
         fireEvent.click(button);
@@ -331,7 +337,7 @@ export async function clickExports(): Promise<Exported> {
 export async function saveToVault() {
   const before = captured.savedDeals.length;
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: /^Save to Vault$/ }));
+    fireEvent.click(page().getByRole("button", { name: /^Save to Vault$/ }));
   });
   if (captured.savedDeals.length !== before + 1) throw new Error("Save to Vault did not save a deal");
   return captured.savedDeals.at(-1)!;

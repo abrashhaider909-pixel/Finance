@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
 import type { VaultDeal } from "../../features/phase18/hooks/useVault";
 import { renderAll, pdfValueAfterLabel } from "../helpers/check";
 import { expectAllMissing } from "../helpers/missing";
 import { BAD_TEXT, csvSummaryValue } from "../helpers/readers";
+import { page } from "../helpers/page";
 import { clickVaultExports, dealCard, renderVault } from "../helpers/vault";
 
 /**
@@ -40,7 +40,7 @@ describe.each(TYPES)("%s old Vault deal", (type) => {
     renderVault([old]);
     expect(document.body.textContent).not.toMatch(BAD_TEXT);
     const exported = await clickVaultExports(old.title);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(page().queryByRole("alert")).toBeNull();
     await expectAllMissing(exported.pdf, exported.csv.calculator);
   });
 
@@ -59,7 +59,7 @@ describe.each(TYPES)("%s old Vault deal", (type) => {
     renderVault([old]);
     expect(dealCard(old.title).getByRole("button", { name: "Export Excel" })).toBeTruthy();
     const exported = await clickVaultExports(old.title);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(page().queryByRole("alert")).toBeNull();
     const out = await renderAll(exported.pdf, exported.csv.data, exported.csv.calculator, exported.xlsx.data);
     expect(pdfValueAfterLabel(out.pdf, label)).toBe("12,500.00");
     expect(csvSummaryValue(out.csv, "Inputs", label)).toBe("12500.00");
