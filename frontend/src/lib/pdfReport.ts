@@ -230,10 +230,12 @@ export async function buildReport(data: ReportData): Promise<jsPDF> {
       showHead: "never",
       rowPageBreak: "avoid",
       body: fields.map((field) => [field.label, formatField(field)]),
-      styles: { font: "helvetica", fontSize: 9, textColor: INK, lineColor: RULE, lineWidth: 0.2, cellPadding: 2 },
+      // Fixed widths + top alignment: a long label wraps inside its own column
+      // while the value stays right-aligned on the row's first line.
+      styles: { font: "helvetica", fontSize: 9, textColor: INK, lineColor: RULE, lineWidth: 0.2, cellPadding: 2, valign: "top", overflow: "linebreak" },
       columnStyles: {
-        0: { fontStyle: "bold", cellWidth: contentWidth * 0.45 },
-        1: { halign: "right" },
+        0: { fontStyle: "bold", cellWidth: contentWidth * 0.62 },
+        1: { halign: "right", cellWidth: contentWidth * 0.38 },
       },
       alternateRowStyles: { fillColor: STRIPE },
     });

@@ -154,7 +154,8 @@ export function mudarabaReport(inputs: Values, results: Values): ReportData {
 export function musharakaReport(inputs: Values, results: Values): ReportData {
   return {
     title: "Diminishing Musharaka Report",
-    subtitle: "Joint ownership: profit shared by agreement, bank share bought out in equal instalments.",
+    subtitle:
+      "Joint ownership: profit shared by agreement, bank share bought out in equal instalments. ROE = annual profit / own investment.",
     inputs: [
       { label: "Total project cost", value: inputs.totalProjectCost, format: "money" },
       { label: "Bank contribution", value: inputs.bankContributionPercent, format: "percent" },
@@ -171,8 +172,8 @@ export function musharakaReport(inputs: Values, results: Values): ReportData {
       { label: "Bank's annual profit", value: results.bankProfit, format: "money" },
       { label: "Customer's annual profit", value: results.customerProfit, format: "money" },
       { label: "Monthly equity buyout", value: results.monthlyBuyout, format: "money" },
-      { label: "Bank ROE p.a. (bank profit / bank investment)", value: results.bankRoe, format: "percent" },
-      { label: "Customer ROE p.a. (customer profit / customer investment)", value: results.customerRoe, format: "percent" },
+      { label: "Bank ROE p.a.", value: results.bankRoe, format: "percent" },
+      { label: "Customer ROE p.a.", value: results.customerRoe, format: "percent" },
     ],
     tables: [
       {
@@ -207,7 +208,7 @@ export function takafulReport(inputs: Values, results: Values): ReportData {
     results: [
       { label: "Monthly contribution", value: results.monthlyContribution, format: "money" },
       { label: "Total contributions", value: results.total, format: "money" },
-      { label: "Illustrative surplus to participants (no claims, 10% of Tabarru pool)", value: results.surplus, format: "money" },
+      { label: "Illustrative surplus to participants", value: results.surplus, format: "money" },
       { label: "Tabarru pool", value: results.tabarruPool, format: "money" },
       { label: "Assumed annual contribution rate (% of coverage)", value: results.annualRiskRatePercent, format: "percent" },
     ],
