@@ -215,7 +215,31 @@ export function takafulReport(inputs: Values, results: Values): ReportData {
   };
 }
 
+export function zakatReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Zakat Calculation Report",
+    subtitle: "Nisab based on 85 g gold (Hanafi standard). Consult a scholar.",
+    inputs: [
+      { label: "Gold price per gram", value: inputs.goldPricePerGram, format: "money" },
+      { label: "Gold value", value: inputs.goldValue, format: "money" },
+      { label: "Silver value", value: inputs.silverValue, format: "money" },
+      { label: "Cash savings", value: inputs.cashSavings, format: "money" },
+      { label: "Business inventory", value: inputs.inventory, format: "money" },
+      { label: "Debts owed to you", value: inputs.receivables, format: "money" },
+      { label: "Debts you owe", value: inputs.debtsOwed, format: "money" },
+    ],
+    results: [
+      { label: "Nisab threshold (85 g gold)", value: results.nisab, format: "money" },
+      { label: "Total zakatable wealth (assets less debts you owe)", value: results.zakatableWealth, format: "money" },
+      { label: "Wealth meets nisab?", value: typeof results.eligible === "boolean" ? results.eligible : null },
+      { label: "Zakat payable (2.5% when eligible)", value: results.zakatPayable, format: "money" },
+    ],
+    fileName: fileName("zakat"),
+  };
+}
+
 const BUILDERS: Record<string, ReportBuilder> = {
+  Zakat: zakatReport,
   Takaful: takafulReport,
   Musharaka: musharakaReport,
   Mudaraba: mudarabaReport,

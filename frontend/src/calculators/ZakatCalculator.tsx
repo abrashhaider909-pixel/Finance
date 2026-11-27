@@ -4,6 +4,8 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import { useLicense } from "../hooks/useLicense";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { zakatReport } from "../lib/calculatorReports";
 
 type ZakatInputs = {
   goldValue: string;
@@ -60,6 +62,17 @@ export default function ZakatCalculator() {
   const valid =
     Object.values(values).every((value) => Number.isFinite(value) && value >= 0) &&
     values.goldPricePerGram > 0;
+
+  function getReportData(): ReportData | null {
+    if (!valid) return null;
+    return zakatReport(values, { nisab, zakatableWealth, zakatPayable, eligible: isEligible });
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Zakat values before exporting a PDF.");
+    await downloadReport(data);
+  }
 
   function updateInput(key: keyof ZakatInputs, value: string) {
     setInputs((previous) => ({ ...previous, [key]: value }));
@@ -180,6 +193,7 @@ export default function ZakatCalculator() {
       )}
       <SaveCalculationButton
         calculatorType="Zakat"
+        onExportPdf={exportReport}
         disabled={!valid}
         inputs={Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, Number(value)]))}
         results={{ nisab, zakatableWealth, zakatPayable, eligible: isEligible }}
@@ -187,6 +201,7 @@ export default function ZakatCalculator() {
       {valid && hasCalculated ? (
         <ActionBar
           dealType="Zakat"
+          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, Number(value)]))}
           results={{ nisab, zakatableWealth, zakatPayable, eligible: isEligible, totalProfit: zakatPayable }}
