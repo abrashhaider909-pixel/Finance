@@ -1,5 +1,5 @@
 import type { Borders, Cell, Fill, Workbook, Worksheet } from "exceljs";
-import { csvFileName, plainNumber } from "./csvExport";
+import { csvFileName } from "./csvExport";
 import {
   DEFAULT_DISCLAIMER,
   formatValue,
@@ -17,10 +17,10 @@ import {
  * ExcelJS is loaded with a dynamic import() only when an export runs, so it
  * never lands in the main bundle.
  *
- * Values are rounded to the PDF's decimals (exactly like the CSV), then stored
- * as real numbers: money/number as numbers, percent as value/100 with a % format,
- * dates as real Excel dates on the same local calendar day as the PDF. Text is
- * always written as a plain string, never as a formula.
+ * Values are stored at full precision as real numbers (percent as value/100),
+ * with number formats that use the PDF's decimals, so each cell displays what
+ * the PDF shows. Dates are real Excel dates on the same local calendar day as
+ * the PDF. Text is always written as a plain string, never as a formula.
  */
 
 type ExcelJSModule = typeof import("exceljs");
@@ -34,7 +34,10 @@ const STRIPE = "FFF5F7F4";
 const SUBHEAD = "FFE6ECE7";
 
 const MIN_WIDTH = 10;
-const MAX_WIDTH = 45;
+const MAX_WIDTH = 50;
+const PADDING = 2;
+/** "yyyy-mm-dd hh:mm" is 16 characters; 18 leaves room so it never shows ####. */
+const DATETIME_WIDTH = 18;
 const SUMMARY = "Summary";
 
 const solid = (argb: string): Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
@@ -64,7 +67,8 @@ function numFmtFor(format: ReportFormat | undefined, decimals: number | undefine
     case "number":
       return `#,##0${decimalsPart(d)}`;
     case "percent":
-      return `0${decimalsPart(d)}%`;
+      // Grouped like the PDF, so e.g. 1,250.00% displays identically.
+      return `#,##0${decimalsPart(d)}%`;
     case "date":
       return "yyyy-mm-dd";
     default:
@@ -75,7 +79,7 @@ function numFmtFor(format: ReportFormat | undefined, decimals: number | undefine
 type XlsxValue = number | string | Date | null;
 
 /** The stored cell value. Missing, NaN, Infinity and objects become null (empty). */
-function cellValue(value: unknown, format: ReportFormat = "text", decimals?: number): XlsxValue {
+function cellValue(value: unknown, format: ReportFormat = "text"): XlsxValue {
   if (value === null || value === undefined) return null;
   switch (format) {
     case "money":
@@ -83,9 +87,8 @@ function cellValue(value: unknown, format: ReportFormat = "text", decimals?: num
     case "percent": {
       const n = toFiniteNumber(value);
       if (n === null) return null;
-      // Same rounding as the PDF/CSV (Intl), then back to a number.
-      const rounded = Number(plainNumber(n, decimals ?? 2));
-      return format === "percent" ? rounded / 100 : rounded;
+      // Full precision; the number format rounds the display to the PDF's decimals.
+      return format === "percent" ? n / 100 : n;
     }
     case "date": {
       const d = toDate(value);
@@ -102,13 +105,16 @@ function cellValue(value: unknown, format: ReportFormat = "text", decimals?: num
   }
 }
 
-/** Display width (characters) of a value, using the PDF formatter as the reference. */
+/** Length of the text Excel displays for a value (numbers display exactly as the PDF text). */
 function displayLength(value: unknown, format?: ReportFormat, decimals?: number): number {
+  if (format === "date") return toDate(value) === null ? 0 : "yyyy-mm-dd".length;
   const text = formatValue(value, format, decimals);
   return text === "-" ? 0 : text.length;
 }
 
-const clampWidth = (chars: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.ceil(chars + 2)));
+/** Column width: longest displayed text plus padding, within [min, max]. */
+const clampWidth = (chars: number, min = MIN_WIDTH, max = MAX_WIDTH) =>
+  Math.min(max, Math.max(min, Math.ceil(chars) + PADDING));
 
 function setValue(cell: Cell, value: XlsxValue, numFmt?: string) {
   // Plain assignment only: a string is always stored as text, never parsed as a formula.
@@ -116,15 +122,45 @@ function setValue(cell: Cell, value: XlsxValue, numFmt?: string) {
   if (numFmt && value !== null && typeof value !== "string") cell.numFmt = numFmt;
 }
 
-/** Valid, unique sheet name: no : \ / ? * [ ], no leading/trailing apostrophe, at most 31 chars. */
+const SHEET_MAX = 31;
+
+/** Shorten to at most `max` characters on a word boundary; null when the first word alone is too long. */
+function wordCut(text: string, max: number): string | null {
+  if (text.length <= max) return text;
+  let out = "";
+  for (const word of text.split(" ")) {
+    const next = out ? `${out} ${word}` : word;
+    if (next.length > max) break;
+    out = next;
+  }
+  return out.replace(/[\s(,;-]+$/, "") || null;
+}
+
+/** Short, clear sheet name for a schedule title. */
+function shortSheetTitle(title: string): string {
+  if (/sensitivity/i.test(title)) return "Sensitivity";
+  if (/ownership/i.test(title)) return "Ownership";
+  if (/cash[- ]?flow/i.test(title) && /schedule/i.test(title)) return "Cash flows";
+  if (/schedule/i.test(title)) return "Schedule";
+  return title;
+}
+
+/**
+ * Valid, unique sheet name: no : \ / ? * [ ], no leading/trailing apostrophe,
+ * at most 31 characters, never cut in the middle of a word.
+ */
 export function sheetName(title: string, used: Set<string>): string {
-  let base = title.replace(/[:\\/?*[\]]/g, " ").replace(/\s+/g, " ").trim().replace(/^'+|'+$/g, "").trim();
-  if (!base) base = "Schedule";
-  base = base.slice(0, 31).trim();
+  const cleaned = shortSheetTitle(title)
+    .replace(/[:\\/?*[\]]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^'+|'+$/g, "")
+    .trim();
+  const base = (cleaned && wordCut(cleaned, SHEET_MAX)) || "Schedule";
   let name = base;
   for (let n = 2; used.has(name.toLowerCase()); n += 1) {
     const suffix = ` (${n})`;
-    name = `${base.slice(0, 31 - suffix.length).trim()}${suffix}`;
+    name = `${wordCut(base, SHEET_MAX - suffix.length) ?? "Sheet"}${suffix}`;
   }
   used.add(name.toLowerCase());
   return name;
@@ -156,10 +192,20 @@ function fieldUnit(field: ReportField): string | null {
 function buildSummary(workbook: Workbook, data: ReportData, generatedAt: Date) {
   const sheet = workbook.addWorksheet(SUMMARY);
   const fields = [...data.inputs, ...data.results];
+  // A: labels (wrap when longer than 50), B: values incl. the Generated date-time and
+  // Audit ID (the Subtitle wraps, so it does not size the column), C: units.
+  const labelChars = Math.max("Generated".length, ...fields.map((f) => f.label.length));
+  const valueChars = Math.max(
+    DATETIME_WIDTH - PADDING,
+    data.audit?.id ? data.audit.id.length : 0,
+    "Value".length,
+    ...fields.map((f) => displayLength(f.value, f.format, f.decimals)),
+  );
+  const unitChars = Math.max("Unit".length, ...fields.map((f) => fieldUnit(f)?.length ?? 0));
   sheet.columns = [
-    { width: clampWidth(Math.max(12, ...fields.map((f) => f.label.length))) },
-    { width: clampWidth(Math.max(12, ...fields.map((f) => displayLength(f.value, f.format, f.decimals)))) },
-    { width: MIN_WIDTH },
+    { width: clampWidth(labelChars, 28, 50) },
+    { width: clampWidth(valueChars, 20) },
+    { width: clampWidth(unitChars, 10) },
   ];
 
   // Title banner.
@@ -177,7 +223,8 @@ function buildSummary(workbook: Workbook, data: ReportData, generatedAt: Date) {
     row.getCell(1).value = label;
     row.getCell(1).font = { bold: true };
     setValue(row.getCell(2), value, numFmt);
-    row.getCell(2).alignment = { horizontal: "left", wrapText: true };
+    // Left-aligned; only text wraps (a wrapped date could show ####).
+    row.getCell(2).alignment = { horizontal: "left", vertical: "top", wrapText: typeof value === "string" };
   };
   meta("Generated", excelDate(generatedAt, true), "yyyy-mm-dd hh:mm");
   if (data.subtitle) meta("Subtitle", data.subtitle);
@@ -212,7 +259,7 @@ function buildSummary(workbook: Workbook, data: ReportData, generatedAt: Date) {
       label.value = field.label;
       label.alignment = { wrapText: true, vertical: "top" };
       const value = row.getCell(2);
-      setValue(value, cellValue(field.value, field.format, field.decimals), numFmtFor(field.format, field.decimals));
+      setValue(value, cellValue(field.value, field.format), numFmtFor(field.format, field.decimals));
       value.alignment = { horizontal: "right", vertical: "top" };
       row.getCell(3).value = fieldUnit(field);
       for (let c = 1; c <= 3; c += 1) row.getCell(c).border = BORDER;
@@ -268,7 +315,7 @@ function buildScheduleSheet(workbook: Workbook, data: ReportData, table: NonNull
     const row = sheet.getRow(r++);
     columns.forEach((c, i) => {
       const cell = row.getCell(i + 1);
-      setValue(cell, cellValue(source[c.key], c.format, c.decimals), formats[i]);
+      setValue(cell, cellValue(source[c.key], c.format), formats[i]);
       cell.alignment = { horizontal: aligns[i] };
       cell.border = BORDER;
       if (k % 2 === 1) cell.fill = solid(STRIPE);
