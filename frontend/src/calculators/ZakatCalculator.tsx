@@ -217,9 +217,7 @@ export default function ZakatCalculator() {
       />
       {valid && hasCalculated ? (
         <ActionBar
-          showExportPdf={false}
           dealType="Zakat"
-          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, Number(value)]))}
           results={{ nisab, zakatableWealth, zakatPayable, eligible: isEligible, totalProfit: zakatPayable }}

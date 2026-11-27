@@ -29,6 +29,14 @@ export function exportLabel(term: Term): string {
   return term.note ? `${term.label} (${term.note})` : term.label;
 }
 
+/**
+ * Fallback for raw saved keys with no glossary entry (Vault, Compare, Dashboard):
+ * "totalPaid" -> "total Paid", "pv_face" -> "pv face".
+ */
+export function keyToLabel(key: string): string {
+  return key.replace(/([A-Z])/g, " $1").replace(/_/g, " ");
+}
+
 /** Form field label: "label (unit)" when there is a unit. */
 export function formLabel(term: Term): string {
   return term.unit ? `${term.label} (${term.unit})` : term.label;

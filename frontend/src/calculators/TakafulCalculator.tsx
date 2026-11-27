@@ -109,9 +109,7 @@ export default function TakafulCalculator() {
       <SaveCalculationButton calculatorType="Takaful" onExportPdf={exportReport} onExportCsv={exportCsv} onExportXlsx={exportXlsx} inputs={inputs} results={results} disabled={!valid} />
       {valid ? (
         <ActionBar
-          showExportPdf={false}
           dealType="Takaful"
-          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={inputs}
           results={{ ...results, monthlyPayment: monthlyContribution, totalProfit: total, yield: annualRiskRatePercent }}

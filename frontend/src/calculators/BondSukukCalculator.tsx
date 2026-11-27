@@ -466,8 +466,6 @@ export default function App() {
           )}
           {result ? (
             <ActionBar
-              showExportPdf={false}
-              onExportPdf={exportReport}
               dealType={pricedKind === "sukuk" ? "Ijara Sukuk" : "Bond"}
               vaultDealCount={vaultDeals.length}
               inputs={{

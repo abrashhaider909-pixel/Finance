@@ -1,20 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useVault, type VaultDeal, COMPARE_STORAGE_KEY } from "../hooks/useVault";
-import { generateDealPDF } from "../utils/pdfGenerator";
 
 type Props = {
   dealType: string;
   inputs: Record<string, unknown>;
   results: Record<string, unknown>;
   vaultDealCount: number;
-  /** Optional override for the Export PDF button. Defaults to generateDealPDF. */
-  onExportPdf?: () => Promise<void>;
-  /** Hide Export PDF when the page already shows one (the SaveCalculationButton row). Defaults to true. */
-  showExportPdf?: boolean;
 };
 
-export default function ActionBar({ dealType, inputs, results, vaultDealCount, onExportPdf, showExportPdf = true }: Props) {
+export default function ActionBar({ dealType, inputs, results, vaultDealCount }: Props) {
   const navigate = useNavigate();
   const { saveDeal, setShareToken } = useVault();
   const [savedDeal, setSavedDeal] = useState<VaultDeal | null>(null);
@@ -34,16 +29,6 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount, o
       setMessage("Saved to your local vault.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save this deal.");
-    }
-  }
-
-  async function handleExport() {
-    resetFeedback();
-    try {
-      if (onExportPdf) await onExportPdf();
-      else await generateDealPDF({ title: dealType, inputs, results });
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to export this deal as a PDF.");
     }
   }
 
@@ -101,9 +86,6 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount, o
       {/* Same classes as the SaveCalculationButton row above, so both rows match. */}
       <div className="save-calculation-control action-bar-buttons">
         <button className="button-primary save-calculation-button" type="button" onClick={handleSave}>Save to Vault</button>
-        {showExportPdf ? (
-          <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleExport()}>Export PDF</button>
-        ) : null}
         <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleShare()}>Share Link</button>
         <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={handleCompare}>Compare</button>
       </div>

@@ -374,9 +374,7 @@ export default function MusharakaCalculator() {
       />
       {valid ? (
         <ActionBar
-          showExportPdf={false}
           dealType="Musharaka"
-          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={{
             totalProjectCost: projectCost,

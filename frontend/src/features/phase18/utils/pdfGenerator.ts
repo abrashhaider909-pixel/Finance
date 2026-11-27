@@ -1,3 +1,5 @@
+import { keyToLabel as displayLabel } from "../../../lib/glossary";
+
 type DealPDFData = {
   title: string;
   inputs: Record<string, unknown>;
@@ -12,10 +14,6 @@ type ComparisonDeal = DealPDFData & {
 };
 
 type ComparisonRow = { label: string; values: unknown[] };
-
-function displayLabel(value: string): string {
-  return value.replace(/([A-Z])/g, " $1").replace(/_/g, " ");
-}
 
 function displayValue(value: unknown): string {
   if (value === null || value === undefined) return "—";

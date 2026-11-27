@@ -266,9 +266,7 @@ export default function MurabahaCalculator() {
       />
       {hasCalculated && hasValidInputs ? (
         <ActionBar
-          showExportPdf={false}
           dealType="Murabaha"
-          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={{ assetCost: cost, profitRate: rate, tenureMonths: tenure, downPayment: down }}
           results={{ totalPayable, monthlyInstallment, monthlyPayment: monthlyInstallment, profitAmount, totalProfit: profitAmount, profitRatio, amortizationSchedule: installments }}
