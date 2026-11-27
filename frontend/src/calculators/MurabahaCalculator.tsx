@@ -8,6 +8,10 @@ import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { murabahaReport } from "../lib/calculatorReports";
+import { MURABAHA, formLabel } from "../lib/glossary";
+
+const F = MURABAHA.fields;
+const COLUMNS = MURABAHA.tables.schedule.columns;
 
 type Installment = {
   month: number;
@@ -126,7 +130,7 @@ export default function MurabahaCalculator() {
     <div className="murabaha-calculator">
       <form className="panel inputs murabaha-inputs" onSubmit={handleSubmit}>
         <label>
-          Asset Cost
+          {formLabel(F.assetCost)}
           <input
             type="number"
             min="0.01"
@@ -138,7 +142,7 @@ export default function MurabahaCalculator() {
           />
         </label>
         <label>
-          Profit Rate %
+          {formLabel(F.profitRate)}
           <input
             type="number"
             min="0"
@@ -150,7 +154,7 @@ export default function MurabahaCalculator() {
           />
         </label>
         <label>
-          Tenure months
+          {formLabel(F.tenureMonths)}
           <input
             type="number"
             min="1"
@@ -162,7 +166,7 @@ export default function MurabahaCalculator() {
           />
         </label>
         <label>
-          Down Payment
+          {formLabel(F.downPayment)}
           <input
             type="number"
             min="0"
@@ -187,19 +191,20 @@ export default function MurabahaCalculator() {
         <>
           <section className="murabaha-summary" aria-label="Murabaha calculation summary">
             <article className="panel murabaha-metric">
-              <span>Total Payable</span>
+              <span>{F.totalPayable.label}</span>
               <strong>{money.format(totalPayable)}</strong>
+              <small>{F.totalPayable.note}</small>
             </article>
             <article className="panel murabaha-metric">
-              <span>Monthly Installment</span>
+              <span>{F.monthlyInstallment.label}</span>
               <strong>{money.format(monthlyInstallment)}</strong>
             </article>
             <article className="panel murabaha-metric">
-              <span>Profit Amount</span>
+              <span>{F.profitAmount.label}</span>
               <strong>{money.format(profitAmount)}</strong>
             </article>
             <article className="panel murabaha-metric">
-              <span>Profit Ratio</span>
+              <span>{F.profitRatio.label}</span>
               <strong>{fmtPercent.format(profitRatio)}%</strong>
             </article>
           </section>
@@ -224,11 +229,11 @@ export default function MurabahaCalculator() {
           </section>
 
           <section className="panel murabaha-table-section">
-            <h2>Installment table</h2>
+            <h2>{MURABAHA.tables.schedule.title}</h2>
             <div className="cashflow-scroll">
               <table className="cashflow-table">
                 <thead>
-                  <tr><th>Month</th><th>Installment</th><th>Profit portion</th><th>Cost portion</th><th>Balance</th></tr>
+                  <tr><th>{COLUMNS.month}</th><th>{COLUMNS.payment}</th><th>{COLUMNS.profit}</th><th>{COLUMNS.principal}</th><th>{COLUMNS.balance}</th></tr>
                 </thead>
                 <tbody>
                   {installments.map((item) => (

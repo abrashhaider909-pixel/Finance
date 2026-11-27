@@ -11,8 +11,8 @@ describe("Bond & Sukuk: Ijara Sukuk paying monthly", () => {
     await runCalculator(calc, { face: "5000", coupon: "7.2", yield: "6.4", years: "3", freq: "12" }, { before: () => chooseBondKind("Ijara Sukuk") });
     const metrics: [string, string][] = [
       ["price", "Price"],
-      ["PV rentals", "PV of rentals"],
-      ["Macaulay", "Macaulay duration"],
+      ["PV of rentals", "PV of rentals"],
+      ["Macaulay duration", "Macaulay duration"],
       ["DV01", "DV01"],
     ];
     const screenValues = metrics.map(([label]) => screenMetric(label));

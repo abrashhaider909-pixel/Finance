@@ -6,6 +6,9 @@ import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { mudarabaReport } from "../lib/calculatorReports";
+import { MUDARABA, formLabel } from "../lib/glossary";
+
+const F = MUDARABA.fields;
 
 const money = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
@@ -73,7 +76,7 @@ export default function MudarabaCalculator() {
     <div className="mudaraba-calculator">
       <form className="panel inputs" onSubmit={calculate}>
         <label>
-          Invested capital
+          {formLabel(F.capital)}
           <input
             type="number"
             min="0.01"
@@ -84,7 +87,7 @@ export default function MudarabaCalculator() {
           />
         </label>
         <label>
-          Net profit
+          {formLabel(F.netProfit)}
           <input
             type="number"
             min="0"
@@ -95,7 +98,7 @@ export default function MudarabaCalculator() {
           />
         </label>
         <label>
-          Investor's agreed profit share %
+          {formLabel(F.investorSharePercent)}
           <input
             type="number"
             min="0"
@@ -115,15 +118,15 @@ export default function MudarabaCalculator() {
       ) : calculated ? (
         <section className="special-calculator-summary" aria-label="Mudaraba profit allocation">
           <article className="panel special-calculator-metric">
-            <span>Investor profit</span>
+            <span>{F.investorProfit.label}</span>
             <strong>{money.format(investorProfit)}</strong>
           </article>
           <article className="panel special-calculator-metric">
-            <span>Entrepreneur profit</span>
+            <span>{F.entrepreneurProfit.label}</span>
             <strong>{money.format(entrepreneurProfit)}</strong>
           </article>
           <article className="panel special-calculator-metric">
-            <span>Total profit</span>
+            <span>{F.totalProfit.label}</span>
             <strong>{money.format(profitValue)}</strong>
           </article>
           <p className="calculator-assumption">

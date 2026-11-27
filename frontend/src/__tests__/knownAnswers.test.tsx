@@ -37,12 +37,12 @@ const CASES: KnownCase[] = [
     before: () => chooseBondKind("Bond"),
     screen: [
       ["price", "1,077.95"],
-      ["Macaulay", "7.7618 y"],
-      ["Modified", "7.5725"],
+      ["Macaulay duration", "7.7618 y"],
+      ["Modified duration", "7.5725"],
       ["Convexity", "70.6495"],
       ["DV01", "0.8163"],
-      ["PV coupons", "467.67"],
-      ["PV face", "610.27"],
+      ["PV of coupons", "467.67"],
+      ["PV of face", "610.27"],
     ],
     report: [
       ["Price", "1,077.95"],
@@ -58,10 +58,10 @@ const CASES: KnownCase[] = [
     calculator: "Murabaha",
     inputs: { assetCost: "10000", profitRate: "8", tenureMonths: "24", downPayment: "1000" },
     screen: [
-      ["Total Payable", "11,600.00"],
-      ["Monthly Installment", "441.67"],
-      ["Profit Amount", "1,600.00"],
-      ["Profit Ratio", "16.00%"],
+      ["Total payable", "11,600.00"],
+      ["Monthly installment", "441.67"],
+      ["Profit amount", "1,600.00"],
+      ["Profit as % of asset cost", "16.00%"],
     ],
     report: [
       ["Total payable (cost + profit, incl. down payment)", "11,600.00"],
@@ -74,9 +74,9 @@ const CASES: KnownCase[] = [
     calculator: "Islamic Mortgage",
     inputs: { price: "300000", down: "20", rate: "5", years: "25", type: "Diminishing Musharakah" },
     screen: [
-      ["Monthly Payment", "1,800.00"],
-      ["Total Profit / Rent", "150,500.00"],
-      ["Total Paid", "450,500.00"],
+      ["First monthly payment", "1,800.00"],
+      ["Total rent", "150,500.00"],
+      ["Total paid", "450,500.00"],
     ],
     report: [
       ["First monthly payment", "1,800.00"],
@@ -94,10 +94,10 @@ const CASES: KnownCase[] = [
     calculator: "Ijara",
     inputs: { price: "300000", down: "20", rate: "5", years: "25", residual: "0" },
     screen: [
-      ["Monthly Ijara Payment", "1,800.00"],
-      ["Total Rent / Profit", "300,000.00"],
-      ["Total Paid", "600,000.00"],
-      ["Financed Amount", "240,000.00"],
+      ["Monthly Ijara payment", "1,800.00"],
+      ["Total rent", "300,000.00"],
+      ["Total paid", "600,000.00"],
+      ["Financed amount", "240,000.00"],
     ],
     report: [
       ["Monthly Ijara payment (rent + equity)", "1,800.00"],
@@ -128,14 +128,14 @@ const CASES: KnownCase[] = [
     calculator: "Musharaka",
     inputs: { cost: "4000000", bank: "80", customer: "20", profit: "10", bankShare: "60", customerShare: "40", years: "20" },
     screen: [
-      ["Bank Investment", "3,200,000.00"],
-      ["Customer Investment", "800,000.00"],
-      ["Total Annual Profit", "400,000.00"],
-      ["Bank's Profit", "240,000.00"],
-      ["Customer's Profit", "160,000.00"],
-      ["Monthly Equity Buyout", "13,333.33"],
-      ["ROE Bank", "7.50%"],
-      ["ROE Customer", "20.00%"],
+      ["Bank investment", "3,200,000.00"],
+      ["Customer investment", "800,000.00"],
+      ["Expected annual profit (total)", "400,000.00"],
+      ["Bank's annual profit", "240,000.00"],
+      ["Customer's annual profit", "160,000.00"],
+      ["Monthly equity buyout", "13,333.33"],
+      ["Bank ROE p.a.", "7.50%"],
+      ["Customer ROE p.a.", "20.00%"],
     ],
     report: [
       ["Bank investment", "3,200,000.00"],
@@ -162,10 +162,10 @@ const CASES: KnownCase[] = [
     calculator: "Takaful",
     inputs: { age: "35", coverage: "100000", term: "20", model: "Wakalah", tabarru: "70" },
     screen: [
-      ["Monthly Contribution", "37.50"],
-      ["Total Contributions", "9,000.00"],
-      ["Tabarru Pool", "6,300.00"],
-      ["Illustrative Surplus", "630.00"],
+      ["Monthly contribution", "37.50"],
+      ["Total contributions", "9,000.00"],
+      ["Tabarru pool", "6,300.00"],
+      ["Illustrative surplus to participants", "630.00"],
     ],
     report: [
       ["Monthly contribution", "37.50"],
@@ -182,7 +182,7 @@ const CASES: KnownCase[] = [
     screen: [
       ["Nisab threshold", "8,500.00"],
       ["Total zakatable wealth", "316,018.00"],
-      ["Eligible?", "Yes"],
+      ["Wealth meets nisab?", "Yes"],
       ["Zakat payable", "7,900.45"],
     ],
     report: [

@@ -2044,6 +2044,12 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+.murabaha-metric small,
+.ijara-metric small {
+  color: var(--site-muted);
+  font-size: 0.78rem;
+}
+
 .ijara-metric.ijara-residual {
   background: rgba(26, 61, 46, 0.035);
 }

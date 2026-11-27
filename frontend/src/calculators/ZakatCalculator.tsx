@@ -8,6 +8,7 @@ import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { zakatReport } from "../lib/calculatorReports";
+import { ZAKAT, formLabel } from "../lib/glossary";
 
 type ZakatInputs = {
   goldValue: string;
@@ -32,12 +33,12 @@ const initialInputs: ZakatInputs = {
 };
 
 const assetFields: { key: keyof ZakatInputs; label: string }[] = [
-  { key: "goldValue", label: "Gold value" },
-  { key: "silverValue", label: "Silver value" },
-  { key: "cashSavings", label: "Cash savings" },
-  { key: "inventory", label: "Business inventory" },
-  { key: "receivables", label: "Debts owed to you" },
-  { key: "debtsOwed", label: "Debts you owe" },
+  { key: "goldValue", label: formLabel(ZAKAT.fields.goldValue) },
+  { key: "silverValue", label: formLabel(ZAKAT.fields.silverValue) },
+  { key: "cashSavings", label: formLabel(ZAKAT.fields.cashSavings) },
+  { key: "inventory", label: formLabel(ZAKAT.fields.inventory) },
+  { key: "receivables", label: formLabel(ZAKAT.fields.receivables) },
+  { key: "debtsOwed", label: formLabel(ZAKAT.fields.debtsOwed) },
 ];
 
 export default function ZakatCalculator() {
@@ -127,7 +128,7 @@ export default function ZakatCalculator() {
     <div className="zakat-calculator">
       <form className="panel inputs zakat-inputs" onSubmit={saveResult}>
         <label className="gold-price-field">
-          Gold price per gram
+          {formLabel(ZAKAT.fields.goldPricePerGram)}
           <input
             type="number"
             min="0"
@@ -168,22 +169,22 @@ export default function ZakatCalculator() {
         <>
           <section className="zakat-metrics" aria-label="Zakat calculation summary">
             <article className="panel zakat-metric">
-              <span>Nisab threshold</span>
+              <span>{ZAKAT.fields.nisab.label}</span>
               <strong>{amountFormat.format(nisab)}</strong>
-              <small>85 g gold</small>
+              <small>{ZAKAT.fields.nisab.note}</small>
             </article>
             <article className="panel zakat-metric">
-              <span>Total zakatable wealth</span>
+              <span>{ZAKAT.fields.zakatableWealth.label}</span>
               <strong>{amountFormat.format(zakatableWealth)}</strong>
-              <small>Assets less debts owed</small>
+              <small>{ZAKAT.fields.zakatableWealth.note}</small>
             </article>
             <article className="panel zakat-metric">
-              <span>Zakat payable</span>
+              <span>{ZAKAT.fields.zakatPayable.label}</span>
               <strong>{amountFormat.format(zakatPayable)}</strong>
-              <small>2.5% when eligible</small>
+              <small>{ZAKAT.fields.zakatPayable.note}</small>
             </article>
             <article className="panel zakat-metric">
-              <span>Eligible?</span>
+              <span>{ZAKAT.fields.eligible.label}</span>
               <strong className={isEligible ? "eligible-label" : "not-eligible-label"}>
                 {isEligible ? "Yes" : "No"}
               </strong>

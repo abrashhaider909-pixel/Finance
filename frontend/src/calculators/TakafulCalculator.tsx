@@ -6,6 +6,9 @@ import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { takafulReport } from "../lib/calculatorReports";
+import { TAKAFUL, formLabel } from "../lib/glossary";
+
+const F = TAKAFUL.fields;
 
 type Model = "Wakalah" | "Mudarabah";
 
@@ -70,22 +73,22 @@ export default function TakafulCalculator() {
   return (
     <div className="special-calculator">
       <form className="panel inputs special-calculator-inputs" onSubmit={(event) => event.preventDefault()}>
-        <label>Age
+        <label>{formLabel(F.age)}
           <input type="number" min="18" max="100" step="1" required value={age} onChange={(event) => setAge(event.target.value)} />
         </label>
-        <label>Coverage Amount
+        <label>{formLabel(F.coverageAmount)}
           <input type="number" min="0.01" step="0.01" required value={coverageAmount} onChange={(event) => setCoverageAmount(event.target.value)} />
         </label>
-        <label>Term Years
+        <label>{formLabel(F.termYears)}
           <input type="number" min="1" max="50" step="1" required value={termYears} onChange={(event) => setTermYears(event.target.value)} />
         </label>
-        <label>Model
+        <label>{formLabel(F.model)}
           <select value={model} onChange={(event) => setModel(event.target.value as Model)}>
             <option value="Wakalah">Wakalah</option>
             <option value="Mudarabah">Mudarabah</option>
           </select>
         </label>
-        <label>Tabarru %
+        <label>{formLabel(F.tabarruPercent)}
           <input type="number" min="0" max="100" step="0.01" required value={tabarruPercent} onChange={(event) => setTabarruPercent(event.target.value)} />
         </label>
       </form>
@@ -93,10 +96,10 @@ export default function TakafulCalculator() {
       {!valid ? <p className="calculator-validation" role="alert">Enter an age from 18–100, positive coverage, a term from 1–50 whole years, and a Tabarru allocation from 0–100%.</p> : (
         <>
           <section className="special-calculator-summary" aria-label="Takaful calculation results">
-            <article className="panel special-calculator-metric"><span>Monthly Contribution</span><strong>{money.format(monthlyContribution)}</strong></article>
-            <article className="panel special-calculator-metric"><span>Total Contributions</span><strong>{money.format(total)}</strong></article>
-            <article className="panel special-calculator-metric"><span>Illustrative Surplus</span><strong>{money.format(surplus)}</strong></article>
-            <article className="panel special-calculator-metric"><span>Tabarru Pool</span><strong>{money.format(tabarruPool)}</strong></article>
+            <article className="panel special-calculator-metric"><span>{F.monthlyContribution.label}</span><strong>{money.format(monthlyContribution)}</strong></article>
+            <article className="panel special-calculator-metric"><span>{F.total.label}</span><strong>{money.format(total)}</strong></article>
+            <article className="panel special-calculator-metric"><span>{F.surplus.label}</span><strong>{money.format(surplus)}</strong></article>
+            <article className="panel special-calculator-metric"><span>{F.tabarruPool.label}</span><strong>{money.format(tabarruPool)}</strong></article>
           </section>
           <p className="calculator-assumption">
             Illustration only: annual contribution rate is assumed as 0.1% + 0.01% per year of age. Tabarru pool is the selected share of contributions. Potential surplus assumes no claims and a 10% pool surplus; Wakalah allocates 100% to participants and Mudarabah 70%. Actual Takaful pricing, surplus, and allocation are contract-specific.
