@@ -8,6 +8,7 @@ import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { apiFetch, isOfflineResponse } from "../api/config";
 import { priceInstrument, type PricingResult } from "../lib/pricingEngine";
+import ProSensitivityPanel from "../components/ProSensitivityPanel";
 
 type Kind = "bond" | "sukuk";
 
@@ -57,7 +58,7 @@ function buildMonthlyCashflows(face: number, coupon: number, years: number): Mon
 }
 
 export default function App() {
-  const { consumeFreeCalculation, freeCalculationsUsed, tier } = useLicense();
+  const { consumeFreeCalculation, freeCalculationsUsed, tier, isPro } = useLicense();
   const { deals: vaultDeals } = useVault();
   const freeLimitReached = tier === "free" && freeCalculationsUsed >= 1;
   const [kind, setKind] = useState<Kind>("bond");
@@ -506,6 +507,18 @@ export default function App() {
             </table>
           </div>
         </section>
+      ) : null}
+      {result ? (
+        <ProSensitivityPanel
+          proUnlocked={isPro}
+          inputs={{
+            face: Number(face),
+            coupon: Number(coupon),
+            yieldRate: Number(yieldRate),
+            years: Number(years),
+            freq: Number(freq),
+          }}
+        />
       ) : null}
       <SaveCalculationButton
         calculatorType="Bond & Sukuk"

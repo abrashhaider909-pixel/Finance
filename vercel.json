@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/v2/:path*", "destination": "/api/index" },
     { "source": "/api/:path*", "destination": "/api/index" },
     { "source": "/health", "destination": "/api/index" },
     { "source": "/(.*)", "destination": "/frontend/dist/index.html" }
