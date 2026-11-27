@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Plot from "react-plotly.js";
 import { apiFetch, isOfflineResponse } from "../api/config";
+import { makeQrDataUrl } from "../lib/pdfReport";
 
 export type ProInputs = {
   face: number;
@@ -25,16 +26,6 @@ type SensitivityResponse = {
 type Mode = "basic" | "pro";
 
 const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const QR_ENDPOINT = "https://api.qrserver.com/v1/create-qr-code/";
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
 
 type Props = {
   inputs: ProInputs;
@@ -142,9 +133,8 @@ export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onEx
       pdf.text(`Audit ID: ${id}`, 18, 44);
       pdf.text(`Generated: ${new Date().toISOString()}`, 18, 52);
       try {
-        const qr = await fetch(`${QR_ENDPOINT}?size=200x200&data=${encodeURIComponent(id)}`);
-        if (!qr.ok) throw new Error(`QR service returned ${qr.status}`);
-        const dataUrl = await blobToDataUrl(await qr.blob());
+        const dataUrl = await makeQrDataUrl(id);
+        if (!dataUrl) throw new Error("QR generation failed");
         pdf.addImage(dataUrl, "PNG", 18, 60, 45, 45);
         pdf.text("Scan to verify the audit record.", 18, 110);
       } catch {

@@ -39,7 +39,7 @@ export type ReportTable = {
 
 export type ReportAudit = {
   id: string;
-  /** PNG data URL. When omitted, buildReport fetches one for the ID; null means no QR. */
+  /** PNG data URL. When omitted, buildReport generates one locally for the ID; null means no QR. */
   qrDataUrl?: string | null;
 };
 
@@ -158,23 +158,11 @@ function formatField(field: ReportField): string {
   return text === EMPTY || !field.suffix ? text : `${text}${field.suffix}`;
 }
 
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
-
-const QR_ENDPOINT = "https://api.qrserver.com/v1/create-qr-code/";
-
-/** Fetch a QR code PNG for the given text. Returns null if the service fails. */
-export async function fetchQrDataUrl(text: string): Promise<string | null> {
+/** Generate a QR code PNG data URL locally (no network request). Returns null on failure. */
+export async function makeQrDataUrl(text: string): Promise<string | null> {
   try {
-    const response = await fetch(`${QR_ENDPOINT}?size=200x200&data=${encodeURIComponent(text)}`);
-    if (!response.ok) return null;
-    return await blobToDataUrl(await response.blob());
+    const { toDataURL } = await import("qrcode");
+    return await toDataURL(text, { width: 200, margin: 1, errorCorrectionLevel: "M" });
   } catch {
     return null;
   }
@@ -264,7 +252,7 @@ export async function buildReport(data: ReportData): Promise<jsPDF> {
     pdf.setFontSize(10);
     pdf.setTextColor(...INK);
     pdf.text(`Audit ID: ${data.audit.id}`, MARGIN, y + 2);
-    const qr = data.audit.qrDataUrl === undefined ? await fetchQrDataUrl(data.audit.id) : data.audit.qrDataUrl;
+    const qr = data.audit.qrDataUrl === undefined ? await makeQrDataUrl(data.audit.id) : data.audit.qrDataUrl;
     if (qr) {
       try {
         pdf.addImage(qr, "PNG", MARGIN, y + 5, qrSize, qrSize);
