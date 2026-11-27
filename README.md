@@ -60,7 +60,9 @@ profile before that profile is updated.
    - `SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (required for license lookup and update;
      server-side only; never use a `VITE_` prefix)
-   - `PAYMENT_WEBHOOK_SECRET` (the webhook signing secret)
+   - `PAYMENT_WEBHOOK_SECRET` (the webhook signing secret; the old name
+     `LEMONSQUEEZY_WEBHOOK_SECRET` still works and is used only when
+     `PAYMENT_WEBHOOK_SECRET` is unset)
    - `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (server-side Resend credentials;
      the sender address must be verified for production)
    - `LEMONSQUEEZY_BASIC_VARIANT_ID`, `LEMONSQUEEZY_PRO_VARIANT_ID`, and

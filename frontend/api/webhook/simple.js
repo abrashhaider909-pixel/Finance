@@ -178,9 +178,11 @@ export default async function handler(req, res) {
     return sendJson(res, 405, { ok: false, error: "Method not allowed." });
   }
 
-  const secret = process.env.PAYMENT_WEBHOOK_SECRET;
-  const missing = ["PAYMENT_WEBHOOK_SECRET", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "RESEND_API_KEY", "RESEND_FROM_EMAIL"]
+  // PAYMENT_WEBHOOK_SECRET is preferred; LEMONSQUEEZY_WEBHOOK_SECRET is the legacy name.
+  const secret = process.env.PAYMENT_WEBHOOK_SECRET || process.env.LEMONSQUEEZY_WEBHOOK_SECRET;
+  const missing = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "RESEND_API_KEY", "RESEND_FROM_EMAIL"]
     .filter((name) => !process.env[name]);
+  if (!secret) missing.unshift("PAYMENT_WEBHOOK_SECRET (or LEMONSQUEEZY_WEBHOOK_SECRET)");
   if (missing.length) {
     console.error("Payment webhook is missing configuration:", missing.join(", "));
     return sendJson(res, 500, { ok: false, error: "Webhook is not configured." });
