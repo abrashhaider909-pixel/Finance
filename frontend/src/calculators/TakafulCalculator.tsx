@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { takafulReport } from "../lib/calculatorReports";
 
 type Model = "Wakalah" | "Mudarabah";
 
@@ -40,6 +42,17 @@ export default function TakafulCalculator() {
     [monthlyContribution, total, surplus, tabarruPool, annualRiskRatePercent],
   );
 
+  function getReportData(): ReportData | null {
+    if (!valid) return null;
+    return takafulReport(inputs, results);
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Takaful values before exporting a PDF.");
+    await downloadReport(data);
+  }
+
   return (
     <div className="special-calculator">
       <form className="panel inputs special-calculator-inputs" onSubmit={(event) => event.preventDefault()}>
@@ -76,10 +89,11 @@ export default function TakafulCalculator() {
           </p>
         </>
       )}
-      <SaveCalculationButton calculatorType="Takaful" inputs={inputs} results={results} disabled={!valid} />
+      <SaveCalculationButton calculatorType="Takaful" onExportPdf={exportReport} inputs={inputs} results={results} disabled={!valid} />
       {valid ? (
         <ActionBar
           dealType="Takaful"
+          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={inputs}
           results={{ ...results, monthlyPayment: monthlyContribution, totalProfit: total, yield: annualRiskRatePercent }}

@@ -192,7 +192,31 @@ export function musharakaReport(inputs: Values, results: Values): ReportData {
   };
 }
 
+export function takafulReport(inputs: Values, results: Values): ReportData {
+  return {
+    title: "Takaful Contribution Report",
+    subtitle:
+      "Illustration only. Annual contribution rate assumed as 0.1% + 0.01% per year of age. Surplus assumes no claims and a 10% pool surplus; Wakalah allocates 100% to participants and Mudarabah 70%.",
+    inputs: [
+      { label: "Age", value: inputs.age, format: "number", decimals: 0 },
+      { label: "Coverage amount", value: inputs.coverageAmount, format: "money" },
+      { label: "Term", value: inputs.termYears, format: "number", decimals: 0, suffix: " yrs" },
+      { label: "Model", value: inputs.model },
+      { label: "Tabarru allocation", value: inputs.tabarruPercent, format: "percent" },
+    ],
+    results: [
+      { label: "Monthly contribution", value: results.monthlyContribution, format: "money" },
+      { label: "Total contributions", value: results.total, format: "money" },
+      { label: "Illustrative surplus to participants (no claims, 10% of Tabarru pool)", value: results.surplus, format: "money" },
+      { label: "Tabarru pool", value: results.tabarruPool, format: "money" },
+      { label: "Assumed annual contribution rate (% of coverage)", value: results.annualRiskRatePercent, format: "percent" },
+    ],
+    fileName: fileName("takaful"),
+  };
+}
+
 const BUILDERS: Record<string, ReportBuilder> = {
+  Takaful: takafulReport,
   Musharaka: musharakaReport,
   Mudaraba: mudarabaReport,
   Murabaha: murabahaReport,
