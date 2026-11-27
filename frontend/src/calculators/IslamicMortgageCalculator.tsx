@@ -3,6 +3,8 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import { useLicense } from "../hooks/useLicense";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { islamicMortgageReport } from "../lib/calculatorReports";
 
 type FinanceType = "Murabaha" | "Diminishing Musharakah" | "Ijara";
 type PaymentRow = {
@@ -69,6 +71,17 @@ export default function IslamicMortgageCalculator() {
     () => ({ monthlyPayment, totalProfit, totalPaid, amortizationSchedule: schedule }),
     [monthlyPayment, totalProfit, totalPaid, schedule],
   );
+
+  function getReportData(): ReportData | null {
+    if (!valid) return null;
+    return islamicMortgageReport(inputs, results);
+  }
+
+  async function exportReport() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid mortgage values before exporting a PDF.");
+    await downloadReport(data);
+  }
 
   function handleCalculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,6 +153,7 @@ export default function IslamicMortgageCalculator() {
       )}
       <SaveCalculationButton
         calculatorType="Islamic Mortgage"
+        onExportPdf={exportReport}
         inputs={inputs}
         results={results}
         disabled={!valid || (tier === "free" && !hasCalculated)}
@@ -147,6 +161,7 @@ export default function IslamicMortgageCalculator() {
       {valid && hasCalculated ? (
         <ActionBar
           dealType="Islamic Mortgage"
+          onExportPdf={exportReport}
           vaultDealCount={vaultDeals.length}
           inputs={inputs}
           results={{ ...results, totalProfit, totalProfitOrRent: totalProfit, yield: rate }}
