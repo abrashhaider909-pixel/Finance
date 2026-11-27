@@ -5,6 +5,7 @@ import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { useLicense } from "../hooks/useLicense";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { csvFileName, downloadCsv } from "../lib/csvExport";
 import { murabahaReport } from "../lib/calculatorReports";
 
 type Installment = {
@@ -98,6 +99,12 @@ export default function MurabahaCalculator() {
       { assetCost: cost, profitRate: rate, tenureMonths: tenure, downPayment: down },
       { totalPayable, monthlyInstallment, profitAmount, profitRatio, amortizationSchedule: installments },
     );
+  }
+
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Murabaha values before exporting a CSV.");
+    downloadCsv(data, csvFileName("murabaha"));
   }
 
   async function exportReport() {
@@ -239,6 +246,7 @@ export default function MurabahaCalculator() {
       <SaveCalculationButton
         calculatorType="Murabaha"
         onExportPdf={exportReport}
+        onExportCsv={exportCsv}
         disabled={!hasValidInputs}
         inputs={{ assetCost: cost, profitRate: rate, tenureMonths: tenure, downPayment: down }}
         results={{ totalPayable, monthlyInstallment, profitAmount, profitRatio, amortizationSchedule: installments }}

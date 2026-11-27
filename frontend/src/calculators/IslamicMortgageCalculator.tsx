@@ -4,6 +4,7 @@ import { useLicense } from "../hooks/useLicense";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { csvFileName, downloadCsv } from "../lib/csvExport";
 import { islamicMortgageReport } from "../lib/calculatorReports";
 
 type FinanceType = "Murabaha" | "Diminishing Musharakah" | "Ijara";
@@ -75,6 +76,12 @@ export default function IslamicMortgageCalculator() {
   function getReportData(): ReportData | null {
     if (!valid) return null;
     return islamicMortgageReport(inputs, results);
+  }
+
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid mortgage values before exporting a CSV.");
+    downloadCsv(data, csvFileName("islamic-mortgage"));
   }
 
   async function exportReport() {
@@ -154,6 +161,7 @@ export default function IslamicMortgageCalculator() {
       <SaveCalculationButton
         calculatorType="Islamic Mortgage"
         onExportPdf={exportReport}
+        onExportCsv={exportCsv}
         inputs={inputs}
         results={results}
         disabled={!valid || (tier === "free" && !hasCalculated)}

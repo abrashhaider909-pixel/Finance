@@ -4,6 +4,7 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { csvFileName, downloadCsv } from "../lib/csvExport";
 import { musharakaReport } from "../lib/calculatorReports";
 
 type Inputs = {
@@ -172,6 +173,12 @@ export default function MusharakaCalculator() {
     );
   }
 
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Musharaka values before exporting a CSV.");
+    downloadCsv(data, csvFileName("musharaka"));
+  }
+
   async function exportReport() {
     const data = getReportData();
     if (!data) throw new Error("Enter valid Musharaka values before exporting a PDF.");
@@ -330,6 +337,7 @@ export default function MusharakaCalculator() {
       <SaveCalculationButton
         calculatorType="Musharaka"
         onExportPdf={exportReport}
+        onExportCsv={exportCsv}
         disabled={!valid}
         inputs={{
           totalProjectCost: projectCost,

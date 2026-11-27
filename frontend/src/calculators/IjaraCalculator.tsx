@@ -5,6 +5,7 @@ import { useLicense } from "../hooks/useLicense";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { csvFileName, downloadCsv } from "../lib/csvExport";
 import { ijaraReport } from "../lib/calculatorReports";
 
 type Inputs = {
@@ -199,6 +200,12 @@ export default function IjaraCalculator() {
     );
   }
 
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Ijara values before exporting a CSV.");
+    downloadCsv(data, csvFileName("ijara"));
+  }
+
   async function exportReport() {
     const data = getReportData();
     if (!data) throw new Error("Enter valid Ijara values before exporting a PDF.");
@@ -352,6 +359,7 @@ export default function IjaraCalculator() {
       <SaveCalculationButton
         calculatorType="Ijara"
         onExportPdf={exportReport}
+        onExportCsv={exportCsv}
         disabled={!valid}
         inputs={{
           propertyPrice,

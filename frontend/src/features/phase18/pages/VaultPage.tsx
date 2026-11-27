@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { useVault, type VaultDeal } from "../hooks/useVault";
 import { generateDealPDF, generateComparisonPdf } from "../utils/pdfGenerator";
 import { exportDealsToCSV } from "../../../lib/excelGenerator";
-import { calculatorReportFor } from "../../../lib/calculatorReports";
+import { calculatorReportFor, hasCalculatorReport } from "../../../lib/calculatorReports";
 import { downloadReport } from "../../../lib/pdfReport";
+import { csvFileName, downloadCsv } from "../../../lib/csvExport";
 
 type VaultFilter = "All" | "Debt" | "Equity" | "Social";
 type VaultSort = "newest" | "amount";
@@ -68,6 +69,18 @@ export default function VaultPage() {
       else await generateDealPDF({ title: deal.title, inputs: deal.inputs, results: deal.results });
     } catch (cause) {
       reportActionError(cause, "Unable to export this deal as a PDF.");
+    }
+  }
+
+  function exportDealCsv(deal: VaultDeal) {
+    setActionError(null);
+    setStatus(null);
+    try {
+      const report = calculatorReportFor(deal.calculator_type, deal.inputs, deal.results);
+      if (!report) throw new Error("CSV export is not available for this calculator.");
+      downloadCsv(report, csvFileName(deal.calculator_type));
+    } catch (cause) {
+      reportActionError(cause, "Unable to export this deal as a CSV.");
     }
   }
 
@@ -210,6 +223,9 @@ export default function VaultPage() {
                 </label>
                 <button type="button" onClick={() => saveTags(deal)}>Save tags</button>
                 <button type="button" onClick={() => void exportDeal(deal)}>Export PDF</button>
+                {hasCalculatorReport(deal.calculator_type) ? (
+                  <button type="button" onClick={() => exportDealCsv(deal)}>Export CSV</button>
+                ) : null}
                 <button type="button" onClick={() => duplicate(deal)}>Duplicate Deal</button>
                 <button type="button" onClick={() => {
                   try {

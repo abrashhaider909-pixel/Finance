@@ -10,6 +10,7 @@ import { apiFetch, isOfflineResponse } from "../api/config";
 import { priceInstrument, type PricingResult } from "../lib/pricingEngine";
 import ProSensitivityPanel, { type ProAudit } from "../components/ProSensitivityPanel";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { csvFileName, downloadCsv } from "../lib/csvExport";
 
 type Kind = "bond" | "sukuk";
 
@@ -308,6 +309,12 @@ export default function App() {
       audit: audit ? { id: audit.id } : null,
       fileName: `noorfinance-bond-sukuk-${audit ? audit.id.slice(0, 8) : new Date().toISOString().slice(0, 10)}`,
     };
+  }
+
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Price an instrument before exporting a CSV.");
+    downloadCsv(data, csvFileName("bond-sukuk"));
   }
 
   async function exportReport() {
@@ -637,6 +644,7 @@ export default function App() {
           proUnlocked={isPro}
           onAudit={setProAudit}
           onExportPdf={exportReport}
+          onExportCsv={exportCsv}
           inputs={{
             face: Number(face),
             coupon: Number(coupon),
@@ -649,6 +657,7 @@ export default function App() {
       <SaveCalculationButton
         calculatorType="Bond & Sukuk"
         onExportPdf={exportReport}
+        onExportCsv={exportCsv}
         disabled={!result || !comparison}
         inputs={{
           instrument: pricedKind,

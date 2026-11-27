@@ -34,9 +34,11 @@ type Props = {
   onAudit?: (audit: ProAudit | null) => void;
   /** Optional override for the Download PDF button. Defaults to the built-in audit PDF. */
   onExportPdf?: () => Promise<void>;
+  /** Shows an Export CSV button next to Download PDF (same style and enabled state). */
+  onExportCsv?: () => void;
 };
 
-export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onExportPdf }: Props) {
+export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onExportPdf, onExportCsv }: Props) {
   const [mode, setMode] = useState<Mode>("basic");
   const [data, setData] = useState<SensitivityResponse | null>(null);
   const [auditId, setAuditId] = useState<string | null>(null);
@@ -191,6 +193,23 @@ export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onEx
               <button className="export-button" type="button" disabled={pdfBusy} onClick={() => void downloadPdf()}>
                 {pdfBusy ? "Preparing PDF…" : "Download PDF"}
               </button>
+              {onExportCsv ? (
+                <button
+                  className="export-button"
+                  type="button"
+                  disabled={pdfBusy}
+                  onClick={() => {
+                    setError(null);
+                    try {
+                      onExportCsv();
+                    } catch (cause) {
+                      setError(cause instanceof Error ? cause.message : "Unable to export the CSV report.");
+                    }
+                  }}
+                >
+                  Export CSV
+                </button>
+              ) : null}
             </>
           ) : null}
         </>

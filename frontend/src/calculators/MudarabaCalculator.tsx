@@ -3,6 +3,7 @@ import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { csvFileName, downloadCsv } from "../lib/csvExport";
 import { mudarabaReport } from "../lib/calculatorReports";
 
 const money = new Intl.NumberFormat("en-US", {
@@ -42,6 +43,12 @@ export default function MudarabaCalculator() {
   function getReportData(): ReportData | null {
     if (!valid || !calculated) return null;
     return mudarabaReport(inputs, results);
+  }
+
+  function exportCsv() {
+    const data = getReportData();
+    if (!data) throw new Error("Calculate the allocation before exporting a CSV.");
+    downloadCsv(data, csvFileName("mudaraba"));
   }
 
   async function exportReport() {
@@ -122,6 +129,7 @@ export default function MudarabaCalculator() {
       <SaveCalculationButton
         calculatorType="Mudaraba"
         onExportPdf={exportReport}
+        onExportCsv={exportCsv}
         inputs={inputs}
         results={results}
         disabled={!valid || !calculated}

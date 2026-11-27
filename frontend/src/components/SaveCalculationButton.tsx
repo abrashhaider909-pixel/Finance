@@ -10,6 +10,8 @@ type Props = {
   disabled?: boolean;
   /** Optional override for the Export PDF button. Defaults to window.print(). */
   onExportPdf?: () => Promise<void>;
+  /** Shows an Export CSV button next to Export PDF, enabled under the same conditions. */
+  onExportCsv?: () => void;
 };
 
 function displayLabel(key: string): string {
@@ -29,7 +31,7 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export default function SaveCalculationButton({ calculatorType, inputs, results, disabled = false, onExportPdf }: Props) {
+export default function SaveCalculationButton({ calculatorType, inputs, results, disabled = false, onExportPdf, onExportCsv }: Props) {
   const { user, loading: authLoading } = useAuth();
   const { saveCalculation } = useSavedCalculations({ autoFetch: false });
   const [saving, setSaving] = useState(false);
@@ -51,6 +53,17 @@ export default function SaveCalculationButton({ calculatorType, inputs, results,
       setError(cause instanceof Error ? cause.message : "Unable to export this calculation as a PDF.");
     } finally {
       setExporting(false);
+    }
+  }
+
+  function handleExportCsv() {
+    if (!onExportCsv) return;
+    setMessage(null);
+    setError(null);
+    try {
+      onExportCsv();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to export this calculation as a CSV.");
     }
   }
 
@@ -90,6 +103,11 @@ export default function SaveCalculationButton({ calculatorType, inputs, results,
         <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleExportPdf()} disabled={disabled || exporting}>
           {exporting ? "Preparing PDF…" : "Export PDF"}
         </button>
+        {onExportCsv ? (
+          <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={handleExportCsv} disabled={disabled || exporting}>
+            Export CSV
+          </button>
+        ) : null}
         {message ? <span className="save-success" role="status">{message}</span> : null}
         {error ? <span className="page-error save-error" role="alert">{error}</span> : null}
       </div>

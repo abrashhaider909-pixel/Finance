@@ -249,6 +249,11 @@ const BUILDERS: Record<string, ReportBuilder> = {
   "Islamic Mortgage": islamicMortgageReport,
 };
 
+/** True when a saved Vault deal of this calculator type has a shared report builder. */
+export function hasCalculatorReport(calculatorType: string): boolean {
+  return Object.prototype.hasOwnProperty.call(BUILDERS, calculatorType);
+}
+
 /** Report data for a saved Vault deal, or null when its calculator has no builder yet. */
 export function calculatorReportFor(calculatorType: string, inputs: Values, results: Values): ReportData | null {
   const builder = BUILDERS[calculatorType];
