@@ -12,6 +12,8 @@ type Props = {
   onExportPdf?: () => Promise<void>;
   /** Shows an Export CSV button next to Export PDF, enabled under the same conditions. */
   onExportCsv?: () => void;
+  /** Shows an Export Excel button next to Export CSV, enabled under the same conditions. */
+  onExportXlsx?: () => Promise<void>;
 };
 
 function displayLabel(key: string): string {
@@ -31,13 +33,14 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export default function SaveCalculationButton({ calculatorType, inputs, results, disabled = false, onExportPdf, onExportCsv }: Props) {
+export default function SaveCalculationButton({ calculatorType, inputs, results, disabled = false, onExportPdf, onExportCsv, onExportXlsx }: Props) {
   const { user, loading: authLoading } = useAuth();
   const { saveCalculation } = useSavedCalculations({ autoFetch: false });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
 
   async function handleExportPdf() {
     if (!onExportPdf) {
@@ -64,6 +67,20 @@ export default function SaveCalculationButton({ calculatorType, inputs, results,
       onExportCsv();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to export this calculation as a CSV.");
+    }
+  }
+
+  async function handleExportXlsx() {
+    if (!onExportXlsx) return;
+    setExportingXlsx(true);
+    setMessage(null);
+    setError(null);
+    try {
+      await onExportXlsx();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to export this calculation as an Excel file.");
+    } finally {
+      setExportingXlsx(false);
     }
   }
 
@@ -106,6 +123,11 @@ export default function SaveCalculationButton({ calculatorType, inputs, results,
         {onExportCsv ? (
           <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={handleExportCsv} disabled={disabled || exporting}>
             Export CSV
+          </button>
+        ) : null}
+        {onExportXlsx ? (
+          <button className="button-secondary save-calculation-button pdf-export-button" type="button" onClick={() => void handleExportXlsx()} disabled={disabled || exporting || exportingXlsx}>
+            {exportingXlsx ? "Preparing…" : "Export Excel"}
           </button>
         ) : null}
         {message ? <span className="save-success" role="status">{message}</span> : null}

@@ -6,6 +6,7 @@ import { exportDealsToCSV } from "../../../lib/excelGenerator";
 import { calculatorReportFor, hasCalculatorReport } from "../../../lib/calculatorReports";
 import { downloadReport } from "../../../lib/pdfReport";
 import { csvFileName, downloadCsv } from "../../../lib/csvExport";
+import { downloadXlsx, xlsxFileName } from "../../../lib/xlsxExport";
 
 type VaultFilter = "All" | "Debt" | "Equity" | "Social";
 type VaultSort = "newest" | "amount";
@@ -39,6 +40,7 @@ export default function VaultPage() {
   const [tagDrafts, setTagDrafts] = useState<Record<string, string>>({});
   const [actionError, setActionError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [xlsxBusyId, setXlsxBusyId] = useState<string | null>(null);
 
   const visibleDeals = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -81,6 +83,21 @@ export default function VaultPage() {
       downloadCsv(report, csvFileName(deal.calculator_type));
     } catch (cause) {
       reportActionError(cause, "Unable to export this deal as a CSV.");
+    }
+  }
+
+  async function exportDealXlsx(deal: VaultDeal) {
+    setActionError(null);
+    setStatus(null);
+    setXlsxBusyId(deal.id);
+    try {
+      const report = calculatorReportFor(deal.calculator_type, deal.inputs, deal.results);
+      if (!report) throw new Error("Excel export is not available for this calculator.");
+      await downloadXlsx(report, xlsxFileName(deal.calculator_type));
+    } catch (cause) {
+      reportActionError(cause, "Unable to export this deal as an Excel file.");
+    } finally {
+      setXlsxBusyId(null);
     }
   }
 
@@ -225,6 +242,11 @@ export default function VaultPage() {
                 <button type="button" onClick={() => void exportDeal(deal)}>Export PDF</button>
                 {hasCalculatorReport(deal.calculator_type) ? (
                   <button type="button" onClick={() => exportDealCsv(deal)}>Export CSV</button>
+                ) : null}
+                {hasCalculatorReport(deal.calculator_type) ? (
+                  <button type="button" onClick={() => void exportDealXlsx(deal)} disabled={xlsxBusyId === deal.id}>
+                    {xlsxBusyId === deal.id ? "Preparing…" : "Export Excel"}
+                  </button>
                 ) : null}
                 <button type="button" onClick={() => duplicate(deal)}>Duplicate Deal</button>
                 <button type="button" onClick={() => {

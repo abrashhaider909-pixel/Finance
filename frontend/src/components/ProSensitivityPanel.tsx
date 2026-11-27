@@ -36,15 +36,18 @@ type Props = {
   onExportPdf?: () => Promise<void>;
   /** Shows an Export CSV button next to Download PDF (same style and enabled state). */
   onExportCsv?: () => void;
+  /** Shows an Export Excel button next to Export CSV (same style and enabled state). */
+  onExportXlsx?: () => Promise<void>;
 };
 
-export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onExportPdf, onExportCsv }: Props) {
+export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onExportPdf, onExportCsv, onExportXlsx }: Props) {
   const [mode, setMode] = useState<Mode>("basic");
   const [data, setData] = useState<SensitivityResponse | null>(null);
   const [auditId, setAuditId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [xlsxBusy, setXlsxBusy] = useState(false);
   const { face, coupon, yieldRate, years, freq } = inputs;
   const proActive = mode === "pro" && proUnlocked;
 
@@ -208,6 +211,24 @@ export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onEx
                   }}
                 >
                   Export CSV
+                </button>
+              ) : null}
+              {onExportXlsx ? (
+                <button
+                  className="export-button"
+                  type="button"
+                  disabled={pdfBusy || xlsxBusy}
+                  onClick={() => {
+                    setError(null);
+                    setXlsxBusy(true);
+                    onExportXlsx()
+                      .catch((cause: unknown) => {
+                        setError(cause instanceof Error ? cause.message : "Unable to export the Excel report.");
+                      })
+                      .finally(() => setXlsxBusy(false));
+                  }}
+                >
+                  {xlsxBusy ? "Preparing…" : "Export Excel"}
                 </button>
               ) : null}
             </>

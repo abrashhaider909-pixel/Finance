@@ -4,6 +4,7 @@ import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { csvFileName, downloadCsv } from "../lib/csvExport";
+import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { takafulReport } from "../lib/calculatorReports";
 
 type Model = "Wakalah" | "Mudarabah";
@@ -54,6 +55,12 @@ export default function TakafulCalculator() {
     downloadCsv(data, csvFileName("takaful"));
   }
 
+  async function exportXlsx() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Takaful values before exporting an Excel file.");
+    await downloadXlsx(data, xlsxFileName("takaful"));
+  }
+
   async function exportReport() {
     const data = getReportData();
     if (!data) throw new Error("Enter valid Takaful values before exporting a PDF.");
@@ -96,7 +103,7 @@ export default function TakafulCalculator() {
           </p>
         </>
       )}
-      <SaveCalculationButton calculatorType="Takaful" onExportPdf={exportReport} onExportCsv={exportCsv} inputs={inputs} results={results} disabled={!valid} />
+      <SaveCalculationButton calculatorType="Takaful" onExportPdf={exportReport} onExportCsv={exportCsv} onExportXlsx={exportXlsx} inputs={inputs} results={results} disabled={!valid} />
       {valid ? (
         <ActionBar
           showExportPdf={false}

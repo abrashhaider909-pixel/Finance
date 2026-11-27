@@ -6,6 +6,7 @@ import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { csvFileName, downloadCsv } from "../lib/csvExport";
+import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { zakatReport } from "../lib/calculatorReports";
 
 type ZakatInputs = {
@@ -73,6 +74,12 @@ export default function ZakatCalculator() {
     const data = getReportData();
     if (!data) throw new Error("Enter valid Zakat values before exporting a CSV.");
     downloadCsv(data, csvFileName("zakat"));
+  }
+
+  async function exportXlsx() {
+    const data = getReportData();
+    if (!data) throw new Error("Enter valid Zakat values before exporting an Excel file.");
+    await downloadXlsx(data, xlsxFileName("zakat"));
   }
 
   async function exportReport() {
@@ -202,6 +209,7 @@ export default function ZakatCalculator() {
         calculatorType="Zakat"
         onExportPdf={exportReport}
         onExportCsv={exportCsv}
+        onExportXlsx={exportXlsx}
         disabled={!valid}
         inputs={Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, Number(value)]))}
         results={{ nisab, zakatableWealth, zakatPayable, eligible: isEligible }}

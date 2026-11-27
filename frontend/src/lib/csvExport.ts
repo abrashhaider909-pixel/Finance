@@ -20,7 +20,7 @@ const BOM = "﻿";
 type Cell = { text: string } | { num: string } | null;
 
 const numberFormatters = new Map<number, Intl.NumberFormat>();
-function plainNumber(n: number, decimals: number): string {
+export function plainNumber(n: number, decimals: number): string {
   let formatter = numberFormatters.get(decimals);
   if (!formatter) {
     // Same rounding as the PDF formatter (Intl, en-US), but without thousands separators.

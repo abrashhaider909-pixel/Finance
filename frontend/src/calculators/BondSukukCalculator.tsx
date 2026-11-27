@@ -11,6 +11,7 @@ import { priceInstrument, type PricingResult } from "../lib/pricingEngine";
 import ProSensitivityPanel, { type ProAudit } from "../components/ProSensitivityPanel";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { csvFileName, downloadCsv } from "../lib/csvExport";
+import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 
 type Kind = "bond" | "sukuk";
 
@@ -315,6 +316,12 @@ export default function App() {
     const data = getReportData();
     if (!data) throw new Error("Price an instrument before exporting a CSV.");
     downloadCsv(data, csvFileName("bond-sukuk"));
+  }
+
+  async function exportXlsx() {
+    const data = getReportData();
+    if (!data) throw new Error("Price an instrument before exporting an Excel file.");
+    await downloadXlsx(data, xlsxFileName("bond-sukuk"));
   }
 
   async function exportReport() {
@@ -645,6 +652,7 @@ export default function App() {
           onAudit={setProAudit}
           onExportPdf={exportReport}
           onExportCsv={exportCsv}
+          onExportXlsx={exportXlsx}
           inputs={{
             face: Number(face),
             coupon: Number(coupon),
@@ -658,6 +666,7 @@ export default function App() {
         calculatorType="Bond & Sukuk"
         onExportPdf={exportReport}
         onExportCsv={exportCsv}
+        onExportXlsx={exportXlsx}
         disabled={!result || !comparison}
         inputs={{
           instrument: pricedKind,
