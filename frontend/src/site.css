@@ -1192,6 +1192,15 @@ a {
   color: #114c31;
 }
 
+/* Turnstile draws a 65px-tall iframe; reserve the space so the button does not jump. */
+.turnstile-widget {
+  min-height: 65px;
+}
+
+.turnstile-field .auth-error {
+  margin-bottom: 10px;
+}
+
 .auth-loading {
   min-height: 60vh;
   display: grid;
