@@ -9,7 +9,7 @@
 -- "set local role authenticated" plus a fake auth.uid() in request.jwt.claims,
 -- so RLS and grants are really tested. The anon steps run as "set local role anon".
 -- The org_can lines (O...) run as the admin with the fake auth.uid(), because
--- org_can is not executable by authenticated yet (steps 65-67 prove that).
+-- org_can is executable by authenticated since Phase 117 (step 65 proves that); 66-67 prove role_can and role_permissions are not.
 --
 -- Starting point: A owner; B and E admins; C, D, F, G members. F also owns 10
 -- other organizations (the cap). D is removed in step 21 and is an outsider after.
@@ -348,8 +348,8 @@ begin
              'select private.role_can(null::text, null::text)', '42501', null, null),
         (64, '64', 'anon', 'anon cannot call private.role_permissions',
              'select * from private.role_permissions()', '42501', null, null),
-        (65, '65', 'b', 'authenticated cannot call private.org_can (not granted yet)',
-             format('select private.org_can(%L, %L)', v_org, 'view_org'), '42501', null, null),
+        (65, '65', 'b', 'authenticated can call private.org_can (granted in Phase 117)',
+             format('select private.org_can(%L, %L)', v_org, 'view_org'), 'ok', null, null),
         (66, '66', 'b', 'authenticated cannot call private.role_can',
              'select private.role_can(''owner'', ''view_org'')', '42501', null, null),
         (67, '67', 'b', 'authenticated cannot call private.role_permissions',
