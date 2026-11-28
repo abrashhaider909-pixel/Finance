@@ -6,6 +6,7 @@ import { useLicense } from "../hooks/useLicense";
 import type { SavedCalculation } from "../hooks/useSavedCalculations";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { keyToLabel } from "../lib/glossary";
+import ChangeEmailCard from "../components/ChangeEmailCard";
 
 function formatPreview(value: unknown): string {
   if (typeof value === "number") return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
@@ -174,6 +175,7 @@ export default function Dashboard() {
         <div><h2>Need API access?</h2><p>View your license key and embed code.</p><Link to="/api-keys">Open API keys</Link></div>
         <Link className="button-primary" to="/compare">Try Comparison</Link>
       </section>
+      <ChangeEmailCard />
       <section className="subscription-summary" aria-label="Subscription summary">
         <div>
           <p className="eyebrow">CURRENT PLAN</p>

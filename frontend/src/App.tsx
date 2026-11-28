@@ -24,6 +24,9 @@ import { useLicense } from "./hooks/useLicense";
 import type { SubscriptionTier } from "./hooks/useLicense";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import AuthConfirmed from "./pages/AuthConfirmed";
 import { AuthProvider } from "./context/AuthContext";
 import "./site.css";
 import Pricing from "./pages/Pricing";
@@ -186,6 +189,9 @@ export default function App() {
               />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/auth/confirmed" element={<AuthConfirmed />} />
               <Route
                 path="/dashboard"
                 element={

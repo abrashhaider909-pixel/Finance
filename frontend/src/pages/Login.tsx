@@ -65,6 +65,7 @@ export default function Login() {
             <input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
             <span>Remember me on this device</span>
           </label>
+          <Link className="auth-field-hint" to="/forgot-password">Forgot password?</Link>
           <button className="button-primary auth-submit" type="submit" disabled={submitting || Boolean(configurationError)}>
             {submitting ? "Signing in…" : "Sign In"}
           </button>

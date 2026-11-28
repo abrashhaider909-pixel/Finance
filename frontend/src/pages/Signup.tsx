@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { MIN_PASSWORD_LENGTH, passwordError } from "../lib/passwordRules";
 
 export default function Signup() {
-  const { user, loading, authError, configurationError, signUp } = useAuth();
+  const { user, loading, authError, configurationError, signUp, resendConfirmation } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const requestedNext = new URLSearchParams(location.search).get("next");
@@ -16,6 +17,8 @@ export default function Signup() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
 
   if (loading) return <div className="auth-loading" role="status">Checking your session…</div>;
   if (user) return <Navigate to={nextPath} replace />;
@@ -24,12 +27,9 @@ export default function Signup() {
     event.preventDefault();
     setError(null);
     setNotice(null);
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters long.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+    const ruleError = passwordError(password, confirmPassword);
+    if (ruleError) {
+      setError(ruleError);
       return;
     }
 
@@ -39,12 +39,28 @@ export default function Signup() {
       if (signedIn) {
         navigate(nextPath, { replace: true });
       } else {
+        setPendingEmail(email.trim());
         setNotice("Account created. Check your email for a confirmation link before signing in.");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to create your account. Please try again.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleResend() {
+    if (!pendingEmail) return;
+    setError(null);
+    setNotice(null);
+    setResending(true);
+    try {
+      await resendConfirmation(pendingEmail);
+      setNotice(`We sent a new confirmation link to ${pendingEmail}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to resend the confirmation email. Please try again.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -62,6 +78,11 @@ export default function Signup() {
         {authError ? <p className="auth-error" role="alert">{authError}</p> : null}
         {error ? <p className="auth-error" role="alert">{error}</p> : null}
         {notice ? <p className="auth-success" role="status">{notice}</p> : null}
+        {pendingEmail ? (
+          <button className="button-secondary auth-submit" type="button" onClick={handleResend} disabled={resending || Boolean(configurationError)}>
+            {resending ? "Sending…" : "Resend confirmation email"}
+          </button>
+        ) : null}
         <form className="auth-form" onSubmit={handleSubmit}>
           <label>
             Email
@@ -69,12 +90,12 @@ export default function Signup() {
           </label>
           <label>
             Password
-            <input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
-            <span className="auth-field-hint">At least 8 characters.</span>
+            <input type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required value={password} onChange={(event) => setPassword(event.target.value)} />
+            <span className="auth-field-hint">At least {MIN_PASSWORD_LENGTH} characters.</span>
           </label>
           <label>
             Confirm Password
-            <input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+            <input type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
           </label>
           <button className="button-primary auth-submit" type="submit" disabled={submitting || Boolean(configurationError)}>
             {submitting ? "Creating account…" : "Create Account"}

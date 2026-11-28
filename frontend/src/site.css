@@ -148,7 +148,9 @@ a {
 }
 
 .button-secondary {
+  background: transparent;
   color: var(--site-green);
+  cursor: pointer;
 }
 
 .button-secondary:hover {
