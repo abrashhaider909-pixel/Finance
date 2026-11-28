@@ -29,6 +29,7 @@ export default function MembersCard({ orgId, myUserId, myRole, onLeft, onChanged
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [confirmOwner, setConfirmOwner] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const load = useCallback(async () => {
@@ -54,6 +55,7 @@ export default function MembersCard({ orgId, myUserId, myRole, onLeft, onChanged
     try {
       await action();
       setConfirmRemove(null);
+      setConfirmOwner(null);
       if (after) {
         after();
       } else {
@@ -96,6 +98,12 @@ export default function MembersCard({ orgId, myUserId, myRole, onLeft, onChanged
                     disabled={busy}
                     onChange={(event) => {
                       const role = event.target.value as OrgRole;
+                      if (role === "owner") {
+                        // Making someone an Owner needs a second click (see below).
+                        setConfirmRemove(null);
+                        setConfirmOwner(member.userId);
+                        return;
+                      }
                       void run(() => changeMemberRole(orgId, member.userId, role));
                     }}
                   >
@@ -107,7 +115,7 @@ export default function MembersCard({ orgId, myUserId, myRole, onLeft, onChanged
                   <span className="saved-calculator-badge">{ROLE_LABELS[member.role]}</span>
                 )}
                 {actions.canRemove && confirmRemove !== member.userId ? (
-                  <button className="saved-delete-button" type="button" disabled={busy} onClick={() => setConfirmRemove(member.userId)}>
+                  <button className="saved-delete-button" type="button" disabled={busy} onClick={() => { setConfirmOwner(null); setConfirmRemove(member.userId); }}>
                     Remove
                   </button>
                 ) : null}
@@ -123,6 +131,20 @@ export default function MembersCard({ orgId, myUserId, myRole, onLeft, onChanged
                     </button>
                     <button type="button" disabled={busy} onClick={() => setConfirmRemove(null)}>Cancel</button>
                   </>
+                ) : null}
+                {confirmOwner === member.userId ? (
+                  <span role="group" aria-label={`Make ${label(member)} an Owner`}>
+                    Are you sure? Owners can do everything, including removing other owners.{" "}
+                    <button
+                      className="button-primary"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void run(() => changeMemberRole(orgId, member.userId, "owner"))}
+                    >
+                      Yes, make {label(member)} an Owner
+                    </button>{" "}
+                    <button type="button" disabled={busy} onClick={() => setConfirmOwner(null)}>Cancel</button>
+                  </span>
                 ) : null}
               </li>
             );

@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { ORG_ROLES, can, canChangeRole, manageAction, type OrgRole } from "./permissions";
 
 /**
  * Organizations (Phase 114). Every change goes through the database functions
@@ -12,7 +13,7 @@ import { supabase } from "./supabaseClient";
  * and never logged.
  */
 
-export type OrgRole = "owner" | "admin" | "member";
+export type { OrgRole };
 export type InviteRole = "admin" | "member";
 
 export type Organization = { id: string; name: string; role: OrgRole; createdAt: string | null };
@@ -51,6 +52,11 @@ export const ORG_NAME_MAX = 100;
 export const OWNED_ORG_LIMIT = 10;
 export const INVITE_PATH = "/invite";
 export const ROLE_LABELS: Record<OrgRole, string> = { owner: "Owner", admin: "Admin", member: "Member" };
+export const ROLE_DESCRIPTIONS: Record<OrgRole, string> = {
+  owner: "Owners can do everything, including choosing other owners and deleting the organization.",
+  admin: "Admins can rename the organization, invite Members and remove Members.",
+  member: "Members can see the organization and who is in it.",
+};
 
 // ---------------------------------------------------------------------------
 // Friendly messages, one place. Keys match the HINT the database sends.
@@ -73,6 +79,8 @@ export const ORG_ERROR_MESSAGES = {
   invite_used: "This invitation has already been used.",
   invite_revoked: "This invitation was cancelled. Ask for a new one.",
   invite_wrong_email: "This invitation is for a different email address. Sign in with the email it was sent to.",
+  // App-only: the database sends org_limit; when making someone else an owner it is about them.
+  target_org_limit: `That person already owns ${OWNED_ORG_LIMIT} organizations, which is the most allowed.`,
   not_configured: "Organizations are not available right now.",
   unknown: "Something went wrong. Please try again.",
 } as const;
@@ -145,20 +153,23 @@ function asInviteRole(value: unknown): InviteRole | null {
   return value === "admin" || value === "member" ? value : null;
 }
 
+// The three helpers below are built on can() from lib/permissions.
+
 /** Roles this person may give in a new invitation. */
 export function inviteRolesFor(myRole: OrgRole | null): InviteRole[] {
-  if (myRole === "owner") return ["member", "admin"];
-  if (myRole === "admin") return ["member"];
-  return [];
+  const roles: InviteRole[] = ["member", "admin"];
+  return roles.filter((role) => can(myRole, manageAction(role)));
 }
 
+/** May this person invite people and see open invitations? */
 export function canManageOrg(myRole: OrgRole | null): boolean {
-  return myRole === "owner" || myRole === "admin";
+  return can(myRole, "manage_member");
 }
 
 /**
  * What this person may do to another member's row. Your own row has no
- * actions here (use Leave). Mirrors the database rules.
+ * actions here (use Leave or Transfer ownership). Mirrors the database rules.
+ * roleOptions is empty unless there is a real choice (two or more roles).
  */
 export function memberActionsFor(
   myRole: OrgRole | null,
@@ -167,11 +178,9 @@ export function memberActionsFor(
 ): { roleOptions: OrgRole[]; canRemove: boolean } {
   const none = { roleOptions: [] as OrgRole[], canRemove: false };
   if (!myUserId || target.userId === myUserId) return none;
-  if (myRole === "owner") return { roleOptions: ["owner", "admin", "member"], canRemove: true };
-  if (myRole === "admin" && target.role !== "owner") {
-    return { roleOptions: ["admin", "member"], canRemove: target.role === "member" };
-  }
-  return none;
+  if (!can(myRole, manageAction(target.role))) return none;
+  const choices = ORG_ROLES.filter((role) => canChangeRole(myRole, target.role, role));
+  return { roleOptions: choices.length > 1 ? choices : [], canRemove: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -326,8 +335,27 @@ export async function acceptInvitation(token: string): Promise<string> {
   return orgId;
 }
 
+/** org_limit here is about the other person, so say that. */
+function aboutThem(cause: unknown): OrgError {
+  const error = toOrgError(cause);
+  return error.key === "org_limit" ? new OrgError("target_org_limit") : error;
+}
+
 export async function changeMemberRole(orgId: string, userId: string, role: OrgRole): Promise<void> {
-  await callRpc("change_member_role", { p_org: orgId, p_user: userId, p_role: role });
+  try {
+    await callRpc("change_member_role", { p_org: orgId, p_user: userId, p_role: role });
+  } catch (cause) {
+    throw aboutThem(cause);
+  }
+}
+
+/** Owner only. The other member becomes an owner and I become an admin. */
+export async function transferOwnership(orgId: string, userId: string): Promise<void> {
+  try {
+    await callRpc("transfer_ownership", { p_org: orgId, p_user: userId });
+  } catch (cause) {
+    throw aboutThem(cause);
+  }
 }
 
 export async function removeMember(orgId: string, userId: string): Promise<void> {

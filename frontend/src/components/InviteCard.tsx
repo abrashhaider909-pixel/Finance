@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   ORG_ERROR_MESSAGES,
+  ROLE_DESCRIPTIONS,
   ROLE_LABELS,
   buildInviteLink,
   cleanInviteEmail,
@@ -141,6 +142,7 @@ export default function InviteCard({ orgId, myRole }: { orgId: string; myRole: O
             ))}
           </select>
         </label>
+        <p data-testid="invite-role-description" style={{ margin: 0 }}>{ROLE_DESCRIPTIONS[role]}</p>
         <button className="button-primary" type="submit" disabled={creating}>
           {creating ? "Creating…" : "Create Invite Link"}
         </button>

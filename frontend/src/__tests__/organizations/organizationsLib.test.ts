@@ -49,8 +49,10 @@ import {
   OrgError,
   PENDING_INVITE_KEY,
   PENDING_INVITE_TTL_MS,
+  ROLE_DESCRIPTIONS,
   acceptInvitation,
   buildInviteLink,
+  changeMemberRole,
   cleanInviteEmail,
   cleanOrgName,
   clearPendingInvite,
@@ -68,6 +70,7 @@ import {
   readPendingInvite,
   savePendingInvite,
   toOrgError,
+  transferOwnership,
 } from "../../lib/organizations";
 
 const TOKEN = "ab".repeat(32);
@@ -217,12 +220,9 @@ describe("form checks and permissions", () => {
       roleOptions: ["owner", "admin", "member"], canRemove: true,
     });
     expect(memberActionsFor("admin", me, { userId: "x", role: "owner" })).toEqual({ roleOptions: [], canRemove: false });
-    expect(memberActionsFor("admin", me, { userId: "x", role: "admin" })).toEqual({
-      roleOptions: ["admin", "member"], canRemove: false,
-    });
-    expect(memberActionsFor("admin", me, { userId: "x", role: "member" })).toEqual({
-      roleOptions: ["admin", "member"], canRemove: true,
-    });
+    // Phase 115: admins manage Members only, so no role choice and no removing admins.
+    expect(memberActionsFor("admin", me, { userId: "x", role: "admin" })).toEqual({ roleOptions: [], canRemove: false });
+    expect(memberActionsFor("admin", me, { userId: "x", role: "member" })).toEqual({ roleOptions: [], canRemove: true });
     expect(memberActionsFor("member", me, { userId: "x", role: "member" })).toEqual({ roleOptions: [], canRemove: false });
     expect(memberActionsFor("owner", me, { userId: me, role: "owner" })).toEqual({ roleOptions: [], canRemove: false });
   });
@@ -292,6 +292,27 @@ describe("database calls", () => {
     ]);
     expect(db.queries[0].table).toBe("memberships");
     expect(db.queries[0].steps).toContainEqual(["eq", ["user_id", "user-1"]]);
+  });
+
+  it("transfers ownership through the RPC", async () => {
+    await expect(transferOwnership("org-1", "user-3")).resolves.toBeUndefined();
+    expect(db.rpcCalls).toEqual([{ fn: "transfer_ownership", args: { p_org: "org-1", p_user: "user-3" } }]);
+  });
+
+  it("explains that the other person owns too many organizations", async () => {
+    db.rpcResult = { data: null, error: { code: "P0001", hint: "org_limit", message: "server" } };
+    await expect(transferOwnership("org-1", "user-3")).rejects.toMatchObject({
+      key: "target_org_limit", message: ORG_ERROR_MESSAGES.target_org_limit,
+    });
+    await expect(changeMemberRole("org-1", "user-3", "owner")).rejects.toMatchObject({ key: "target_org_limit" });
+    db.rpcResult = { data: null, error: { code: "42501", hint: "not_allowed", message: "server" } };
+    await expect(transferOwnership("org-1", "user-3")).rejects.toMatchObject({ key: "not_allowed" });
+  });
+
+  it("has one plain sentence for every role", () => {
+    for (const role of ["owner", "admin", "member"] as const) {
+      expect(ROLE_DESCRIPTIONS[role]).toMatch(/^[A-Z].+\.$/);
+    }
   });
 
   it("reads open invitations without token_hash", async () => {

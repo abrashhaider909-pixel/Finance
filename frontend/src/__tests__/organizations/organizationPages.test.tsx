@@ -54,10 +54,12 @@ import AcceptInvite, { INVITE_SIGN_IN_INTRO } from "../../pages/AcceptInvite";
 import AuthConfirmed, { CONTINUE_TO_INVITE } from "../../pages/AuthConfirmed";
 import OrganizationsCard from "../../components/OrganizationsCard";
 import { INVITE_LINK_ONCE } from "../../components/InviteCard";
+import { TRANSFER_WARNING } from "../../components/TransferOwnershipCard";
 import {
   INVITE_STATUS_MESSAGES,
   ORG_ERROR_MESSAGES,
   PENDING_INVITE_KEY,
+  ROLE_DESCRIPTIONS,
   readPendingInvite,
   savePendingInvite,
 } from "../../lib/organizations";
@@ -171,7 +173,7 @@ describe("Organization detail page", () => {
     expect(page().getByRole("heading", { name: "Name" })).toBeTruthy();
     expect(page().getByRole("heading", { name: "Invite a colleague" })).toBeTruthy();
     expect(page().getByRole("heading", { name: "Delete organization" })).toBeTruthy();
-    await page().findByText("Bo");
+    await page().findByLabelText("Role for Bo");
 
     type("Organization name", "  Acme Group ");
     await click("Save Name");
@@ -182,13 +184,23 @@ describe("Organization detail page", () => {
     db.tables.memberships = { data: [ORG_ROW("member")], error: null };
     db.rpc.list_org_members = () => ({ data: MEMBERS, error: null });
     show("/organizations/org-1");
-    await page().findByText("Bo");
+    await page().findAllByText("Bo");
     expect(page().queryByRole("heading", { name: "Name" })).toBeNull();
     expect(page().queryByRole("heading", { name: "Invite a colleague" })).toBeNull();
     expect(page().queryByRole("heading", { name: "Delete organization" })).toBeNull();
     expect(page().queryByRole("button", { name: "Remove" })).toBeNull();
     expect(page().queryByRole("combobox")).toBeNull();
     expect(page().getByRole("button", { name: "Leave organization" })).toBeTruthy();
+    expect(page().queryByRole("heading", { name: "Transfer ownership" })).toBeNull();
+    expect(page().getByText(ROLE_DESCRIPTIONS.member)).toBeTruthy();
+  });
+
+  it("describes my role in one line", async () => {
+    db.tables.memberships = { data: [ORG_ROW("owner")], error: null };
+    db.rpc.list_org_members = () => ({ data: MEMBERS, error: null });
+    show("/organizations/org-1");
+    await page().findByRole("heading", { name: "Acme" });
+    expect(page().getByText(ROLE_DESCRIPTIONS.owner)).toBeTruthy();
   });
 
   it("says not found to someone who is not a member", async () => {
@@ -211,34 +223,73 @@ describe("Organization detail page", () => {
 });
 
 describe("Members card", () => {
-  it("lets an admin manage members but not the owner or other admins' removal", async () => {
+  it("lets an admin remove Members only, with no role choices for anyone", async () => {
     db.tables.memberships = { data: [ORG_ROW("admin")], error: null };
     db.rpc.list_org_members = () => ({
       data: [
         { ...MEMBERS[0], member_id: "user-9", member_name: "Olu", member_email: "olu@example.test" },
         { ...MEMBERS[1], member_id: "user-1", member_name: "Me", member_email: "me@example.test" },
+        { ...MEMBERS[1], member_id: "user-4", member_name: "Ana", member_email: "ana@example.test" },
         MEMBERS[2],
       ],
       error: null,
     });
     show("/organizations/org-1");
     await page().findByText("Olu");
-    expect(page().queryByLabelText("Role for Olu")).toBeNull();
-    expect(page().queryByLabelText("Role for Me")).toBeNull();
-    const cyRole = page().getByLabelText("Role for Cy") as HTMLSelectElement;
-    expect([...cyRole.options].map((option) => option.value)).toEqual(["admin", "member"]);
+    for (const name of ["Olu", "Me", "Ana", "Cy"]) {
+      expect(page().queryByLabelText(`Role for ${name}`)).toBeNull();
+    }
     expect(page().getAllByRole("button", { name: "Remove" })).toHaveLength(1);
+    expect(page().queryByRole("heading", { name: "Transfer ownership" })).toBeNull();
+    expect(page().queryByRole("heading", { name: "Delete organization" })).toBeNull();
 
     await click("Remove");
     await click("Yes, remove Cy");
     expect(db.rpcCalls).toContainEqual({ fn: "remove_member", args: { p_org: "org-1", p_user: "user-3" } });
   });
 
+  it("asks before making someone an Owner", async () => {
+    db.tables.memberships = { data: [ORG_ROW("owner")], error: null };
+    db.rpc.list_org_members = () => ({ data: MEMBERS, error: null });
+    show("/organizations/org-1");
+    await page().findByLabelText("Role for Cy");
+    const makeOwner = async () => {
+      await act(async () => {
+        fireEvent.change(page().getByLabelText("Role for Cy"), { target: { value: "owner" } });
+      });
+    };
+
+    await makeOwner();
+    expect(rpcNames()).not.toContain("change_member_role");
+    expect(page().getByRole("group", { name: "Make Cy an Owner" }).textContent).toContain("Are you sure?");
+    await click("Cancel");
+    expect(page().queryByRole("group", { name: "Make Cy an Owner" })).toBeNull();
+    expect(rpcNames()).not.toContain("change_member_role");
+
+    await makeOwner();
+    await click("Yes, make Cy an Owner");
+    expect(db.rpcCalls).toContainEqual({ fn: "change_member_role", args: { p_org: "org-1", p_user: "user-3", p_role: "owner" } });
+  });
+
+  it("explains when the new owner already owns too many organizations", async () => {
+    db.tables.memberships = { data: [ORG_ROW("owner")], error: null };
+    db.rpc.list_org_members = () => ({ data: MEMBERS, error: null });
+    db.rpc.change_member_role = () => ({ data: null, error: { code: "P0001", hint: "org_limit", message: "server text" } });
+    show("/organizations/org-1");
+    await page().findByLabelText("Role for Cy");
+    await act(async () => {
+      fireEvent.change(page().getByLabelText("Role for Cy"), { target: { value: "owner" } });
+    });
+    await click("Yes, make Cy an Owner");
+    expect(page().getByRole("alert").textContent).toBe(ORG_ERROR_MESSAGES.target_org_limit);
+    expect(document.body.textContent).not.toContain("server text");
+  });
+
   it("changes a role through the RPC", async () => {
     db.tables.memberships = { data: [ORG_ROW("owner")], error: null };
     db.rpc.list_org_members = () => ({ data: MEMBERS, error: null });
     show("/organizations/org-1");
-    await page().findByText("Cy");
+    await page().findByLabelText("Role for Cy");
     await act(async () => {
       fireEvent.change(page().getByLabelText("Role for Cy"), { target: { value: "admin" } });
     });
@@ -250,11 +301,87 @@ describe("Members card", () => {
     db.rpc.list_org_members = () => ({ data: MEMBERS, error: null });
     db.rpc.leave_organization = () => ({ data: null, error: { code: "P0001", hint: "last_owner", message: "x" } });
     show("/organizations/org-1");
-    await page().findByText("Cy");
+    await page().findByLabelText("Role for Cy");
     await click("Leave organization");
     await click("Yes, leave");
     expect(page().getByRole("alert").textContent).toBe(ORG_ERROR_MESSAGES.last_owner);
     expect(where()).toBe("/organizations/org-1");
+  });
+});
+
+describe("Transfer ownership", () => {
+  const WITH_CO_OWNER = [
+    ...MEMBERS,
+    { member_id: "user-9", member_email: "olu@example.test", member_name: "Olu", member_role: "owner", joined_at: "t" },
+  ];
+
+  beforeEach(() => {
+    db.tables.memberships = { data: [ORG_ROW("owner")], error: null };
+    db.rpc.list_org_members = () => ({ data: WITH_CO_OWNER, error: null });
+  });
+
+  async function choose(userId: string) {
+    await page().findByRole("heading", { name: "Transfer ownership" });
+    const select = (await page().findByLabelText("New owner")) as HTMLSelectElement;
+    await act(async () => {
+      fireEvent.change(select, { target: { value: userId } });
+    });
+  }
+
+  it("offers only members who are not owners, and never me", async () => {
+    show("/organizations/org-1");
+    await choose("");
+    const select = page().getByLabelText("New owner") as HTMLSelectElement;
+    expect([...select.options].map((option) => option.value)).toEqual(["", "user-2", "user-3"]);
+    expect((page().getByRole("button", { name: "Transfer Ownership" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("transfers only after a confirm step, then shows me as an Admin", async () => {
+    db.rpc.transfer_ownership = () => {
+      db.tables.memberships = { data: [ORG_ROW("admin")], error: null };
+      return { data: null, error: null };
+    };
+    show("/organizations/org-1");
+    await choose("user-3");
+    await click("Transfer Ownership");
+    expect(rpcNames()).not.toContain("transfer_ownership");
+    const confirm = page().getByRole("group", { name: "Confirm transfer" });
+    expect(confirm.textContent).toContain("Make Cy the owner of Acme?");
+    expect(confirm.textContent).toContain(TRANSFER_WARNING);
+
+    await click("Yes, transfer to Cy");
+    expect(db.rpcCalls).toContainEqual({ fn: "transfer_ownership", args: { p_org: "org-1", p_user: "user-3" } });
+    expect(await page().findByText("Ownership transferred. You are now an Admin.")).toBeTruthy();
+    await waitFor(() => expect(page().queryByRole("heading", { name: "Transfer ownership" })).toBeNull());
+    expect(page().getByText(ROLE_DESCRIPTIONS.admin)).toBeTruthy();
+    expect(page().queryByRole("heading", { name: "Delete organization" })).toBeNull();
+  });
+
+  it("does nothing when I cancel", async () => {
+    show("/organizations/org-1");
+    await choose("user-2");
+    await click("Transfer Ownership");
+    await click("Cancel");
+    expect(page().queryByRole("group", { name: "Confirm transfer" })).toBeNull();
+    expect(rpcNames()).not.toContain("transfer_ownership");
+  });
+
+  it("explains when the new owner already owns too many organizations", async () => {
+    db.rpc.transfer_ownership = () => ({ data: null, error: { code: "P0001", hint: "org_limit", message: "server text" } });
+    show("/organizations/org-1");
+    await choose("user-3");
+    await click("Transfer Ownership");
+    await click("Yes, transfer to Cy");
+    expect(page().getByRole("alert").textContent).toBe(ORG_ERROR_MESSAGES.target_org_limit);
+    expect(page().getByRole("heading", { name: "Transfer ownership" })).toBeTruthy();
+    expect(document.body.textContent).not.toContain("server text");
+  });
+
+  it("says there is no one to transfer to when I am alone", async () => {
+    db.rpc.list_org_members = () => ({ data: [MEMBERS[0]], error: null });
+    show("/organizations/org-1");
+    expect(await page().findByText("There is no one to transfer to yet. Invite someone first.")).toBeTruthy();
+    expect(page().queryByLabelText("New owner")).toBeNull();
   });
 });
 
@@ -305,6 +432,14 @@ describe("Invite card", () => {
     await page().findByRole("heading", { name: "Invite a colleague" });
     const role = page().getByLabelText("Role") as HTMLSelectElement;
     expect([...role.options].map((option) => option.value)).toEqual(["member"]);
+  });
+
+  it("describes the chosen role under the picker", async () => {
+    show("/organizations/org-1");
+    await page().findByRole("heading", { name: "Invite a colleague" });
+    expect(page().getByTestId("invite-role-description").textContent).toBe(ROLE_DESCRIPTIONS.member);
+    fireEvent.change(page().getByLabelText("Role"), { target: { value: "admin" } });
+    expect(page().getByTestId("invite-role-description").textContent).toBe(ROLE_DESCRIPTIONS.admin);
   });
 
   it("checks the email before calling the database", async () => {

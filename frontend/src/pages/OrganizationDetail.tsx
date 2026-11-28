@@ -3,9 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import MembersCard from "../components/MembersCard";
 import InviteCard from "../components/InviteCard";
+import TransferOwnershipCard from "../components/TransferOwnershipCard";
+import { can } from "../lib/permissions";
 import {
   ORG_ERROR_MESSAGES,
   ORG_NAME_MAX,
+  ROLE_DESCRIPTIONS,
   ROLE_LABELS,
   canManageOrg,
   cleanOrgName,
@@ -32,6 +35,10 @@ export default function OrganizationDetail() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+  // Bumped to reload a card from scratch: members after a transfer, transfer choices after a role change.
+  const [membersVersion, setMembersVersion] = useState(0);
+  const [rolesVersion, setRolesVersion] = useState(0);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -110,9 +117,12 @@ export default function OrganizationDetail() {
         <p className="eyebrow">TEAMS</p>
         <h1>{org.name}</h1>
         <p>Your role: <span className="saved-calculator-badge">{ROLE_LABELS[org.role]}</span></p>
+        <p>{ROLE_DESCRIPTIONS[org.role]}</p>
       </div>
 
-      {canManageOrg(org.role) ? (
+      {transferNotice ? <p className="auth-success" role="status">{transferNotice}</p> : null}
+
+      {can(org.role, "rename_org") ? (
         <section className="saved-calculation-card" aria-labelledby="rename-title" style={{ marginBottom: 20 }}>
           <h2 id="rename-title">Name</h2>
           {renameError ? <p className="auth-error" role="alert">{renameError}</p> : null}
@@ -135,11 +145,35 @@ export default function OrganizationDetail() {
         </section>
       ) : null}
 
-      <MembersCard orgId={org.id} myUserId={userId} myRole={org.role} onLeft={leave} onChanged={() => void load()} />
+      <MembersCard
+        key={membersVersion}
+        orgId={org.id}
+        myUserId={userId}
+        myRole={org.role}
+        onLeft={leave}
+        onChanged={() => {
+          setRolesVersion((value) => value + 1);
+          void load();
+        }}
+      />
 
       {canManageOrg(org.role) ? <InviteCard orgId={org.id} myRole={org.role} /> : null}
 
-      {org.role === "owner" ? (
+      {can(org.role, "manage_owner") ? (
+        <TransferOwnershipCard
+          key={rolesVersion}
+          orgId={org.id}
+          orgName={org.name}
+          myUserId={userId}
+          onTransferred={() => {
+            setTransferNotice("Ownership transferred. You are now an Admin.");
+            setMembersVersion((value) => value + 1);
+            void load();
+          }}
+        />
+      ) : null}
+
+      {can(org.role, "delete_org") ? (
         <section className="saved-calculation-card" aria-labelledby="delete-title" style={{ marginBottom: 20 }}>
           <h2 id="delete-title">Delete organization</h2>
           <p>This removes the organization, all its members and all its invitations. It cannot be undone.</p>
