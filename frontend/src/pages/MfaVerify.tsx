@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import type { Factor } from "@supabase/supabase-js";
 import { useAuth } from "../context/AuthContext";
+import { announceSignedOut } from "../components/DeviceDataNotice";
 import { listTotpFactors, normaliseCode, safeNextPath, verifyTotpCode } from "../lib/mfa";
 
 export const MFA_CODE_INVALID = "Enter the 6-digit code from your authenticator app.";
@@ -64,6 +65,7 @@ export default function MfaVerify() {
     try {
       await signOut();
       navigate("/login", { replace: true });
+      announceSignedOut();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to sign out.");
     }

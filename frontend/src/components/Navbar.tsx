@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { announceSignedOut } from "./DeviceDataNotice";
 import { useAccount } from "../hooks/useAccount";
 import { useAdmin } from "../hooks/useAdmin";
 
@@ -28,6 +29,7 @@ export default function Navbar() {
       localStorage.removeItem("email");
       setMenuOpen(false);
       navigate("/");
+      announceSignedOut();
     } catch (cause) {
       setAuthError(cause instanceof Error ? cause.message : "Unable to sign out.");
     }

@@ -63,6 +63,19 @@ function readDeals(): { deals: VaultDeal[]; error: string | null } {
   };
 }
 
+/** The deals saved in this browser (empty if there are none or the data cannot be read). */
+export function readVaultDeals(): VaultDeal[] {
+  return readDeals().deals;
+}
+
+/** Removes the saved deals and the compare list from this browser. Only call after the person confirms. */
+export function clearVaultFromDevice(): void {
+  window.localStorage.removeItem(DEALS_STORAGE_KEY);
+  window.localStorage.removeItem(VAULT_BACKUP_STORAGE_KEY);
+  window.localStorage.removeItem(COMPARE_STORAGE_KEY);
+  window.dispatchEvent(new Event("noorfinance:vault-updated"));
+}
+
 export function useVault() {
   const [initial] = useState(readDeals);
   const [deals, setDeals] = useState(initial.deals);
