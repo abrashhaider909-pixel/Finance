@@ -804,3 +804,59 @@ describe("Dashboard organizations card", () => {
     expect(await page().findByRole("link", { name: "Create an organization" })).toBeTruthy();
   });
 });
+
+describe("Clean-up after Block B", () => {
+  beforeEach(() => {
+    db.tables.memberships = { data: [ORG_ROW("owner")], error: null };
+    db.rpc.list_org_members = () => ({ data: MEMBERS, error: null });
+  });
+
+  it("shows the Members card once for an owner, with no duplicate React keys", async () => {
+    show("/organizations/org-1");
+    await page().findByLabelText("Role for Bo");
+    await page().findByRole("heading", { name: "Transfer ownership" });
+    expect(page().getAllByRole("heading", { name: "Members" })).toHaveLength(1);
+    expect(page().getAllByRole("button", { name: "Leave organization" })).toHaveLength(1);
+    expect(consoleCalls.some((call) => call.map(String).join(" ").includes("same key"))).toBe(false);
+  });
+
+  it("shows no 'Name saved.' on first load, and shows it only after a successful save", async () => {
+    db.rpc.rename_organization = () => ({ data: null, error: null });
+    show("/organizations/org-1");
+    await page().findByLabelText("Role for Bo");
+    expect(page().queryByText("Name saved.")).toBeNull();
+
+    type("Organization name", "Acme Group");
+    await click("Save Name");
+    expect(await page().findByText("Name saved.")).toBeTruthy();
+
+    // Editing the name again clears the old message.
+    type("Organization name", "Acme Group 2");
+    expect(page().queryByText("Name saved.")).toBeNull();
+  });
+
+  it("does not show 'Name saved.' when the save fails", async () => {
+    db.rpc.rename_organization = () => ({ data: null, error: { code: "P0001", hint: "not_allowed", message: "x" } });
+    show("/organizations/org-1");
+    await page().findByLabelText("Role for Bo");
+    type("Organization name", "Acme Group");
+    await click("Save Name");
+    expect(await page().findByRole("alert")).toBeTruthy();
+    expect(page().queryByText("Name saved.")).toBeNull();
+  });
+
+  it("does not list an invitation for someone who is already a member", async () => {
+    db.tables.invitations = {
+      data: [
+        // Bo is already a member (joined another way): this one is not open any more.
+        { id: "inv-bo", email: "BO@example.test", role: "admin", created_at: "t", expires_at: "2026-12-05T12:00:00Z" },
+        { id: "inv-new", email: "new@example.test", role: "member", created_at: "t", expires_at: "2026-12-05T12:00:00Z" },
+      ],
+      error: null,
+    };
+    show("/organizations/org-1");
+    await page().findByRole("button", { name: "Cancel invitation for new@example.test" });
+    expect(page().queryByRole("button", { name: /Cancel invitation for BO@example\.test/i })).toBeNull();
+    expect(page().queryByText(/BO@example\.test · Admin/)).toBeNull();
+  });
+});
