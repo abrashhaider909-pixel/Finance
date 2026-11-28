@@ -25,17 +25,26 @@ type AuthContextValue = {
   /** True only for a person with a verified authenticator who has not entered a code this session. */
   mfaRequired: boolean;
   refreshAal: () => Promise<void>;
-  signUp: (email: string, password: string) => Promise<boolean>;
-  signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
+  /**
+   * captchaToken is the Turnstile token, passed only when a site key is set.
+   * Without one, every call sends exactly what it sent before CAPTCHA existed.
+   */
+  signUp: (email: string, password: string, captchaToken?: string) => Promise<boolean>;
+  signIn: (email: string, password: string, remember?: boolean, captchaToken?: string) => Promise<void>;
   /** Defaults to "local" (this device only). */
   signOut: (scope?: SignOutScope) => Promise<void>;
-  resendConfirmation: (email: string) => Promise<void>;
-  requestPasswordReset: (email: string) => Promise<void>;
+  resendConfirmation: (email: string, captchaToken?: string) => Promise<void>;
+  requestPasswordReset: (email: string, captchaToken?: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   changeEmail: (newEmail: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+/** Adds captchaToken to Supabase options only when there is one. */
+function withCaptcha<T extends object>(options: T, captchaToken?: string): T & { captchaToken?: string } {
+  return captchaToken ? { ...options, captchaToken } : options;
+}
 
 function hasVerifiedFactor(user: User): boolean {
   return (user.factors ?? []).some((factor) => factor.status === "verified");
@@ -139,13 +148,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAal(await readAal(current.user));
   }
 
-  async function signUp(email: string, password: string): Promise<boolean> {
+  async function signUp(email: string, password: string, captchaToken?: string): Promise<boolean> {
     if (!supabase) throw new Error(configurationError ?? "Supabase is not configured.");
     setAuthError(null);
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: authRedirectUrl(AUTH_PATHS.confirmed) },
+      options: withCaptcha({ emailRedirectTo: authRedirectUrl(AUTH_PATHS.confirmed) }, captchaToken),
     });
     if (error) throw error;
     if (data.session) {
@@ -156,7 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return false;
   }
 
-  async function signIn(email: string, password: string, remember = true): Promise<void> {
+  async function signIn(email: string, password: string, remember = true, captchaToken?: string): Promise<void> {
     if (!supabase) throw new Error(configurationError ?? "Supabase is not configured.");
     setAuthError(null);
     const persistenceChanged = updateRememberSession(remember);
@@ -164,7 +173,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
       if (signOutError) throw signOutError;
     }
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword(
+      captchaToken ? { email, password, options: { captchaToken } } : { email, password },
+    );
     if (error) throw error;
     setSession(data.session);
     setUser(data.user);
@@ -186,21 +197,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   }
 
-  async function resendConfirmation(email: string): Promise<void> {
+  async function resendConfirmation(email: string, captchaToken?: string): Promise<void> {
     if (!supabase) throw new Error(configurationError ?? "Supabase is not configured.");
     const { error } = await supabase.auth.resend({
       type: "signup",
       email,
-      options: { emailRedirectTo: authRedirectUrl(AUTH_PATHS.confirmed) },
+      options: withCaptcha({ emailRedirectTo: authRedirectUrl(AUTH_PATHS.confirmed) }, captchaToken),
     });
     if (error) throw error;
   }
 
-  async function requestPasswordReset(email: string): Promise<void> {
+  async function requestPasswordReset(email: string, captchaToken?: string): Promise<void> {
     if (!supabase) throw new Error(configurationError ?? "Supabase is not configured.");
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: authRedirectUrl(AUTH_PATHS.resetPassword),
-    });
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      email,
+      withCaptcha({ redirectTo: authRedirectUrl(AUTH_PATHS.resetPassword) }, captchaToken),
+    );
     if (error) throw error;
   }
 
