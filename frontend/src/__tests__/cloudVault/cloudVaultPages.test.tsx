@@ -76,7 +76,7 @@ import {
   useVault,
 } from "../../features/phase18/hooks/useVault";
 import VaultPage, { VAULT_SIGN_IN_HINT, bulkDeleteMessage } from "../../features/phase18/pages/VaultPage";
-import ActionBar, { SHARE_COMING_SOON } from "../../features/phase18/components/ActionBar";
+import ActionBar from "../../features/phase18/components/ActionBar";
 import { CLEAR_LOCAL_CONFIRM, IMPORT_CONFIRM, IMPORT_TITLE } from "../../features/phase18/components/VaultImportCard";
 import { VAULT_ERROR_MESSAGES } from "../../lib/vault";
 
@@ -147,7 +147,7 @@ describe("signed out: the browser-only Vault, unchanged", () => {
 });
 
 describe("signed in: the cloud Vault", () => {
-  it("a calculator page loads the Vault once, and Share Link is off for now", async () => {
+  it("a calculator page loads the Vault once, and Share Link is on for a personal deal (Phase 118)", async () => {
     signIn();
     db.deals = (orgId) => (orgId ? [] : [row("d-1"), row("d-2")]);
     show(<CalculatorLike />);
@@ -157,8 +157,8 @@ describe("signed in: the cloud Vault", () => {
       ["is", ["organization_id", null]],
       ["eq", ["created_by", ME.id]],
     ]));
-    expect((page().getByRole("button", { name: "Share Link" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(page().getByText(SHARE_COMING_SOON)).toBeTruthy();
+    expect((page().getByRole("button", { name: "Share Link" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(page().queryByText("Share links are coming soon.")).toBeNull();
   });
 
   it("Save to Vault saves through create_vault_deal into the scope I choose", async () => {

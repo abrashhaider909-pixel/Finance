@@ -40,8 +40,6 @@ export type VaultApi = {
   deleteDeal: (id: string) => Promise<void>;
   updateDeal: (id: string, changes: Pick<VaultDealChanges, "title" | "tags">) => Promise<void>;
   duplicateDeal: (id: string) => Promise<VaultDeal>;
-  /** Browser-only Vault: the old local share token. Cloud: not available until Phase 118. */
-  setShareToken: (id: string, token: string) => VaultDeal | undefined;
   /** "personal" or an organization id (always "personal" in local mode). */
   scope: string;
   setScope: (scope: string) => void;
@@ -88,7 +86,6 @@ export function useVault(): VaultApi {
     deleteDeal: async (id) => localDelete(id),
     updateDeal: async (id, changes) => localUpdate(id, changes),
     duplicateDeal: async (id) => localDuplicate(id),
-    setShareToken: local.setShareToken,
     scope: PERSONAL_SCOPE,
     setScope: () => undefined,
     scopes: noScopes,
@@ -97,7 +94,7 @@ export function useVault(): VaultApi {
     canCreateIn: () => true,
     refresh: async () => undefined,
     compareKey: COMPARE_STORAGE_KEY,
-  }), [local.deals, local.error, local.setShareToken, cloud?.authLoading, localSave, localDelete, localUpdate, localDuplicate]);
+  }), [local.deals, local.error, cloud?.authLoading, localSave, localDelete, localUpdate, localDuplicate]);
 
   const cloudDeals = cloud?.deals;
   const listCloudDeals = useCallback(() => cloudDeals ?? [], [cloudDeals]);
@@ -116,7 +113,6 @@ export function useVault(): VaultApi {
         await cloud.updateDeal(id, changes);
       },
       duplicateDeal: cloud.duplicateDeal,
-      setShareToken: () => undefined,
       scope: cloud.scope,
       setScope: cloud.setScope,
       scopes: cloud.scopes,

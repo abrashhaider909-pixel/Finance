@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useVault, type VaultDeal } from "../hooks/useVault";
+import { PERSONAL_SCOPE, useVault, type VaultDeal } from "../hooks/useVault";
+import { shareBlockedReason } from "../hooks/shareAccess";
+import ShareDialog from "./ShareDialog";
 
 type Props = {
   dealType: string;
@@ -9,7 +11,6 @@ type Props = {
   vaultDealCount: number;
 };
 
-export const SHARE_COMING_SOON = "Share links are coming soon.";
 export const SIGN_IN_FOR_CLOUD = "Sign in to keep your deals in the cloud.";
 
 export default function ActionBar({ dealType, inputs, results, vaultDealCount }: Props) {
@@ -21,12 +22,16 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount }:
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<VaultDeal | null>(null);
 
   // Where "Save to Vault" goes: my choice here, else the scope chosen in the Vault.
   const choices = scopes.filter((option) => option.canCreate);
   const into = target && choices.some((option) => option.id === target)
     ? target
     : choices.some((option) => option.id === scope) ? scope : choices[0]?.id ?? scope;
+  // Share Link shares the deal already saved here, or saves it into `into` first.
+  const shareScope = savedDeal ? savedDeal.organization_id ?? PERSONAL_SCOPE : into;
+  const shareBlocked = shareBlockedReason(mode, shareScope, scopes);
 
   function resetFeedback() {
     setMessage(null);
@@ -47,6 +52,20 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount }:
       setMessage(mode === "cloud" ? `Saved to your vault (${scopeLabel(into)}).` : "Saved to your local vault.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save this deal.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleShare() {
+    resetFeedback();
+    if (shareBlocked) return;
+    setSaving(true);
+    try {
+      const deal = savedDeal ?? await save();
+      setSharing(deal);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to save this deal before sharing it.");
     } finally {
       setSaving(false);
     }
@@ -107,9 +126,10 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount }:
         <button
           className="button-secondary save-calculation-button pdf-export-button"
           type="button"
-          disabled
-          aria-describedby="share-coming-soon"
-          title={SHARE_COMING_SOON}
+          onClick={() => void handleShare()}
+          disabled={saving || vault.loading || Boolean(shareBlocked)}
+          aria-describedby={shareBlocked ? "share-blocked-reason" : undefined}
+          title={shareBlocked ?? undefined}
         >
           Share Link
         </button>
@@ -127,12 +147,13 @@ export default function ActionBar({ dealType, inputs, results, vaultDealCount }:
           ? `${vaultDealCount} deal${vaultDealCount === 1 ? "" : "s"} in your vault (${scopeLabel(scope)}).`
           : `${vaultDealCount} deal${vaultDealCount === 1 ? "" : "s"} in your local vault.`}
       </p>
-      <p className="action-bar-note" id="share-coming-soon">{SHARE_COMING_SOON}</p>
+      {shareBlocked ? <p className="action-bar-note" id="share-blocked-reason">{shareBlocked}</p> : null}
       {mode === "local" ? (
         <p className="action-bar-note"><Link to="/login">{SIGN_IN_FOR_CLOUD}</Link></p>
       ) : null}
       {message ? <p role="status">{message}</p> : null}
       {error ? <p role="alert" style={{ color: "#a32020" }}>{error}</p> : null}
+      {sharing ? <ShareDialog deal={sharing} onClose={() => setSharing(null)} /> : null}
     </div>
   );
 }

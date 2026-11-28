@@ -89,7 +89,6 @@ vi.mock("../features/phase18/hooks/useVault", async (importOriginal) => {
         store.savedDeals.push(deal);
         return deal;
       },
-      setShareToken: () => undefined,
       deleteDeal: async () => undefined,
       updateDeal: async () => undefined,
       duplicateDeal: async () => null,

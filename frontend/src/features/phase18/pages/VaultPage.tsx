@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PERSONAL_SCOPE, useVault, type VaultDeal } from "../hooks/useVault";
 import VaultImportCard from "../components/VaultImportCard";
+import ShareDialog from "../components/ShareDialog";
+import { canShareDeal } from "../hooks/shareAccess";
 import { generateDealPDF, generateComparisonPdf } from "../utils/pdfGenerator";
 import { exportDealsToCSV } from "../../../lib/excelGenerator";
 import { calculatorReportFor, hasCalculatorReport } from "../../../lib/calculatorReports";
@@ -65,6 +67,7 @@ export default function VaultPage() {
   const [xlsxBusyId, setXlsxBusyId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [sharing, setSharing] = useState<VaultDeal | null>(null);
 
   // Only deals I may delete can be selected; keep the selection to deals still listed.
   const selectable = useMemo(() => new Set(deals.filter(canEdit).map((deal) => deal.id)), [deals, canEdit]);
@@ -400,6 +403,9 @@ export default function VaultPage() {
                   {canSaveHere ? (
                     <button type="button" onClick={() => void duplicate(deal)} disabled={busy}>Duplicate Deal</button>
                   ) : null}
+                  {canShareDeal(mode, deal, scopes) ? (
+                    <button type="button" onClick={() => setSharing(deal)} disabled={busy}>Share</button>
+                  ) : null}
                   {editable ? (
                     <button type="button" onClick={() => void deleteOne(deal)} disabled={busy}>
                       {busyId === deal.id ? "Working…" : "Delete"}
@@ -418,6 +424,7 @@ export default function VaultPage() {
           <p>Use Save to Vault on a calculator result to keep an estimate here.</p>
         </section>
       )}
+      {sharing ? <ShareDialog deal={sharing} onClose={() => setSharing(null)} /> : null}
     </div>
   );
 }

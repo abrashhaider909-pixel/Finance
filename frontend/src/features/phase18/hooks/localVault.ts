@@ -20,6 +20,7 @@ export type VaultDeal = {
   inputs: Record<string, unknown>;
   results: Record<string, unknown>;
   created_at: string;
+  /** Legacy (before Phase 118): browser-only share token. Read from old data but never used. */
   share_token?: string;
   tags?: string[];
   /** Cloud deals only: null for a personal deal. */
@@ -181,17 +182,6 @@ export function useLocalVault() {
     [persistDeals],
   );
 
-  const setShareToken = useCallback(
-    (id: string, token: string) => {
-      const latest = readDeals();
-      if (latest.error) throw new Error(latest.error);
-      const nextDeals = latest.deals.map((deal) => (deal.id === id ? { ...deal, share_token: token } : deal));
-      persistDeals(nextDeals);
-      return nextDeals.find((deal) => deal.id === id);
-    },
-    [persistDeals],
-  );
-
   const updateDeal = useCallback(
     (id: string, changes: Partial<Pick<VaultDeal, "title" | "tags">>) => {
       const latest = readDeals();
@@ -223,5 +213,5 @@ export function useLocalVault() {
     [persistDeals],
   );
 
-  return { deals, error, saveDeal, deleteDeal, setShareToken, updateDeal, duplicateDeal };
+  return { deals, error, saveDeal, deleteDeal, updateDeal, duplicateDeal };
 }
