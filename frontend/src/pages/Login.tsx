@@ -1,26 +1,29 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { getRememberSession } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
+import { verifyPathFor } from "../lib/mfa";
 
 type LoginLocationState = { from?: { pathname?: string } };
 
 export default function Login() {
-  const { user, loading, authError, configurationError, signIn } = useAuth();
-  const navigate = useNavigate();
+  const { user, loading, authError, configurationError, signIn, aalChecking, mfaRequired } = useAuth();
   const location = useLocation();
   const requestedNext = new URLSearchParams(location.search).get("next");
   const nextPath = requestedNext?.startsWith("/") && !requestedNext.startsWith("//")
     ? requestedNext
     : null;
+  const state = location.state as LoginLocationState | null;
+  const destination = nextPath ?? state?.from?.pathname ?? "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(getRememberSession());
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (loading) return <div className="auth-loading" role="status">Checking your session…</div>;
-  if (user) return <Navigate to={nextPath ?? "/dashboard"} replace />;
+  if (loading || (user && aalChecking)) return <div className="auth-loading" role="status">Checking your session…</div>;
+  // A person with an authenticator app enters a code before going on; everyone else goes straight on.
+  if (user) return <Navigate to={mfaRequired ? verifyPathFor(destination) : destination} replace />;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,8 +33,7 @@ export default function Login() {
       await signIn(email.trim(), password, rememberMe);
       localStorage.setItem("user_email", email.trim());
       localStorage.setItem("email", email.trim());
-      const state = location.state as LoginLocationState | null;
-      navigate(nextPath ?? state?.from?.pathname ?? "/dashboard", { replace: true });
+      // signIn sets the user, and the redirect above then runs once the level is known.
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to sign in. Please try again.");
     } finally {
