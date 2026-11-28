@@ -1,4 +1,5 @@
 import { keyToLabel as displayLabel } from "../../../lib/glossary";
+import { trackBusy } from "../../../lib/idle";
 
 type DealPDFData = {
   title: string;
@@ -21,7 +22,11 @@ function displayValue(value: unknown): string {
   return String(value);
 }
 
-export async function generateDealPDF(deal: DealPDFData): Promise<void> {
+export function generateDealPDF(deal: DealPDFData): Promise<void> {
+  return trackBusy(saveDealPdf(deal));
+}
+
+async function saveDealPdf(deal: DealPDFData): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF();
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -81,7 +86,11 @@ export async function generateDealPDF(deal: DealPDFData): Promise<void> {
   pdf.save(`${deal.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "noorfinance-deal"}.pdf`);
 }
 
-export async function generateComparisonPdf(deals: ComparisonDeal[]): Promise<void> {
+export function generateComparisonPdf(deals: ComparisonDeal[]): Promise<void> {
+  return trackBusy(saveComparisonPdf(deals));
+}
+
+async function saveComparisonPdf(deals: ComparisonDeal[]): Promise<void> {
   if (!deals.length) throw new Error("Select at least one deal to export a comparison.");
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ orientation: "landscape" });

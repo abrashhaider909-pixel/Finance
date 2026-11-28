@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAccount } from "../hooks/useAccount";
 import { useSavedCalculations } from "../hooks/useSavedCalculations";
 import { useLicense } from "../hooks/useLicense";
 import type { SavedCalculation } from "../hooks/useSavedCalculations";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { keyToLabel } from "../lib/glossary";
+import ChangeEmailCard from "../components/ChangeEmailCard";
+import RequireAal2 from "../components/RequireAal2";
+import { MFA_SECURITY_PATH } from "../lib/mfa";
 
 function formatPreview(value: unknown): string {
   if (typeof value === "number") return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
@@ -70,7 +73,7 @@ function SavedCalculationCard({
 }
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { displayName } = useAccount();
   const { plan, tier, isPro, isLoading: subscriptionLoading } = useLicense();
   const { calculations, loading, error, deleteCalculation } = useSavedCalculations();
   const { deals, error: vaultError } = useVault();
@@ -124,7 +127,7 @@ export default function Dashboard() {
       <div className="page-heading">
         <p className="eyebrow">YOUR WORKSPACE</p>
         <h1>Your Dashboard</h1>
-        <p>Welcome, {user?.email ?? "there"}</p>
+        <p>Welcome, {displayName ?? "there"}</p>
       </div>
       <section
         aria-label="Phase 18 workspace overview"
@@ -173,6 +176,14 @@ export default function Dashboard() {
       <section className="saved-calculation-card" aria-label="More Pro tools" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 20 }}>
         <div><h2>Need API access?</h2><p>View your license key and embed code.</p><Link to="/api-keys">Open API keys</Link></div>
         <Link className="button-primary" to="/compare">Try Comparison</Link>
+      </section>
+      <RequireAal2 inline title="Email address">
+        <ChangeEmailCard />
+      </RequireAal2>
+      <section className="saved-calculation-card" aria-labelledby="security-title" style={{ marginBottom: 20 }}>
+        <h2 id="security-title">Two-step sign-in</h2>
+        <p>Optional. Add a code from an authenticator app to your sign-in.</p>
+        <Link to={MFA_SECURITY_PATH}>Manage account security</Link>
       </section>
       <section className="subscription-summary" aria-label="Subscription summary">
         <div>

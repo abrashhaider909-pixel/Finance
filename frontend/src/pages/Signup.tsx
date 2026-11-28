@@ -1,9 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { MIN_PASSWORD_LENGTH, passwordError } from "../lib/passwordRules";
+import { RATE_LIMIT_COOLDOWN_MS, friendlyAuthError } from "../lib/authErrors";
+import { captchaArgs } from "../lib/turnstile";
+import { useTurnstile } from "../hooks/useTurnstile";
+import { useCooldown } from "../hooks/useCooldown";
+import TurnstileWidget from "../components/TurnstileWidget";
 
 export default function Signup() {
-  const { user, loading, authError, configurationError, signUp } = useAuth();
+  const { user, loading, authError, configurationError, signUp, resendConfirmation } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const requestedNext = new URLSearchParams(location.search).get("next");
@@ -16,6 +22,12 @@ export default function Signup() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  // One check serves both buttons: it resets after each attempt and solves again.
+  const captcha = useTurnstile();
+  const cooldown = useCooldown(RATE_LIMIT_COOLDOWN_MS);
+  const blocked = Boolean(configurationError) || !captcha.ready || cooldown.coolingDown;
 
   if (loading) return <div className="auth-loading" role="status">Checking your session…</div>;
   if (user) return <Navigate to={nextPath} replace />;
@@ -24,28 +36,49 @@ export default function Signup() {
     event.preventDefault();
     setError(null);
     setNotice(null);
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters long.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+    const ruleError = passwordError(password, confirmPassword);
+    if (ruleError) {
+      setError(ruleError);
       return;
     }
 
     setSubmitting(true);
     try {
-      const signedIn = await signUp(email.trim(), password);
+      const signedIn = await signUp(email.trim(), password, ...captchaArgs(captcha.token));
       if (signedIn) {
         navigate(nextPath, { replace: true });
       } else {
+        setPendingEmail(email.trim());
         setNotice("Account created. Check your email for a confirmation link before signing in.");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to create your account. Please try again.");
+      showError(cause, "Unable to create your account. Please try again.");
     } finally {
+      captcha.reset();
       setSubmitting(false);
     }
+  }
+
+  async function handleResend() {
+    if (!pendingEmail) return;
+    setError(null);
+    setNotice(null);
+    setResending(true);
+    try {
+      await resendConfirmation(pendingEmail, ...captchaArgs(captcha.token));
+      setNotice(`We sent a new confirmation link to ${pendingEmail}.`);
+    } catch (cause) {
+      showError(cause, "Unable to resend the confirmation email. Please try again.");
+    } finally {
+      captcha.reset();
+      setResending(false);
+    }
+  }
+
+  function showError(cause: unknown, fallback: string) {
+    const friendly = friendlyAuthError(cause, fallback);
+    setError(friendly.message);
+    if (friendly.cooldown) cooldown.start();
   }
 
   return (
@@ -62,6 +95,11 @@ export default function Signup() {
         {authError ? <p className="auth-error" role="alert">{authError}</p> : null}
         {error ? <p className="auth-error" role="alert">{error}</p> : null}
         {notice ? <p className="auth-success" role="status">{notice}</p> : null}
+        {pendingEmail ? (
+          <button className="button-secondary auth-submit" type="button" onClick={handleResend} disabled={resending || blocked}>
+            {resending ? "Sending…" : "Resend confirmation email"}
+          </button>
+        ) : null}
         <form className="auth-form" onSubmit={handleSubmit}>
           <label>
             Email
@@ -69,14 +107,15 @@ export default function Signup() {
           </label>
           <label>
             Password
-            <input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
-            <span className="auth-field-hint">At least 8 characters.</span>
+            <input type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required value={password} onChange={(event) => setPassword(event.target.value)} />
+            <span className="auth-field-hint">At least {MIN_PASSWORD_LENGTH} characters.</span>
           </label>
           <label>
             Confirm Password
-            <input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+            <input type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
           </label>
-          <button className="button-primary auth-submit" type="submit" disabled={submitting || Boolean(configurationError)}>
+          <TurnstileWidget ref={captcha.ref} onToken={captcha.setToken} />
+          <button className="button-primary auth-submit" type="submit" disabled={submitting || blocked}>
             {submitting ? "Creating account…" : "Create Account"}
           </button>
         </form>

@@ -148,7 +148,9 @@ a {
 }
 
 .button-secondary {
+  background: transparent;
   color: var(--site-green);
+  cursor: pointer;
 }
 
 .button-secondary:hover {
@@ -1188,6 +1190,15 @@ a {
   border-color: #167044;
   background: #e2f3e9;
   color: #114c31;
+}
+
+/* Turnstile draws a 65px-tall iframe; reserve the space so the button does not jump. */
+.turnstile-widget {
+  min-height: 65px;
+}
+
+.turnstile-field .auth-error {
+  margin-bottom: 10px;
 }
 
 .auth-loading {

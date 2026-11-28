@@ -1,4 +1,5 @@
 import type { jsPDF } from "jspdf";
+import { trackBusy } from "./idle";
 
 /**
  * One PDF layout and one value formatter shared by the calculators.
@@ -368,8 +369,12 @@ function slug(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
-/** Build the report and trigger a browser download. */
-export async function downloadReport(data: ReportData): Promise<void> {
+/** Build the report and trigger a browser download. Counts as busy for the idle sign-out. */
+export function downloadReport(data: ReportData): Promise<void> {
+  return trackBusy(saveReport(data));
+}
+
+async function saveReport(data: ReportData): Promise<void> {
   const pdf = await buildReport(data);
   const name = data.fileName ?? `noorfinance-${slug(data.title) || "report"}`;
   pdf.save(name.endsWith(".pdf") ? name : `${name}.pdf`);

@@ -24,6 +24,15 @@ import { useLicense } from "./hooks/useLicense";
 import type { SubscriptionTier } from "./hooks/useLicense";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import AuthConfirmed from "./pages/AuthConfirmed";
+import MfaVerify from "./pages/MfaVerify";
+import MfaEnroll from "./pages/MfaEnroll";
+import AccountSecurity from "./pages/AccountSecurity";
+import RequireAal2 from "./components/RequireAal2";
+import IdleSessionGuard from "./components/IdleSessionGuard";
+import DeviceDataNotice from "./components/DeviceDataNotice";
 import { AuthProvider } from "./context/AuthContext";
 import "./site.css";
 import Pricing from "./pages/Pricing";
@@ -186,6 +195,12 @@ export default function App() {
               />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<RequireAal2><ResetPassword /></RequireAal2>} />
+              <Route path="/auth/confirmed" element={<AuthConfirmed />} />
+              <Route path="/mfa/verify" element={<ProtectedRoute><MfaVerify /></ProtectedRoute>} />
+              <Route path="/account/security" element={<ProtectedRoute><RequireAal2><AccountSecurity /></RequireAal2></ProtectedRoute>} />
+              <Route path="/account/security/enroll" element={<ProtectedRoute><RequireAal2><MfaEnroll /></RequireAal2></ProtectedRoute>} />
               <Route
                 path="/dashboard"
                 element={
@@ -194,16 +209,18 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route path="/vault" element={<VaultPage />} />
+              <Route path="/vault" element={<RequireAal2><VaultPage /></RequireAal2>} />
               <Route path="/compare" element={<ProtectedRoute><ComparePage /></ProtectedRoute>} />
               <Route path="/share/:token" element={<SharedDealPage />} />
-              <Route path="/api-keys" element={<ApiKeysPage />} />
+              <Route path="/api-keys" element={<RequireAal2><ApiKeysPage /></RequireAal2>} />
               <Route path="/about" element={<About />} />
               <Route path="*" element={<Home />} />
               </Routes>
             </Suspense>
           </main>
           <Footer />
+          <IdleSessionGuard />
+          <DeviceDataNotice />
         </div>
       </AuthProvider>
     </BrowserRouter>

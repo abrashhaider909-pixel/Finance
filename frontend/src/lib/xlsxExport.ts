@@ -1,5 +1,6 @@
 import type { Borders, Cell, Fill, Workbook, Worksheet } from "exceljs";
 import { csvFileName } from "./csvExport";
+import { trackBusy } from "./idle";
 import {
   DEFAULT_DISCLAIMER,
   formatValue,
@@ -351,8 +352,12 @@ export function xlsxFileName(calculator: string, date: Date = new Date()): strin
   return csvFileName(calculator, date).replace(/\.csv$/, ".xlsx");
 }
 
-/** Build the workbook and trigger a browser download. */
-export async function downloadXlsx(data: ReportData, filename: string): Promise<void> {
+/** Build the workbook and trigger a browser download. Counts as busy for the idle sign-out. */
+export function downloadXlsx(data: ReportData, filename: string): Promise<void> {
+  return trackBusy(saveXlsx(data, filename));
+}
+
+async function saveXlsx(data: ReportData, filename: string): Promise<void> {
   const workbook = await buildWorkbook(data);
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });

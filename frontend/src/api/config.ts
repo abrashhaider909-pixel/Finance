@@ -1,3 +1,5 @@
+import { beginBusy } from "../lib/idle";
+
 const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
 const configuredUrlIsLoopback = configuredApiUrl
   ? /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configuredApiUrl)
@@ -18,6 +20,7 @@ export async function apiFetch(
   init: RequestInit = {},
   timeoutMs = 3000,
 ): Promise<ApiFetchResult> {
+  const endBusy = beginBusy();
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -29,6 +32,7 @@ export async function apiFetch(
     return { offline: true };
   } finally {
     window.clearTimeout(timeout);
+    endBusy();
   }
 }
 
