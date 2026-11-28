@@ -7,6 +7,8 @@ import type { SavedCalculation } from "../hooks/useSavedCalculations";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { keyToLabel } from "../lib/glossary";
 import ChangeEmailCard from "../components/ChangeEmailCard";
+import RequireAal2 from "../components/RequireAal2";
+import { MFA_SECURITY_PATH } from "../lib/mfa";
 
 function formatPreview(value: unknown): string {
   if (typeof value === "number") return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
@@ -175,7 +177,14 @@ export default function Dashboard() {
         <div><h2>Need API access?</h2><p>View your license key and embed code.</p><Link to="/api-keys">Open API keys</Link></div>
         <Link className="button-primary" to="/compare">Try Comparison</Link>
       </section>
-      <ChangeEmailCard />
+      <RequireAal2 inline title="Email address">
+        <ChangeEmailCard />
+      </RequireAal2>
+      <section className="saved-calculation-card" aria-labelledby="security-title" style={{ marginBottom: 20 }}>
+        <h2 id="security-title">Two-step sign-in</h2>
+        <p>Optional. Add a code from an authenticator app to your sign-in.</p>
+        <Link to={MFA_SECURITY_PATH}>Manage account security</Link>
+      </section>
       <section className="subscription-summary" aria-label="Subscription summary">
         <div>
           <p className="eyebrow">CURRENT PLAN</p>
