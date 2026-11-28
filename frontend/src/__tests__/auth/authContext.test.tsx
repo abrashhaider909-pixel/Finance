@@ -26,6 +26,7 @@ vi.mock("../../lib/supabaseClient", () => {
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
         getSession: async () => ({ data: { session: null }, error: null }),
         signUp: record("signUp", { session: null, user: null }),
+        signInWithPassword: record("signInWithPassword", { session: null, user: null }),
         resend: record("resend", {}),
         resetPasswordForEmail: record("resetPasswordForEmail", {}),
         updateUser: record("updateUser", { user: { id: "user-1", email: "person@example.test" } }),
@@ -95,6 +96,48 @@ describe("AuthContext email flows", () => {
       method: "updateUser",
       args: [{ email: "new@example.test" }, { emailRedirectTo: `${origin}/auth/confirmed` }],
     });
+  });
+
+  it("sends the Turnstile token to Supabase in options.captchaToken when one is given", async () => {
+    const auth = await renderAuth();
+    await act(() => auth.current.signUp("person@example.test", "12345678", "token-a"));
+    await act(() => auth.current.signIn("person@example.test", "12345678", true, "token-b"));
+    await act(() => auth.current.resendConfirmation("person@example.test", "token-c"));
+    await act(() => auth.current.requestPasswordReset("person@example.test", "token-d"));
+    expect(state.calls).toEqual([
+      {
+        method: "signUp",
+        args: [{
+          email: "person@example.test",
+          password: "12345678",
+          options: { emailRedirectTo: `${origin}/auth/confirmed`, captchaToken: "token-a" },
+        }],
+      },
+      {
+        method: "signInWithPassword",
+        args: [{ email: "person@example.test", password: "12345678", options: { captchaToken: "token-b" } }],
+      },
+      {
+        method: "resend",
+        args: [{
+          type: "signup",
+          email: "person@example.test",
+          options: { emailRedirectTo: `${origin}/auth/confirmed`, captchaToken: "token-c" },
+        }],
+      },
+      {
+        method: "resetPasswordForEmail",
+        args: ["person@example.test", { redirectTo: `${origin}/reset-password`, captchaToken: "token-d" }],
+      },
+    ]);
+  });
+
+  it("sends no captchaToken key at all without a token", async () => {
+    const auth = await renderAuth();
+    await act(() => auth.current.signIn("person@example.test", "12345678"));
+    await act(() => auth.current.requestPasswordReset("person@example.test"));
+    expect(state.calls[0].args).toStrictEqual([{ email: "person@example.test", password: "12345678" }]);
+    expect(state.calls[1].args).toStrictEqual(["person@example.test", { redirectTo: `${origin}/reset-password` }]);
   });
 
   it("throws the Supabase error so the page can show it", async () => {
