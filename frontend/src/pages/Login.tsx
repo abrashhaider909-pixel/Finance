@@ -4,6 +4,11 @@ import { getRememberSession } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { verifyPathFor } from "../lib/mfa";
 import { IDLE_LIMIT_MS, idleSignedOutMessage } from "../lib/idle";
+import { RATE_LIMIT_COOLDOWN_MS, friendlyAuthError } from "../lib/authErrors";
+import { captchaArgs } from "../lib/turnstile";
+import { useTurnstile } from "../hooks/useTurnstile";
+import { useCooldown } from "../hooks/useCooldown";
+import TurnstileWidget from "../components/TurnstileWidget";
 
 export const SIGN_OUT_INCOMPLETE =
   "You are signed out on this device, but we could not confirm that your other devices were signed out. Sign in and try again from Account security.";
@@ -26,6 +31,8 @@ export default function Login() {
   const [rememberMe, setRememberMe] = useState(getRememberSession());
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const captcha = useTurnstile();
+  const cooldown = useCooldown(RATE_LIMIT_COOLDOWN_MS);
 
   if (loading || (user && aalChecking)) return <div className="auth-loading" role="status">Checking your session…</div>;
   // A person with an authenticator app enters a code before going on; everyone else goes straight on.
@@ -36,13 +43,17 @@ export default function Login() {
     setError(null);
     setSubmitting(true);
     try {
-      await signIn(email.trim(), password, rememberMe);
+      await signIn(email.trim(), password, rememberMe, ...captchaArgs(captcha.token));
       localStorage.setItem("user_email", email.trim());
       localStorage.setItem("email", email.trim());
       // signIn sets the user, and the redirect above then runs once the level is known.
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to sign in. Please try again.");
+      const friendly = friendlyAuthError(cause, "Unable to sign in. Please try again.");
+      setError(friendly.message);
+      if (friendly.cooldown) cooldown.start();
     } finally {
+      // A token works once, so every attempt (success or failure) needs a fresh one.
+      captcha.reset();
       setSubmitting(false);
     }
   }
@@ -76,7 +87,8 @@ export default function Login() {
             <span>Remember me on this device</span>
           </label>
           <Link className="auth-field-hint" to="/forgot-password">Forgot password?</Link>
-          <button className="button-primary auth-submit" type="submit" disabled={submitting || Boolean(configurationError)}>
+          <TurnstileWidget ref={captcha.ref} onToken={captcha.setToken} />
+          <button className="button-primary auth-submit" type="submit" disabled={submitting || Boolean(configurationError) || !captcha.ready || cooldown.coolingDown}>
             {submitting ? "Signing in…" : "Sign In"}
           </button>
         </form>
