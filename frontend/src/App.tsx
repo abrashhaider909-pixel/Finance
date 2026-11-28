@@ -31,6 +31,8 @@ import MfaVerify from "./pages/MfaVerify";
 import MfaEnroll from "./pages/MfaEnroll";
 import AccountSecurity from "./pages/AccountSecurity";
 import RequireAal2 from "./components/RequireAal2";
+import IdleSessionGuard from "./components/IdleSessionGuard";
+import DeviceDataNotice from "./components/DeviceDataNotice";
 import { AuthProvider } from "./context/AuthContext";
 import "./site.css";
 import Pricing from "./pages/Pricing";
@@ -217,6 +219,8 @@ export default function App() {
             </Suspense>
           </main>
           <Footer />
+          <IdleSessionGuard />
+          <DeviceDataNotice />
         </div>
       </AuthProvider>
     </BrowserRouter>

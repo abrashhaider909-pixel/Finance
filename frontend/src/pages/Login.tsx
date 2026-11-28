@@ -3,13 +3,19 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { getRememberSession } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { verifyPathFor } from "../lib/mfa";
+import { IDLE_LIMIT_MS, idleSignedOutMessage } from "../lib/idle";
+
+export const SIGN_OUT_INCOMPLETE =
+  "You are signed out on this device, but we could not confirm that your other devices were signed out. Sign in and try again from Account security.";
 
 type LoginLocationState = { from?: { pathname?: string } };
 
 export default function Login() {
   const { user, loading, authError, configurationError, signIn, aalChecking, mfaRequired } = useAuth();
   const location = useLocation();
-  const requestedNext = new URLSearchParams(location.search).get("next");
+  const params = new URLSearchParams(location.search);
+  const requestedNext = params.get("next");
+  const reason = params.get("reason");
   const nextPath = requestedNext?.startsWith("/") && !requestedNext.startsWith("//")
     ? requestedNext
     : null;
@@ -51,6 +57,8 @@ export default function Login() {
         <p className="eyebrow">WELCOME BACK</p>
         <h1>Sign in to your account</h1>
         <p className="auth-intro">Access your saved calculations and workspace.</p>
+        {reason === "idle" ? <p className="auth-config-notice" role="status">{idleSignedOutMessage(IDLE_LIMIT_MS)}</p> : null}
+        {reason === "signout-incomplete" ? <p className="auth-error" role="alert">{SIGN_OUT_INCOMPLETE}</p> : null}
         {configurationError ? <p className="auth-config-notice" role="status">{configurationError}</p> : null}
         {authError ? <p className="auth-error" role="alert">{authError}</p> : null}
         {error ? <p className="auth-error" role="alert">{error}</p> : null}
