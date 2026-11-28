@@ -1,0 +1,54 @@
+<!--
+  NoorFinance template for Supabase Auth: "Confirm signup".
+  Where to paste: Supabase Dashboard > Authentication > Emails > Templates > "Confirm signup".
+  Subject line to use: Confirm your NoorFinance account
+  Paste everything from <!DOCTYPE html> to the end into the "Message body" (Source) box.
+  The link returns people to the redirect set in the app (/auth/confirmed), which must be in Redirect URLs.
+  Only Supabase's own template variables are used. Do not add the raw token to links.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirm your email</title>
+</head>
+<body style="margin:0;padding:0;background:#F5F5E8;">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;">Confirm your email to finish creating your NoorFinance account.</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F5F5E8;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#ffffff;border:1px solid #dcdccb;">
+        <tr>
+          <td style="background:#1A3D2E;padding:18px 28px;font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:bold;color:#F5F5E8;">
+            NoorFinance
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#20372e;">
+            <h1 style="margin:0 0 16px;font-size:20px;color:#1A3D2E;">Confirm your email</h1>
+            <p style="margin:0 0 12px;">Thank you for creating a NoorFinance account for <strong>{{ .Email }}</strong>.</p>
+            <p style="margin:0;">Please confirm your email address to finish setting up your account.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
+              <tr>
+                <td style="background:#1A3D2E;border-radius:3px;">
+                  <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 22px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#F5F5E8;text-decoration:none;">Confirm email</a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:0 0 12px;font-size:13px;color:#66766d;">If the button does not work, copy this link into your browser:</p>
+            <p style="margin:0 0 20px;font-size:13px;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:#1A3D2E;">{{ .ConfirmationURL }}</a></p>
+            <p style="margin:0;font-size:13px;color:#66766d;">If you did not create this account, you can ignore this email.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 28px;border-top:1px solid #e6e6d6;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#66766d;">
+            NoorFinance &middot; Islamic finance calculators
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

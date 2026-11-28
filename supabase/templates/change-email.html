@@ -1,0 +1,54 @@
+<!--
+  NoorFinance template for Supabase Auth: "Change email address".
+  Where to paste: Supabase Dashboard > Authentication > Emails > Templates > "Change email address".
+  Subject line to use: Confirm your new NoorFinance email
+  Paste everything from <!DOCTYPE html> to the end into the "Message body" (Source) box.
+  The link returns people to /auth/confirmed. With "Secure email change" on, Supabase sends this to both the old and the new address.
+  Only Supabase's own template variables are used. Do not add the raw token to links.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirm your new email</title>
+</head>
+<body style="margin:0;padding:0;background:#F5F5E8;">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;">Confirm the change to your NoorFinance sign-in email.</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F5F5E8;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#ffffff;border:1px solid #dcdccb;">
+        <tr>
+          <td style="background:#1A3D2E;padding:18px 28px;font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:bold;color:#F5F5E8;">
+            NoorFinance
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#20372e;">
+            <h1 style="margin:0 0 16px;font-size:20px;color:#1A3D2E;">Confirm your new email</h1>
+            <p style="margin:0 0 12px;">We received a request to change the sign-in email for your NoorFinance account from <strong>{{ .Email }}</strong> to <strong>{{ .NewEmail }}</strong>.</p>
+            <p style="margin:0;">Use the button below to confirm this change.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
+              <tr>
+                <td style="background:#1A3D2E;border-radius:3px;">
+                  <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 22px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#F5F5E8;text-decoration:none;">Confirm email change</a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:0 0 12px;font-size:13px;color:#66766d;">If the button does not work, copy this link into your browser:</p>
+            <p style="margin:0 0 20px;font-size:13px;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:#1A3D2E;">{{ .ConfirmationURL }}</a></p>
+            <p style="margin:0;font-size:13px;color:#66766d;">If you did not ask for this, do not click the link, and change your password.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 28px;border-top:1px solid #e6e6d6;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#66766d;">
+            NoorFinance &middot; Islamic finance calculators
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
