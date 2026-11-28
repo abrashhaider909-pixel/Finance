@@ -3,12 +3,20 @@ import type { Session, User } from "@supabase/supabase-js";
 import { getSupabaseConfigurationError, supabase, updateRememberSession } from "../lib/supabaseClient";
 import { AUTH_PATHS, authRedirectUrl } from "../lib/authRedirect";
 
+/** The session's Authenticator Assurance Level, recorded for one user. */
+type AalState = { userId: string; current: string | null; next: string | null };
+
 type AuthContextValue = {
   user: User | null;
   session: Session | null;
   loading: boolean;
   authError: string | null;
   configurationError: string | null;
+  /** True while the assurance level of a signed-in session is not known yet. */
+  aalChecking: boolean;
+  /** True only for a person with a verified authenticator who has not entered a code this session. */
+  mfaRequired: boolean;
+  refreshAal: () => Promise<void>;
   signUp: (email: string, password: string) => Promise<boolean>;
   signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
@@ -20,11 +28,37 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function hasVerifiedFactor(user: User): boolean {
+  return (user.factors ?? []).some((factor) => factor.status === "verified");
+}
+
+/**
+ * Reads the level from the stored session (no network in the usual case).
+ * If Supabase cannot answer, a person with a verified factor is treated as
+ * needing a code and everyone else as not, so people without MFA are never blocked.
+ */
+async function readAal(fallbackUser: User): Promise<AalState> {
+  const fallback: AalState = {
+    userId: fallbackUser.id,
+    current: null,
+    next: hasVerifiedFactor(fallbackUser) ? "aal2" : null,
+  };
+  if (!supabase) return fallback;
+  try {
+    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error || !data) return fallback;
+    return { userId: fallbackUser.id, current: data.currentLevel, next: data.nextLevel };
+  } catch {
+    return fallback;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [aal, setAal] = useState<AalState | null>(null);
   const configurationError = getSupabaseConfigurationError();
 
   useEffect(() => {
@@ -63,6 +97,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  // Re-read the level whenever the signed-in user or their access token changes
+  // (sign-in, token refresh, MFA_CHALLENGE_VERIFIED). Runs outside the
+  // onAuthStateChange callback, so it cannot deadlock the Supabase auth lock.
+  const userId = user?.id ?? null;
+  const accessToken = session?.access_token ?? null;
+  useEffect(() => {
+    if (!user) {
+      setAal(null);
+      return;
+    }
+    let active = true;
+    void readAal(user).then((next) => {
+      if (active) setAal(next);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId, accessToken]);
+
+  async function refreshAal(): Promise<void> {
+    if (!supabase) return;
+    const { data } = await supabase.auth.getSession();
+    const current = data.session;
+    if (!current) {
+      setAal(null);
+      return;
+    }
+    setSession(current);
+    setUser(current.user);
+    setAal(await readAal(current.user));
+  }
 
   async function signUp(email: string, password: string): Promise<boolean> {
     if (!supabase) throw new Error(configurationError ?? "Supabase is not configured.");
@@ -139,6 +205,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (data.user) setUser(data.user);
   }
 
+  const aalKnown = Boolean(user && aal?.userId === user.id);
+  const aalChecking = Boolean(user) && !aalKnown;
+  const mfaRequired = aalKnown && aal?.next === "aal2" && aal.current !== "aal2";
+
   const value = useMemo(
     () => ({
       user,
@@ -146,6 +216,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       authError,
       configurationError,
+      aalChecking,
+      mfaRequired,
+      refreshAal,
       signUp,
       signIn,
       signOut,
@@ -154,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updatePassword,
       changeEmail,
     }),
-    [user, session, loading, authError, configurationError],
+    [user, session, loading, authError, configurationError, aalChecking, mfaRequired],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
