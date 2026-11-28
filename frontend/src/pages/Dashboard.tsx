@@ -8,6 +8,7 @@ import { useVault } from "../features/phase18/hooks/useVault";
 import { keyToLabel } from "../lib/glossary";
 import ChangeEmailCard from "../components/ChangeEmailCard";
 import RequireAal2 from "../components/RequireAal2";
+import OrganizationsCard from "../components/OrganizationsCard";
 import { MFA_SECURITY_PATH } from "../lib/mfa";
 
 function formatPreview(value: unknown): string {
@@ -185,6 +186,7 @@ export default function Dashboard() {
         <p>Optional. Add a code from an authenticator app to your sign-in.</p>
         <Link to={MFA_SECURITY_PATH}>Manage account security</Link>
       </section>
+      <OrganizationsCard />
       <section className="subscription-summary" aria-label="Subscription summary">
         <div>
           <p className="eyebrow">CURRENT PLAN</p>

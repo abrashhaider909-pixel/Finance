@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { readAuthRedirectParams } from "../lib/authRedirect";
+import { INVITE_PATH, hasPendingInvite } from "../lib/organizations";
+
+export const CONTINUE_TO_INVITE = "Continue to your invitation";
 
 export const CONFIRM_LINK_INVALID =
   "This confirmation link is invalid or has expired. Sign in to check your account, or sign up again to get a new link.";
@@ -17,6 +20,9 @@ export const CONFIRM_SIGN_IN = "If you just confirmed your email, sign in to con
 export default function AuthConfirmed() {
   const { user, loading } = useAuth();
   const [params] = useState(() => readAuthRedirectParams());
+  // Someone who opened an invite link before signing up is sent back to it.
+  const [pendingInvite] = useState(() => hasPendingInvite());
+  const inviteLink = user ? INVITE_PATH : `/login?next=${encodeURIComponent(INVITE_PATH)}`;
 
   if (!params.hasError && loading) return <div className="auth-loading" role="status">Checking your link…</div>;
 
@@ -56,6 +62,9 @@ export default function AuthConfirmed() {
         <p className="eyebrow">EMAIL CONFIRMATION</p>
         <h1>Confirm your email</h1>
         {body}
+        {pendingInvite && !params.hasError ? (
+          <p className="auth-switch"><Link to={inviteLink}>{CONTINUE_TO_INVITE}</Link></p>
+        ) : null}
       </section>
     </div>
   );

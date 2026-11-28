@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 // Test files that mock AuthContext or supabaseClient their own way. They need a fresh
 // module cache each, or a page cached by one file keeps another file's mocks and the
 // result depends on file order.
-const OWN_AUTH_MOCKS = ["src/__tests__/{account,auth,mfa,session}/**/*.test.{ts,tsx}"];
+const OWN_AUTH_MOCKS = ["src/__tests__/{account,auth,mfa,session,organizations}/**/*.test.{ts,tsx}"];
 
 // Test-only config. The production build still uses vite.config.ts.
 export default defineConfig({

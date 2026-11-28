@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { getSupabaseConfigurationError, supabase, updateRememberSession } from "../lib/supabaseClient";
 import { AUTH_PATHS, authRedirectUrl } from "../lib/authRedirect";
 import { clearIdleSession, idleSessionKey } from "../lib/idle";
+import { clearPendingInvite } from "../lib/organizations";
 
 /** The session's Authenticator Assurance Level, recorded for one user. */
 type AalState = { userId: string; current: string | null; next: string | null };
@@ -191,6 +192,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // server call fails, so the app treats this device as signed out either way.
     if (scope !== "others") {
       if (signedOutUser) clearIdleSession(idleSessionKey(signedOutToken, signedOutUser.id));
+      // A saved invite link must not be picked up by the next person on this browser.
+      clearPendingInvite();
       setSession(null);
       setUser(null);
     }

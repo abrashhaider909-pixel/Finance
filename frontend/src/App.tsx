@@ -41,6 +41,9 @@ const VaultPage = lazy(() => import("./features/phase18/pages/VaultPage"));
 const SharedDealPage = lazy(() => import("./features/phase18/pages/SharedDealPage"));
 const ApiKeysPage = lazy(() => import("./features/phase18/pages/ApiKeysPage"));
 const ComparePage = lazy(() => import("./features/phase18/pages/ComparePage"));
+const Organizations = lazy(() => import("./pages/Organizations"));
+const OrganizationDetail = lazy(() => import("./pages/OrganizationDetail"));
+const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 
 function LicensedCalculator({
   children,
@@ -209,6 +212,10 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="/organizations" element={<ProtectedRoute><RequireAal2><Organizations /></RequireAal2></ProtectedRoute>} />
+              <Route path="/organizations/:orgId" element={<ProtectedRoute><RequireAal2><OrganizationDetail /></RequireAal2></ProtectedRoute>} />
+              {/* Not protected: signed-out visitors land here from an invite link. */}
+              <Route path="/invite" element={<AcceptInvite />} />
               <Route path="/vault" element={<RequireAal2><VaultPage /></RequireAal2>} />
               <Route path="/compare" element={<ProtectedRoute><ComparePage /></ProtectedRoute>} />
               <Route path="/share/:token" element={<SharedDealPage />} />
