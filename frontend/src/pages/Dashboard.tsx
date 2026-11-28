@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAccount } from "../hooks/useAccount";
 import { useSavedCalculations } from "../hooks/useSavedCalculations";
 import { useLicense } from "../hooks/useLicense";
 import type { SavedCalculation } from "../hooks/useSavedCalculations";
@@ -70,7 +70,7 @@ function SavedCalculationCard({
 }
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { displayName } = useAccount();
   const { plan, tier, isPro, isLoading: subscriptionLoading } = useLicense();
   const { calculations, loading, error, deleteCalculation } = useSavedCalculations();
   const { deals, error: vaultError } = useVault();
@@ -124,7 +124,7 @@ export default function Dashboard() {
       <div className="page-heading">
         <p className="eyebrow">YOUR WORKSPACE</p>
         <h1>Your Dashboard</h1>
-        <p>Welcome, {user?.email ?? "there"}</p>
+        <p>Welcome, {displayName ?? "there"}</p>
       </div>
       <section
         aria-label="Phase 18 workspace overview"

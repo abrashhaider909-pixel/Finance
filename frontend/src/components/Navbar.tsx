@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useAccount } from "../hooks/useAccount";
 import { useAdmin } from "../hooks/useAdmin";
 
 const links = [
@@ -13,7 +14,9 @@ const links = [
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const { user, loading, signOut } = useAuth();
+  // Session state and sign-out stay on useAuth; "who am I" comes from useAccount.
+  const { loading, signOut } = useAuth();
+  const { userId, email, displayName } = useAccount();
   const { isAdmin } = useAdmin();
   const navigate = useNavigate();
 
@@ -60,13 +63,13 @@ export default function Navbar() {
               {label}
             </NavLink>
           ))}
-          {!loading && user ? (
+          {!loading && userId ? (
             <>
               <NavLink className={({ isActive }) => `nav-link${isActive ? " active" : ""}`} to="/dashboard" onClick={() => setMenuOpen(false)}>
                 Dashboard
               </NavLink>
-              <span className="nav-user" title={user.email ?? undefined}>
-                {user.email}
+              <span className="nav-user" title={email ?? undefined}>
+                {displayName}
                 {isAdmin && <span style={{background: "#0A2A12", color: "white", padding: "2px 8px", borderRadius: "10px", fontSize: "10px", marginLeft: "6px"}}>ADMIN</span>}
               </span>
               <button className="nav-auth-button" type="button" onClick={handleSignOut}>Logout</button>
