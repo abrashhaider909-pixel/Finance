@@ -53,7 +53,7 @@ import OrganizationDetail from "../../pages/OrganizationDetail";
 import AcceptInvite, { INVITE_SIGN_IN_INTRO } from "../../pages/AcceptInvite";
 import AuthConfirmed, { CONTINUE_TO_INVITE } from "../../pages/AuthConfirmed";
 import OrganizationsCard from "../../components/OrganizationsCard";
-import { INVITE_LINK_ONCE } from "../../components/InviteCard";
+import { INVITE_LINK_ONCE, NEW_LINK_NOTE, SEATS_FULL_MESSAGE } from "../../components/InviteCard";
 import { TRANSFER_WARNING } from "../../components/TransferOwnershipCard";
 import {
   INVITE_STATUS_MESSAGES,
@@ -465,6 +465,227 @@ describe("Invite card", () => {
     expect(db.rpcCalls).toContainEqual({ fn: "revoke_invitation", args: { p_invitation: "inv-7" } });
   });
 });
+
+describe("Team seats, member count and New link (Phase 116)", () => {
+  const OPEN = [
+    { id: "inv-m", email: "mem@example.test", role: "member", created_at: "t", expires_at: "2026-12-05T12:00:00Z" },
+    { id: "inv-a", email: "adm@example.test", role: "admin", created_at: "t", expires_at: "2026-12-05T12:00:00Z" },
+  ];
+  const seatsRow = (limit: number | null, members: number, open: number) => ({
+    data: [{ seat_limit: limit, member_count: members, open_invite_count: open }],
+    error: null,
+  });
+  const seatCalls = () => rpcNames().filter((name) => name === "get_org_seats").length;
+  const emailInput = () => page().getByLabelText("Their email") as HTMLInputElement;
+  const createButton = () => page().getByRole("button", { name: "Create Invite Link" }) as HTMLButtonElement;
+
+  beforeEach(() => {
+    db.tables.memberships = { data: [ORG_ROW("owner")], error: null };
+    db.rpc.list_org_members = () => ({ data: MEMBERS, error: null });
+    db.rpc.create_invitation = () => ({
+      data: [{ invitation_id: "inv-new", invite_token: TOKEN, invite_expires_at: "2026-12-05T12:00:00Z" }],
+      error: null,
+    });
+  });
+
+  it("shows how many members there are and when each joined, keeping the Members heading", async () => {
+    db.rpc.list_org_members = () => ({
+      data: [
+        { ...MEMBERS[0], joined_at: "2026-11-03T10:00:00Z" },
+        { ...MEMBERS[1], joined_at: "2026-11-20T10:00:00Z" },
+        { ...MEMBERS[2], joined_at: "not a date" },
+      ],
+      error: null,
+    });
+    show("/organizations/org-1");
+    expect((await page().findByTestId("member-count")).textContent).toBe("3 members");
+    expect(page().getByRole("heading", { name: "Members" })).toBeTruthy();
+    expect(page().getByText(/joined 3 Nov 2026/)).toBeTruthy();
+    expect(page().getByText(/joined 20 Nov 2026/)).toBeTruthy();
+    expect(page().getAllByText(/joined/)).toHaveLength(2);
+  });
+
+  it("says 1 member for one person", async () => {
+    db.rpc.list_org_members = () => ({ data: [MEMBERS[0]], error: null });
+    show("/organizations/org-1");
+    expect((await page().findByTestId("member-count")).textContent).toBe("1 member");
+  });
+
+  it("shows the seat line when there is a limit", async () => {
+    db.rpc.get_org_seats = () => seatsRow(5, 3, 1);
+    show("/organizations/org-1");
+    const line = await page().findByTestId("seats-line");
+    expect(line.textContent).toContain("4 of 5 seats used");
+    expect(line.textContent).toContain("3 members, 1 open invitation");
+    expect(db.rpcCalls).toContainEqual({ fn: "get_org_seats", args: { p_org: "org-1" } });
+    expect(emailInput().disabled).toBe(false);
+    expect(createButton().disabled).toBe(false);
+    expect(page().queryByTestId("seats-full")).toBeNull();
+  });
+
+  it("hides the seat line when there is no limit", async () => {
+    db.rpc.get_org_seats = () => seatsRow(null, 3, 1);
+    show("/organizations/org-1");
+    await page().findByRole("heading", { name: "Invite a colleague" });
+    await waitFor(() => expect(seatCalls()).toBe(1));
+    expect(page().queryByTestId("seats-line")).toBeNull();
+    expect(createButton().disabled).toBe(false);
+  });
+
+  it("hides the seat line and keeps inviting when seats cannot be read (migration not run yet)", async () => {
+    db.rpc.get_org_seats = () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function" } });
+    show("/organizations/org-1");
+    await page().findByRole("heading", { name: "Invite a colleague" });
+    await waitFor(() => expect(seatCalls()).toBe(1));
+    expect(page().queryByTestId("seats-line")).toBeNull();
+    expect(page().queryByRole("alert")).toBeNull();
+    type("Their email", "new@example.test");
+    await click("Create Invite Link");
+    expect(db.rpcCalls).toContainEqual({
+      fn: "create_invitation",
+      args: { p_org: "org-1", p_email: "new@example.test", p_role: "member" },
+    });
+    expect(page().getByLabelText("Invite link")).toBeTruthy();
+  });
+
+  it("disables the invite form with a clear message when every seat is used", async () => {
+    db.rpc.get_org_seats = () => seatsRow(4, 3, 1);
+    show("/organizations/org-1");
+    expect((await page().findByTestId("seats-line")).textContent).toContain("4 of 4 seats used");
+    expect(page().getByTestId("seats-full").textContent).toBe(SEATS_FULL_MESSAGE);
+    expect(emailInput().disabled).toBe(true);
+    expect((page().getByLabelText("Role") as HTMLSelectElement).disabled).toBe(true);
+    expect(createButton().disabled).toBe(true);
+    await act(async () => {
+      fireEvent.submit(emailInput().closest("form") as HTMLFormElement);
+    });
+    expect(rpcNames()).not.toContain("create_invitation");
+  });
+
+  it("shows the plain seat_limit message when the database refuses an invitation", async () => {
+    db.rpc.get_org_seats = () => seatsRow(5, 3, 1);
+    db.rpc.create_invitation = () => ({ data: null, error: { code: "P0001", hint: "seat_limit", message: "Something went wrong." } });
+    show("/organizations/org-1");
+    await page().findByTestId("seats-line");
+    type("Their email", "new@example.test");
+    await click("Create Invite Link");
+    expect(page().getByRole("alert").textContent).toBe(ORG_ERROR_MESSAGES.seat_limit);
+    expect(document.body.textContent).not.toContain("Something went wrong.");
+  });
+
+  it("reads the seat line again after create and cancel", async () => {
+    let open = 1;
+    db.rpc.get_org_seats = () => seatsRow(5, 3, open);
+    db.rpc.create_invitation = () => {
+      open += 1;
+      return { data: [{ invitation_id: "inv-new", invite_token: TOKEN, invite_expires_at: "2026-12-05T12:00:00Z" }], error: null };
+    };
+    db.rpc.revoke_invitation = () => {
+      open -= 1;
+      return { data: null, error: null };
+    };
+    db.tables.invitations = { data: [OPEN[0]], error: null };
+    show("/organizations/org-1");
+    expect((await page().findByTestId("seats-line")).textContent).toContain("4 of 5 seats used");
+
+    type("Their email", "new@example.test");
+    await click("Create Invite Link");
+    await waitFor(() => expect(page().getByTestId("seats-line").textContent).toContain("5 of 5 seats used"));
+    expect(page().getByTestId("seats-full")).toBeTruthy();
+
+    await click("Cancel invitation for mem@example.test");
+    await waitFor(() => expect(page().getByTestId("seats-line").textContent).toContain("4 of 5 seats used"));
+    expect(page().queryByTestId("seats-full")).toBeNull();
+  });
+
+  it("reads the seat line again after a member is removed", async () => {
+    // As an admin, whose only Remove button is for Cy (a Member).
+    db.tables.memberships = { data: [ORG_ROW("admin")], error: null };
+    let members = 3;
+    db.rpc.get_org_seats = () => seatsRow(3, members, 0);
+    db.rpc.remove_member = () => {
+      members -= 1;
+      return { data: null, error: null };
+    };
+    show("/organizations/org-1");
+    await page().findByTestId("seats-full");
+    await page().findByText("Cy");
+    const before = seatCalls();
+    await click("Remove");
+    await click("Yes, remove Cy");
+    await waitFor(() => expect(seatCalls()).toBeGreaterThan(before));
+    await waitFor(() => expect(page().getByTestId("seats-line").textContent).toContain("2 of 3 seats used"));
+    expect(page().queryByTestId("seats-full")).toBeNull();
+  });
+
+  it("gives an owner New link on every open invitation", async () => {
+    db.tables.invitations = { data: OPEN, error: null };
+    show("/organizations/org-1");
+    expect(await page().findByRole("button", { name: "New link for mem@example.test" })).toBeTruthy();
+    expect(page().getByRole("button", { name: "New link for adm@example.test" })).toBeTruthy();
+  });
+
+  it("gives an admin New link on Member invitations only", async () => {
+    db.tables.memberships = { data: [ORG_ROW("admin")], error: null };
+    db.tables.invitations = { data: OPEN, error: null };
+    show("/organizations/org-1");
+    expect(await page().findByRole("button", { name: "New link for mem@example.test" })).toBeTruthy();
+    expect(page().queryByRole("button", { name: "New link for adm@example.test" })).toBeNull();
+    // Cancelling stays available on both, as before (decision D5).
+    expect(page().getByRole("button", { name: "Cancel invitation for adm@example.test" })).toBeTruthy();
+  });
+
+  it("makes a new link for the same email and role, shows it once, and reads seats again", async () => {
+    db.tables.invitations = { data: OPEN, error: null };
+    db.rpc.get_org_seats = () => seatsRow(10, 3, 2);
+    show("/organizations/org-1");
+    await page().findByRole("button", { name: "New link for adm@example.test" });
+    await page().findByTestId("seats-line");
+    const before = seatCalls();
+
+    await click("New link for adm@example.test");
+    expect(db.rpcCalls).toContainEqual({
+      fn: "create_invitation",
+      args: { p_org: "org-1", p_email: "adm@example.test", p_role: "admin" },
+    });
+    const input = page().getByLabelText("Invite link") as HTMLInputElement;
+    expect(new URL(input.value).hash).toBe(`#t=${TOKEN}`);
+    expect(page().getByText(/New invite link for/)).toBeTruthy();
+    expect(page().getByText(NEW_LINK_NOTE)).toBeTruthy();
+    expect(page().getByText(INVITE_LINK_ONCE)).toBeTruthy();
+    expect(seatCalls()).toBeGreaterThan(before);
+
+    await click("Done");
+    expect(page().queryByLabelText("Invite link")).toBeNull();
+    expect(document.body.innerHTML).not.toContain(TOKEN);
+    expect(JSON.stringify(consoleCalls)).not.toContain(TOKEN);
+  });
+
+  it("explains seat_limit when a new link is refused", async () => {
+    db.tables.invitations = { data: [OPEN[0]], error: null };
+    db.rpc.create_invitation = () => ({ data: null, error: { code: "P0001", hint: "seat_limit", message: "Something went wrong." } });
+    show("/organizations/org-1");
+    await clickWhenReady("New link for mem@example.test");
+    expect(page().getByRole("alert").textContent).toBe(ORG_ERROR_MESSAGES.seat_limit);
+    expect(page().queryByLabelText("Invite link")).toBeNull();
+  });
+
+  it("explains seat_limit to an invitee whose join is refused", async () => {
+    db.rpc.preview_invitation = () => ({ data: [{ org_id: "org-1", org_name: "Acme", invite_role: "member", invite_status: "valid" }], error: null });
+    db.rpc.accept_invitation = () => ({ data: null, error: { code: "P0001", hint: "seat_limit", message: "Something went wrong." } });
+    show(`/invite#t=${TOKEN}`);
+    await page().findByText("Acme");
+    await click("Join Organization");
+    expect(page().getByRole("alert").textContent).toBe(ORG_ERROR_MESSAGES.seat_limit);
+    expect(document.body.textContent).not.toContain("Something went wrong.");
+    expect(where()).toBe("/invite");
+  });
+});
+
+async function clickWhenReady(name: string) {
+  await page().findByRole("button", { name });
+  await click(name);
+}
 
 describe("Accept invite page", () => {
   it("saves the token, removes it from the address bar, and asks a signed-out visitor to sign in", async () => {

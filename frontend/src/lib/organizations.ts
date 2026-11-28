@@ -32,6 +32,8 @@ export type OpenInvitation = {
   expiresAt: string;
 };
 export type CreatedInvitation = { invitationId: string; token: string; expiresAt: string };
+/** Seats (Phase 116): limit null means no limit. A seat is a member or an open invitation. */
+export type OrgSeats = { limit: number | null; members: number; open: number };
 export type InviteStatus =
   | "valid"
   | "invalid"
@@ -79,6 +81,9 @@ export const ORG_ERROR_MESSAGES = {
   invite_used: "This invitation has already been used.",
   invite_revoked: "This invitation was cancelled. Ask for a new one.",
   invite_wrong_email: "This invitation is for a different email address. Sign in with the email it was sent to.",
+  // Phase 116. The database sends only the key (hint), so this is the text people see.
+  seat_limit:
+    "This organization has used all its seats. An owner or admin can free a seat by removing a member or cancelling an open invitation. More seats will come with plans later.",
   // App-only: the database sends org_limit; when making someone else an owner it is about them.
   target_org_limit: `That person already owns ${OWNED_ORG_LIMIT} organizations, which is the most allowed.`,
   not_configured: "Organizations are not available right now.",
@@ -384,7 +389,41 @@ export async function listMembers(orgId: string): Promise<OrgMember[]> {
   });
 }
 
-const MEMBERSHIP_COLUMNS = "role, organization:organizations(id, name, created_at)";
+function asCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/**
+ * Seats for one organization (any member may read them). Returns null on any
+ * problem, including the database function not existing yet, so callers can
+ * simply hide the seat line. Never throws.
+ */
+export async function getOrgSeats(orgId: string): Promise<OrgSeats | null> {
+  try {
+    const row = firstRow(await callRpc("get_org_seats", { p_org: orgId }));
+    if (!row) return null;
+    const members = asCount(row.member_count);
+    const open = asCount(row.open_invite_count);
+    const rawLimit = row.seat_limit;
+    const limit = rawLimit === null ? null : asCount(rawLimit);
+    if (members === null || open === null || (rawLimit !== null && (limit === null || limit < 1))) return null;
+    return { limit, members, open };
+  } catch {
+    return null;
+  }
+}
+
+/** Seats in use: members plus open invitations. */
+export function seatsUsed(seats: OrgSeats): number {
+  return seats.members + seats.open;
+}
+
+/** True only when there is a limit and every seat is taken (or more). */
+export function seatsFull(seats: OrgSeats | null): boolean {
+  return seats !== null && seats.limit !== null && seatsUsed(seats) >= seats.limit;
+}
+
+const MEMBERSHIP_COLUMNS ="role, organization:organizations(id, name, created_at)";
 
 function toOrganization(raw: unknown): Organization | null {
   const row = raw as { role?: unknown; organization?: unknown } | null;

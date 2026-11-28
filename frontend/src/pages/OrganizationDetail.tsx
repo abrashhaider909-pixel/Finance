@@ -39,6 +39,8 @@ export default function OrganizationDetail() {
   // Bumped to reload a card from scratch: members after a transfer, transfer choices after a role change.
   const [membersVersion, setMembersVersion] = useState(0);
   const [rolesVersion, setRolesVersion] = useState(0);
+  // Bumped when members change, so the invite card reads its seat line again.
+  const [seatsVersion, setSeatsVersion] = useState(0);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -153,11 +155,12 @@ export default function OrganizationDetail() {
         onLeft={leave}
         onChanged={() => {
           setRolesVersion((value) => value + 1);
+          setSeatsVersion((value) => value + 1);
           void load();
         }}
       />
 
-      {canManageOrg(org.role) ? <InviteCard orgId={org.id} myRole={org.role} /> : null}
+      {canManageOrg(org.role) ? <InviteCard orgId={org.id} myRole={org.role} seatsVersion={seatsVersion} /> : null}
 
       {can(org.role, "manage_owner") ? (
         <TransferOwnershipCard

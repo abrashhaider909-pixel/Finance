@@ -58,6 +58,7 @@ import {
   clearPendingInvite,
   createInvitation,
   createOrganization,
+  getOrgSeats,
   inviteRolesFor,
   listMembers,
   listMyOrganizations,
@@ -69,6 +70,8 @@ import {
   readInviteTokenFromHash,
   readPendingInvite,
   savePendingInvite,
+  seatsFull,
+  seatsUsed,
   toOrgError,
   transferOwnership,
 } from "../../lib/organizations";
@@ -174,6 +177,7 @@ describe("friendly errors", () => {
     "not_signed_in", "email_not_confirmed", "not_allowed", "not_found", "not_member", "invalid_name",
     "invalid_email", "invalid_role", "org_limit", "invite_limit", "last_owner", "already_member",
     "invite_invalid", "invite_expired", "invite_used", "invite_revoked", "invite_wrong_email",
+    "seat_limit",
   ] as const;
 
   it("has a message for every key the database sends", () => {
@@ -192,6 +196,17 @@ describe("friendly errors", () => {
     expect(orgErrorMessage({ code: "XX000", message: "secret internal detail" })).toBe(ORG_ERROR_MESSAGES.unknown);
     expect(orgErrorMessage(new Error("secret internal detail"))).toBe(ORG_ERROR_MESSAGES.unknown);
     expect(orgErrorMessage({ hint: "toString" })).toBe(ORG_ERROR_MESSAGES.unknown);
+  });
+
+  it("explains seat_limit in plain words (the database sends only the key)", async () => {
+    // Phase 116: raise_error has no text for seat_limit, so the server message is generic.
+    const error = toOrgError({ code: "P0001", hint: "seat_limit", message: "Something went wrong." });
+    expect(error.key).toBe("seat_limit");
+    expect(error.message).toMatch(/used all its seats/);
+    expect(error.message).toMatch(/removing a member or cancelling an open invitation/);
+    db.rpcResult = { data: null, error: { code: "P0001", hint: "seat_limit", message: "Something went wrong." } };
+    await expect(acceptInvitation(TOKEN)).rejects.toMatchObject({ key: "seat_limit" });
+    await expect(createInvitation("org-1", "person@example.test", "member")).rejects.toMatchObject({ key: "seat_limit" });
   });
 
   it("has a message for every preview status except valid", () => {
@@ -313,6 +328,53 @@ describe("database calls", () => {
     for (const role of ["owner", "admin", "member"] as const) {
       expect(ROLE_DESCRIPTIONS[role]).toMatch(/^[A-Z].+\.$/);
     }
+  });
+
+  it("reads seats through get_org_seats", async () => {
+    db.rpcResult = { data: [{ seat_limit: 5, member_count: 3, open_invite_count: 1 }], error: null };
+    await expect(getOrgSeats("org-1")).resolves.toEqual({ limit: 5, members: 3, open: 1 });
+    expect(db.rpcCalls).toEqual([{ fn: "get_org_seats", args: { p_org: "org-1" } }]);
+
+    db.rpcResult = { data: [{ seat_limit: null, member_count: 2, open_invite_count: 0 }], error: null };
+    await expect(getOrgSeats("org-1")).resolves.toEqual({ limit: null, members: 2, open: 0 });
+  });
+
+  it("returns null instead of failing when seats cannot be read", async () => {
+    // Function missing (frontend deployed before the migration).
+    db.rpcResult = { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
+    await expect(getOrgSeats("org-1")).resolves.toBeNull();
+    // Not a member.
+    db.rpcResult = { data: null, error: { code: "P0002", hint: "not_found", message: "x" } };
+    await expect(getOrgSeats("org-1")).resolves.toBeNull();
+    // Odd or empty answers.
+    for (const data of [
+      null,
+      [],
+      [{ seat_limit: 5 }],
+      [{ seat_limit: "5", member_count: 1, open_invite_count: 0 }],
+      [{ seat_limit: 0, member_count: 1, open_invite_count: 0 }],
+      [{ seat_limit: 5, member_count: -1, open_invite_count: 0 }],
+      [{ seat_limit: 5, member_count: 1.5, open_invite_count: 0 }],
+      [{ member_count: 1, open_invite_count: 0 }],
+    ]) {
+      db.rpcResult = { data, error: null };
+      await expect(getOrgSeats("org-1")).resolves.toBeNull();
+    }
+  });
+
+  it("returns null when the client itself throws", async () => {
+    const { supabase } = await import("../../lib/supabaseClient");
+    vi.spyOn(supabase!, "rpc").mockRejectedValueOnce(new Error("network down"));
+    await expect(getOrgSeats("org-1")).resolves.toBeNull();
+  });
+
+  it("counts seats as members plus open invitations", () => {
+    expect(seatsUsed({ limit: 5, members: 3, open: 1 })).toBe(4);
+    expect(seatsFull({ limit: 5, members: 3, open: 1 })).toBe(false);
+    expect(seatsFull({ limit: 5, members: 3, open: 2 })).toBe(true);
+    expect(seatsFull({ limit: 3, members: 3, open: 2 })).toBe(true);
+    expect(seatsFull({ limit: null, members: 99, open: 50 })).toBe(false);
+    expect(seatsFull(null)).toBe(false);
   });
 
   it("reads open invitations without token_hash", async () => {

@@ -21,6 +21,18 @@ type Props = {
   onChanged?: () => void;
 };
 
+/** "3 Nov 2026", or null when the date is missing or not a date. */
+function formatJoined(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function memberCountText(count: number): string {
+  return count === 1 ? "1 member" : `${count} members`;
+}
+
 /** Members of one organization, with the actions the person's role allows. */
 export default function MembersCard({ orgId, myUserId, myRole, onLeft, onChanged }: Props) {
   const [members, setMembers] = useState<OrgMember[]>([]);
@@ -80,16 +92,21 @@ export default function MembersCard({ orgId, myUserId, myRole, onLeft, onChanged
       {error ? <p className="auth-error" role="alert">{error}</p> : null}
       {actionError ? <p className="auth-error" role="alert">{actionError}</p> : null}
       {!loading && !error ? (
+        <p data-testid="member-count" style={{ marginTop: 0 }}>{memberCountText(members.length)}</p>
+      ) : null}
+      {!loading && !error ? (
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
           {members.map((member) => {
             const actions = memberActionsFor(myRole, myUserId, member);
             const isMe = member.userId === myUserId;
+            const joined = formatJoined(member.joinedAt);
             return (
               <li key={member.userId} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
                 <span>
                   <strong>{label(member)}</strong>
                   {member.name && member.email ? <> · {member.email}</> : null}
                   {isMe ? " (you)" : null}
+                  {joined ? <span className="member-joined"> · joined {joined}</span> : null}
                 </span>
                 {actions.roleOptions.length ? (
                   <select
