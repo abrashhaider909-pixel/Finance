@@ -2,9 +2,17 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { Session, User } from "@supabase/supabase-js";
 import { getSupabaseConfigurationError, supabase, updateRememberSession } from "../lib/supabaseClient";
 import { AUTH_PATHS, authRedirectUrl } from "../lib/authRedirect";
+import { clearIdleSession, idleSessionKey } from "../lib/idle";
 
 /** The session's Authenticator Assurance Level, recorded for one user. */
 type AalState = { userId: string; current: string | null; next: string | null };
+
+/**
+ * "local" ends this browser's session only, "others" ends every other device and
+ * keeps this one, "global" ends all of them. supabase-js defaults to "global",
+ * so the scope is always passed explicitly.
+ */
+export type SignOutScope = "local" | "others" | "global";
 
 type AuthContextValue = {
   user: User | null;
@@ -19,7 +27,8 @@ type AuthContextValue = {
   refreshAal: () => Promise<void>;
   signUp: (email: string, password: string) => Promise<boolean>;
   signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
-  signOut: () => Promise<void>;
+  /** Defaults to "local" (this device only). */
+  signOut: (scope?: SignOutScope) => Promise<void>;
   resendConfirmation: (email: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
@@ -152,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthError(null);
     const persistenceChanged = updateRememberSession(remember);
     if (persistenceChanged) {
-      const { error: signOutError } = await supabase.auth.signOut();
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
       if (signOutError) throw signOutError;
     }
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -161,13 +170,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }
 
-  async function signOut(): Promise<void> {
+  async function signOut(scope: SignOutScope = "local"): Promise<void> {
     if (!supabase) throw new Error(configurationError ?? "Supabase is not configured.");
     setAuthError(null);
-    const { error } = await supabase.auth.signOut();
+    const signedOutUser = user;
+    const signedOutToken = session?.access_token;
+    const { error } = await supabase.auth.signOut({ scope });
+    // Except for "others", supabase-js removes this browser's session even when the
+    // server call fails, so the app treats this device as signed out either way.
+    if (scope !== "others") {
+      if (signedOutUser) clearIdleSession(idleSessionKey(signedOutToken, signedOutUser.id));
+      setSession(null);
+      setUser(null);
+    }
     if (error) throw error;
-    setSession(null);
-    setUser(null);
   }
 
   async function resendConfirmation(email: string): Promise<void> {
