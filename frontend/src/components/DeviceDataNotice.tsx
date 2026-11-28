@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { clearVaultFromDevice, readVaultDeals } from "../features/phase18/hooks/useVault";
+import { clearVaultFromDevice, readVaultDeals } from "../features/phase18/hooks/localVault";
 import { exportDealsToCSV } from "../lib/excelGenerator";
 
 export const SIGNED_OUT_EVENT = "noorfinance:signed-out";
-export const DEVICE_DEALS_NOTICE = "Saved deals on this device stay here until you export or clear them.";
+export const DEVICE_DEALS_NOTICE =
+  "Deals saved to your account stay in your account. The deals below were saved only in this browser: they stay here until you export or clear them.";
 export const CLEAR_DEALS_CONFIRM =
   "Clear all saved deals from this device? This cannot be undone. Export them first if you want to keep a copy.";
 
@@ -13,9 +14,10 @@ export function announceSignedOut(): void {
 }
 
 /**
- * After a sign-out, tells the person that Vault deals are still in this browser
- * (the Vault is browser-only until it moves to the database) and offers to export
- * or clear them. Nothing is removed unless they click Clear and confirm.
+ * After a sign-out, and only if this browser still holds deals from the
+ * browser-only Vault, says so and offers to export or clear them. Deals in the
+ * cloud Vault (Phase 117) belong to the account and are not mentioned or touched.
+ * Nothing is removed unless they click Clear and confirm.
  */
 export default function DeviceDataNotice() {
   const [count, setCount] = useState(0);
@@ -59,7 +61,7 @@ export default function DeviceDataNotice() {
           ×
         </button>
         <p className="eyebrow">SIGNED OUT</p>
-        <h2 id="device-data-title">Your saved deals are still on this device</h2>
+        <h2 id="device-data-title">Some deals are saved only on this device</h2>
         <p>{DEVICE_DEALS_NOTICE}</p>
         <p>
           {count} saved deal{count === 1 ? "" : "s"} in this browser. On a shared computer, export them and then clear them.

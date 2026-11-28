@@ -1,191 +1,132 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo } from "react";
+import {
+  CLOUD_COMPARE_STORAGE_KEY,
+  COMPARE_STORAGE_KEY,
+  useLocalVault,
+  type VaultDeal,
+} from "./localVault";
+import { PERSONAL_SCOPE, VaultContext, type VaultScopeOption } from "./useCloudVault";
+import type { VaultDealChanges } from "../../../lib/vault";
 
-export const DEALS_STORAGE_KEY = "noorfinance_deals";
-export const VAULT_BACKUP_STORAGE_KEY = "vault-local-backup";
-export const COMPARE_STORAGE_KEY = "noorfinance_compare";
+// The browser-only store and its keys stay importable from here, as before.
+export {
+  CLOUD_COMPARE_STORAGE_KEY,
+  COMPARE_STORAGE_KEY,
+  DEALS_STORAGE_KEY,
+  VAULT_BACKUP_STORAGE_KEY,
+  clearVaultFromDevice,
+  readLocalDealsRaw,
+  readVaultDeals,
+  type VaultDeal,
+} from "./localVault";
+export { PERSONAL_SCOPE, VAULT_SCOPE_STORAGE_KEY, type VaultScopeOption } from "./useCloudVault";
 
-export type VaultDeal = {
-  id: string;
-  calculator_type: string;
-  title: string;
-  inputs: Record<string, unknown>;
-  results: Record<string, unknown>;
-  created_at: string;
-  share_token?: string;
-  tags?: string[];
+export type VaultApi = {
+  /** "cloud": signed in, deals live in the account. "local": signed out, deals live in this browser. */
+  mode: "local" | "cloud";
+  /** The deals of the chosen scope (cloud) or of this browser (local). */
+  deals: VaultDeal[];
+  /** True while the session or the deals are still loading. */
+  loading: boolean;
+  error: string | null;
+  listDeals: () => VaultDeal[];
+  /** Saves into the given scope, or the chosen one. Local mode: always this browser. */
+  saveDeal: (
+    calculatorType: string,
+    inputs: Record<string, unknown>,
+    results: Record<string, unknown>,
+    scope?: string,
+  ) => Promise<VaultDeal>;
+  deleteDeal: (id: string) => Promise<void>;
+  updateDeal: (id: string, changes: Pick<VaultDealChanges, "title" | "tags">) => Promise<void>;
+  duplicateDeal: (id: string) => Promise<VaultDeal>;
+  /** Browser-only Vault: the old local share token. Cloud: not available until Phase 118. */
+  setShareToken: (id: string, token: string) => VaultDeal | undefined;
+  /** "personal" or an organization id (always "personal" in local mode). */
+  scope: string;
+  setScope: (scope: string) => void;
+  /** Personal plus my organizations (empty in local mode). */
+  scopes: VaultScopeOption[];
+  scopeLabel: (scope: string) => string;
+  /** May I rename, re-tag or delete this deal? */
+  canEdit: (deal: VaultDeal) => boolean;
+  /** May I save new deals into this scope? */
+  canCreateIn: (scope: string) => boolean;
+  refresh: () => Promise<void>;
+  /** The localStorage key holding the compare list for this mode. */
+  compareKey: string;
 };
 
-function isVaultDeal(value: unknown): value is VaultDeal {
-  if (typeof value !== "object" || value === null) return false;
-  const deal = value as Record<string, unknown>;
-  return (
-    typeof deal.id === "string" &&
-    typeof deal.calculator_type === "string" &&
-    typeof deal.title === "string" &&
-    typeof deal.created_at === "string" &&
-    (deal.tags === undefined || (Array.isArray(deal.tags) && deal.tags.every((tag) => typeof tag === "string"))) &&
-    typeof deal.inputs === "object" &&
-    deal.inputs !== null &&
-    !Array.isArray(deal.inputs) &&
-    typeof deal.results === "object" &&
-    deal.results !== null &&
-    !Array.isArray(deal.results)
-  );
-}
+const noScopes: VaultScopeOption[] = [];
 
-function readDealsFromKey(key: string): { deals: VaultDeal[]; error: string | null; present: boolean } {
-  try {
-    const stored = window.localStorage.getItem(key);
-    if (stored === null) return { deals: [], error: null, present: false };
-    const parsed: unknown = JSON.parse(stored);
-    if (!Array.isArray(parsed) || !parsed.every(isVaultDeal)) {
-      throw new Error("Saved vault data has an unexpected format.");
-    }
-    return { deals: parsed, error: null, present: true };
-  } catch (cause) {
-    return {
-      deals: [],
-      error: cause instanceof Error ? cause.message : "Unable to read saved vault data.",
-      present: false,
-    };
-  }
-}
-
-function readDeals(): { deals: VaultDeal[]; error: string | null } {
-  const primary = readDealsFromKey(DEALS_STORAGE_KEY);
-  const backup = readDealsFromKey(VAULT_BACKUP_STORAGE_KEY);
-  if (primary.present) return { deals: primary.deals, error: primary.error };
-  return {
-    deals: [...backup.deals].sort(
-      (left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime(),
-    ),
-    error: primary.error ?? backup.error,
-  };
-}
-
-/** The deals saved in this browser (empty if there are none or the data cannot be read). */
-export function readVaultDeals(): VaultDeal[] {
-  return readDeals().deals;
-}
-
-/** Removes the saved deals and the compare list from this browser. Only call after the person confirms. */
-export function clearVaultFromDevice(): void {
-  window.localStorage.removeItem(DEALS_STORAGE_KEY);
-  window.localStorage.removeItem(VAULT_BACKUP_STORAGE_KEY);
-  window.localStorage.removeItem(COMPARE_STORAGE_KEY);
-  window.dispatchEvent(new Event("noorfinance:vault-updated"));
-}
-
-export function useVault() {
-  const [initial] = useState(readDeals);
-  const [deals, setDeals] = useState(initial.deals);
-  const [error, setError] = useState<string | null>(initial.error);
-
-  const persistDeals = useCallback((nextDeals: VaultDeal[]) => {
-    const serialized = JSON.stringify(nextDeals);
-    window.localStorage.setItem(DEALS_STORAGE_KEY, serialized);
-    window.localStorage.setItem(VAULT_BACKUP_STORAGE_KEY, serialized);
-    setDeals(nextDeals);
-    setError(null);
-    window.dispatchEvent(new Event("noorfinance:vault-updated"));
-  }, []);
+/**
+ * The Vault. Same names as in Phase 18, but every write now returns a Promise.
+ * Signed in (inside <VaultProvider>): the cloud Vault. Signed out, or rendered
+ * outside the provider: the browser-only Vault, unchanged.
+ */
+export function useVault(): VaultApi {
+  const local = useLocalVault();
+  const cloud = useContext(VaultContext);
+  const activate = cloud?.activate;
 
   useEffect(() => {
-    const refreshDeals = () => {
-      const latest = readDeals();
-      setDeals(latest.deals);
-      setError(latest.error);
+    activate?.();
+  }, [activate]);
+
+  const localSave = local.saveDeal;
+  const localDelete = local.deleteDeal;
+  const localUpdate = local.updateDeal;
+  const localDuplicate = local.duplicateDeal;
+
+  const localApi = useMemo<VaultApi>(() => ({
+    mode: "local",
+    deals: local.deals,
+    loading: cloud?.authLoading ?? false,
+    error: local.error,
+    listDeals: () => local.deals,
+    saveDeal: async (calculatorType, inputs, results) => localSave(calculatorType, inputs, results),
+    deleteDeal: async (id) => localDelete(id),
+    updateDeal: async (id, changes) => localUpdate(id, changes),
+    duplicateDeal: async (id) => localDuplicate(id),
+    setShareToken: local.setShareToken,
+    scope: PERSONAL_SCOPE,
+    setScope: () => undefined,
+    scopes: noScopes,
+    scopeLabel: () => "This browser",
+    canEdit: () => true,
+    canCreateIn: () => true,
+    refresh: async () => undefined,
+    compareKey: COMPARE_STORAGE_KEY,
+  }), [local.deals, local.error, local.setShareToken, cloud?.authLoading, localSave, localDelete, localUpdate, localDuplicate]);
+
+  const cloudDeals = cloud?.deals;
+  const listCloudDeals = useCallback(() => cloudDeals ?? [], [cloudDeals]);
+
+  const cloudApi = useMemo<VaultApi | null>(() => {
+    if (!cloud || cloud.mode !== "cloud") return null;
+    return {
+      mode: "cloud",
+      deals: cloud.deals,
+      loading: cloud.loading,
+      error: cloud.error,
+      listDeals: listCloudDeals,
+      saveDeal: cloud.saveDeal,
+      deleteDeal: cloud.deleteDeal,
+      updateDeal: async (id, changes) => {
+        await cloud.updateDeal(id, changes);
+      },
+      duplicateDeal: cloud.duplicateDeal,
+      setShareToken: () => undefined,
+      scope: cloud.scope,
+      setScope: cloud.setScope,
+      scopes: cloud.scopes,
+      scopeLabel: cloud.scopeLabel,
+      canEdit: cloud.canEdit,
+      canCreateIn: cloud.canCreateIn,
+      refresh: cloud.refresh,
+      compareKey: CLOUD_COMPARE_STORAGE_KEY,
     };
-    window.addEventListener("storage", refreshDeals);
-    window.addEventListener("noorfinance:vault-updated", refreshDeals);
-    return () => {
-      window.removeEventListener("storage", refreshDeals);
-      window.removeEventListener("noorfinance:vault-updated", refreshDeals);
-    };
-  }, []);
+  }, [cloud, listCloudDeals]);
 
-  const saveDeal = useCallback(
-    (calculatorType: string, inputs: Record<string, unknown>, results: Record<string, unknown>): VaultDeal => {
-      const latest = readDeals();
-      if (latest.error) throw new Error(latest.error);
-      const now = new Date();
-      const deal: VaultDeal = {
-        id: crypto.randomUUID(),
-        calculator_type: calculatorType,
-        title: `${calculatorType} - ${now.toLocaleDateString()}`,
-        inputs,
-        results,
-        created_at: now.toISOString(),
-      };
-      persistDeals([deal, ...latest.deals]);
-      return deal;
-    },
-    [persistDeals],
-  );
-
-  const listDeals = useCallback(() => deals, [deals]);
-
-  const deleteDeal = useCallback(
-    (id: string) => {
-      const latest = readDeals();
-      if (latest.error) throw new Error(latest.error);
-      const storedCompare = window.localStorage.getItem(COMPARE_STORAGE_KEY);
-      if (storedCompare) {
-        const compareIds: unknown = JSON.parse(storedCompare);
-        if (!Array.isArray(compareIds) || !compareIds.every((compareId) => typeof compareId === "string")) {
-          throw new Error("Saved comparison data has an unexpected format.");
-        }
-        window.localStorage.setItem(
-          COMPARE_STORAGE_KEY,
-          JSON.stringify(compareIds.filter((compareId) => compareId !== id)),
-        );
-      }
-      persistDeals(latest.deals.filter((deal) => deal.id !== id));
-    },
-    [persistDeals],
-  );
-
-  const setShareToken = useCallback(
-    (id: string, token: string) => {
-      const latest = readDeals();
-      if (latest.error) throw new Error(latest.error);
-      const nextDeals = latest.deals.map((deal) => (deal.id === id ? { ...deal, share_token: token } : deal));
-      persistDeals(nextDeals);
-      return nextDeals.find((deal) => deal.id === id);
-    },
-    [persistDeals],
-  );
-
-  const updateDeal = useCallback(
-    (id: string, changes: Partial<Pick<VaultDeal, "title" | "tags">>) => {
-      const latest = readDeals();
-      if (latest.error) throw new Error(latest.error);
-      const nextDeals = latest.deals.map((deal) => deal.id === id ? { ...deal, ...changes } : deal);
-      if (!nextDeals.some((deal) => deal.id === id)) throw new Error("Deal not found in the local vault.");
-      persistDeals(nextDeals);
-    },
-    [persistDeals],
-  );
-
-  const duplicateDeal = useCallback(
-    (id: string) => {
-      const latest = readDeals();
-      if (latest.error) throw new Error(latest.error);
-      const original = latest.deals.find((deal) => deal.id === id);
-      if (!original) throw new Error("Deal not found in the local vault.");
-      const duplicate: VaultDeal = {
-        ...original,
-        id: crypto.randomUUID(),
-        title: `${original.title} (Copy)`,
-        created_at: new Date().toISOString(),
-        share_token: undefined,
-        tags: original.tags ? [...original.tags] : [],
-      };
-      persistDeals([duplicate, ...latest.deals]);
-      return duplicate;
-    },
-    [persistDeals],
-  );
-
-  return { deals, error, listDeals, saveDeal, deleteDeal, setShareToken, updateDeal, duplicateDeal };
+  return cloudApi ?? localApi;
 }

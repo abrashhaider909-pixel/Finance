@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useVault, COMPARE_STORAGE_KEY, type VaultDeal } from "../hooks/useVault";
+import { useVault, type VaultDeal } from "../hooks/useVault";
 import { generateComparisonPdf } from "../utils/pdfGenerator";
 import { keyToLabel } from "../../../lib/glossary";
 
@@ -61,14 +61,14 @@ function comparisonRows(deals: VaultDeal[], kind: "input" | "result"): string[] 
 }
 
 export default function ComparePage() {
-  const { deals, error } = useVault();
+  const { deals, error, compareKey, mode, scope, scopeLabel } = useVault();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedIds = searchParams.get("ids");
   const [initialSelection] = useState((): { ids: string[]; error: string | null } => {
     const fromUrl = requestedIds ? [...new Set(requestedIds.split(",").filter(Boolean))] : [];
     if (fromUrl.length) return { ids: fromUrl.slice(0, 3), error: null };
     try {
-      const stored: unknown = JSON.parse(window.localStorage.getItem(COMPARE_STORAGE_KEY) ?? "[]");
+      const stored: unknown = JSON.parse(window.localStorage.getItem(compareKey) ?? "[]");
       if (!Array.isArray(stored) || !stored.every((id) => typeof id === "string")) {
         throw new Error("Saved comparison selection has an unexpected format.");
       }
@@ -88,11 +88,11 @@ export default function ComparePage() {
     const ids = [...new Set(requestedIds.split(",").filter(Boolean))].slice(0, 3);
     setSelectedIds(ids);
     try {
-      window.localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(ids));
+      window.localStorage.setItem(compareKey, JSON.stringify(ids));
     } catch {
       setExportError("Unable to save comparison selection in this browser.");
     }
-  }, [requestedIds]);
+  }, [requestedIds, compareKey]);
 
   const selectedDeals = useMemo(
     () => selectedIds.map((id) => deals.find((deal) => deal.id === id)).filter((deal): deal is VaultDeal => Boolean(deal)),
@@ -107,7 +107,7 @@ export default function ComparePage() {
     setSearchParams(next.length ? { ids: next.join(",") } : {});
     setExportError(null);
     try {
-      window.localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(compareKey, JSON.stringify(next));
     } catch (cause) {
       setExportError(cause instanceof Error ? cause.message : "Unable to save comparison selection.");
     }
@@ -168,7 +168,9 @@ export default function ComparePage() {
       <header className="page-heading">
         <p className="eyebrow">PRO WORKSPACE</p>
         <h1>Compare deals</h1>
-        <p>Select up to three local vault deals for a side-by-side review.</p>
+        <p>{mode === "cloud"
+          ? `Select up to three deals from your vault (${scopeLabel(scope)}) for a side-by-side review.`
+          : "Select up to three local vault deals for a side-by-side review."}</p>
       </header>
       {error ? <p className="page-error" role="alert">{error}</p> : null}
       {initialSelection.error ? <p className="page-error" role="alert">{initialSelection.error}</p> : null}

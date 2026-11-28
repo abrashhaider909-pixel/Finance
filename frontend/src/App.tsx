@@ -34,6 +34,7 @@ import RequireAal2 from "./components/RequireAal2";
 import IdleSessionGuard from "./components/IdleSessionGuard";
 import DeviceDataNotice from "./components/DeviceDataNotice";
 import { AuthProvider } from "./context/AuthContext";
+import { VaultProvider } from "./features/phase18/hooks/useCloudVault";
 import "./site.css";
 import Pricing from "./pages/Pricing";
 
@@ -83,6 +84,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <VaultProvider>
         <div className="site-shell">
           <Navbar />
           <main className="site-main">
@@ -229,6 +231,7 @@ export default function App() {
           <IdleSessionGuard />
           <DeviceDataNotice />
         </div>
+        </VaultProvider>
       </AuthProvider>
     </BrowserRouter>
   );
