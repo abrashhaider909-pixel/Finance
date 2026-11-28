@@ -2,8 +2,8 @@
  * Test-only setup. Every mock lives here (or in a test file); no production
  * file is changed for testing.
  *
- * Mocked: license (pro tier), auth (signed-in test user), Supabase, the local
- * Vault store, the backend API (always offline), Plotly (cannot draw in jsdom),
+ * Mocked: license (pro tier), auth (signed-in test user), Supabase, the Vault
+ * (useVault, in its browser-only mode), the backend API (always offline), Plotly (cannot draw in jsdom),
  * and the three browser-download helpers (they record their ReportData instead).
  * Everything that computes or formats numbers is the real code.
  */
@@ -48,17 +48,6 @@ vi.mock("../lib/supabaseClient", () => ({
   getRememberSession: () => false,
 }));
 
-vi.mock("../hooks/useSavedCalculations", () => ({
-  useSavedCalculations: () => ({
-    calculations: [],
-    loading: false,
-    error: null,
-    saveCalculation: async () => undefined,
-    deleteCalculation: async () => undefined,
-    refresh: async () => undefined,
-  }),
-}));
-
 vi.mock("../api/config", () => ({
   API_URL: "http://offline.test",
   apiFetch: async () => ({ offline: true }),
@@ -73,10 +62,22 @@ vi.mock("../features/phase18/hooks/useVault", async (importOriginal) => {
   const { captured: store } = await import("./helpers/capture");
   return {
     ...actual,
+    // Same shape as the real useVault() in its browser-only ("local") mode.
     useVault: () => ({
+      mode: "local",
       deals: store.vaultDeals,
+      loading: false,
       error: null,
-      saveDeal: (calculatorType: string, inputs: Record<string, unknown>, results: Record<string, unknown>) => {
+      listDeals: () => store.vaultDeals,
+      scope: actual.PERSONAL_SCOPE,
+      setScope: () => undefined,
+      scopes: [],
+      scopeLabel: () => "This browser",
+      canEdit: () => true,
+      canCreateIn: () => true,
+      refresh: async () => undefined,
+      compareKey: actual.COMPARE_STORAGE_KEY,
+      saveDeal: async (calculatorType: string, inputs: Record<string, unknown>, results: Record<string, unknown>) => {
         const deal = {
           id: `deal-${store.savedDeals.length + 1}`,
           calculator_type: calculatorType,
@@ -88,10 +89,9 @@ vi.mock("../features/phase18/hooks/useVault", async (importOriginal) => {
         store.savedDeals.push(deal);
         return deal;
       },
-      setShareToken: () => null,
-      deleteDeal: () => undefined,
-      updateDeal: () => null,
-      duplicateDeal: () => null,
+      deleteDeal: async () => undefined,
+      updateDeal: async () => undefined,
+      duplicateDeal: async () => null,
     }),
   };
 });

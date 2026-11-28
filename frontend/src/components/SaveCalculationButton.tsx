@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useSavedCalculations } from "../hooks/useSavedCalculations";
+import { useVault } from "../features/phase18/hooks/useVault";
 
 type Props = {
   calculatorType: string;
@@ -18,7 +18,8 @@ type Props = {
 
 export default function SaveCalculationButton({ calculatorType, inputs, results, disabled = false, onExportPdf, onExportCsv, onExportXlsx }: Props) {
   const { user, loading: authLoading } = useAuth();
-  const { saveCalculation } = useSavedCalculations({ autoFetch: false });
+  // One Save: "Save to Dashboard" goes into the same Vault as "Save to Vault" (Phase 117).
+  const { saveDeal, mode, scope, scopeLabel, loading: vaultLoading } = useVault();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,10 +69,8 @@ export default function SaveCalculationButton({ calculatorType, inputs, results,
     setMessage(null);
     setError(null);
     try {
-      const date = new Date();
-      const title = `${calculatorType} - ${date.toLocaleDateString()}`;
-      await saveCalculation({ calculator_type: calculatorType, title, inputs, results });
-      setMessage("Saved!");
+      await saveDeal(calculatorType, inputs, results);
+      setMessage(mode === "cloud" ? `Saved to your vault (${scopeLabel(scope)}).` : "Saved!");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save this calculation.");
     } finally {
@@ -86,7 +85,7 @@ export default function SaveCalculationButton({ calculatorType, inputs, results,
           className="button-primary save-calculation-button"
           type="button"
           onClick={handleSave}
-          disabled={disabled || saving || authLoading}
+          disabled={disabled || saving || authLoading || vaultLoading}
         >
           {saving ? "Saving…" : "Save to Dashboard"}
         </button>

@@ -34,13 +34,18 @@ import RequireAal2 from "./components/RequireAal2";
 import IdleSessionGuard from "./components/IdleSessionGuard";
 import DeviceDataNotice from "./components/DeviceDataNotice";
 import { AuthProvider } from "./context/AuthContext";
+import { VaultProvider } from "./features/phase18/hooks/useCloudVault";
 import "./site.css";
 import Pricing from "./pages/Pricing";
 
 const VaultPage = lazy(() => import("./features/phase18/pages/VaultPage"));
-const SharedDealPage = lazy(() => import("./features/phase18/pages/SharedDealPage"));
+const SharedLinkPage = lazy(() => import("./features/phase18/pages/SharedLinkPage"));
+const OldShareLinkPage = lazy(() => import("./features/phase18/pages/OldShareLinkPage"));
 const ApiKeysPage = lazy(() => import("./features/phase18/pages/ApiKeysPage"));
 const ComparePage = lazy(() => import("./features/phase18/pages/ComparePage"));
+const Organizations = lazy(() => import("./pages/Organizations"));
+const OrganizationDetail = lazy(() => import("./pages/OrganizationDetail"));
+const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 
 function LicensedCalculator({
   children,
@@ -80,6 +85,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <VaultProvider>
         <div className="site-shell">
           <Navbar />
           <main className="site-main">
@@ -209,9 +215,16 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="/organizations" element={<ProtectedRoute><RequireAal2><Organizations /></RequireAal2></ProtectedRoute>} />
+              <Route path="/organizations/:orgId" element={<ProtectedRoute><RequireAal2><OrganizationDetail /></RequireAal2></ProtectedRoute>} />
+              {/* Not protected: signed-out visitors land here from an invite link. */}
+              <Route path="/invite" element={<AcceptInvite />} />
               <Route path="/vault" element={<RequireAal2><VaultPage /></RequireAal2>} />
               <Route path="/compare" element={<ProtectedRoute><ComparePage /></ProtectedRoute>} />
-              <Route path="/share/:token" element={<SharedDealPage />} />
+              {/* Not protected: anyone with a share link, signed in or not (Phase 118). */}
+              <Route path="/shared" element={<SharedLinkPage />} />
+              {/* Old browser-only links (before Phase 118): a static notice that reads nothing. */}
+              <Route path="/share/:token" element={<OldShareLinkPage />} />
               <Route path="/api-keys" element={<RequireAal2><ApiKeysPage /></RequireAal2>} />
               <Route path="/about" element={<About />} />
               <Route path="*" element={<Home />} />
@@ -222,6 +235,7 @@ export default function App() {
           <IdleSessionGuard />
           <DeviceDataNotice />
         </div>
+        </VaultProvider>
       </AuthProvider>
     </BrowserRouter>
   );

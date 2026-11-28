@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAccount } from "../hooks/useAccount";
-import { useSavedCalculations } from "../hooks/useSavedCalculations";
 import { useLicense } from "../hooks/useLicense";
-import type { SavedCalculation } from "../hooks/useSavedCalculations";
-import { useVault } from "../features/phase18/hooks/useVault";
+import { useVault, type VaultDeal } from "../features/phase18/hooks/useVault";
 import { keyToLabel } from "../lib/glossary";
 import ChangeEmailCard from "../components/ChangeEmailCard";
 import RequireAal2 from "../components/RequireAal2";
+import OrganizationsCard from "../components/OrganizationsCard";
 import { MFA_SECURITY_PATH } from "../lib/mfa";
 
 function formatPreview(value: unknown): string {
@@ -35,13 +34,15 @@ function SavedCalculationCard({
   calculation,
   onDelete,
 }: {
-  calculation: SavedCalculation;
-  onDelete: (id: string) => Promise<void>;
+  calculation: VaultDeal;
+  /** Absent when I may not delete this deal. */
+  onDelete?: (id: string) => Promise<void>;
 }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleDelete() {
+    if (!onDelete) return;
     setDeleting(true);
     setError(null);
     try {
@@ -65,9 +66,11 @@ function SavedCalculationCard({
       </div>
       <ResultsPreview results={calculation.results ?? {}} />
       {error ? <p className="page-error" role="alert">{error}</p> : null}
-      <button className="saved-delete-button" type="button" onClick={handleDelete} disabled={deleting}>
-        {deleting ? "Deleting…" : "Delete"}
-      </button>
+      {onDelete ? (
+        <button className="saved-delete-button" type="button" onClick={() => void handleDelete()} disabled={deleting}>
+          {deleting ? "Deleting…" : "Delete"}
+        </button>
+      ) : null}
     </article>
   );
 }
@@ -75,8 +78,8 @@ function SavedCalculationCard({
 export default function Dashboard() {
   const { displayName } = useAccount();
   const { plan, tier, isPro, isLoading: subscriptionLoading } = useLicense();
-  const { calculations, loading, error, deleteCalculation } = useSavedCalculations();
-  const { deals, error: vaultError } = useVault();
+  // The saved list and the stats both come from the Vault (Phase 117), one load.
+  const { deals, error: vaultError, loading, deleteDeal, canEdit, mode, scope, scopeLabel } = useVault();
   // Use the server-verified tier, never the browser cache.
   const proStatus = isPro ? "Pro active" : `Not Pro · ${tier}`;
   const licenseKey =
@@ -185,6 +188,7 @@ export default function Dashboard() {
         <p>Optional. Add a code from an authenticator app to your sign-in.</p>
         <Link to={MFA_SECURITY_PATH}>Manage account security</Link>
       </section>
+      <OrganizationsCard />
       <section className="subscription-summary" aria-label="Subscription summary">
         <div>
           <p className="eyebrow">CURRENT PLAN</p>
@@ -205,21 +209,26 @@ export default function Dashboard() {
           ) : null}
         </div>
       </section>
-      <h2 className="dashboard-section-title">Your calculations</h2>
+      <h2 className="dashboard-section-title">
+        Your calculations{mode === "cloud" ? ` · ${scopeLabel(scope)}` : ""}
+      </h2>
       {loading ? <p className="saved-loading" role="status">Loading your saved calculations…</p> : null}
-      {error ? <p className="page-error" role="alert">{error}</p> : null}
-      {!loading && !error && calculations.length ? (
+      {!loading && !vaultError && deals.length ? (
         <div className="saved-calculations-grid">
-          {calculations.map((calculation) => (
-            <SavedCalculationCard key={calculation.id} calculation={calculation} onDelete={deleteCalculation} />
+          {deals.map((deal) => (
+            <SavedCalculationCard
+              key={deal.id}
+              calculation={deal}
+              onDelete={canEdit(deal) ? deleteDeal : undefined}
+            />
           ))}
         </div>
       ) : null}
-      {!loading && !error && !calculations.length ? (
+      {!loading && !vaultError && !deals.length ? (
         <section className="empty-state">
           <span className="empty-mark" aria-hidden="true">↗</span>
           <h2>No saved calculations yet</h2>
-          <p>Run a calculation and select “Save to Dashboard” to keep it here.</p>
+          <p>Run a calculation and select “Save to Dashboard” or “Save to Vault” to keep it here.</p>
           <Link className="button-primary" to="/calculators">Explore calculators</Link>
         </section>
       ) : null}
