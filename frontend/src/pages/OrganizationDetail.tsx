@@ -62,6 +62,12 @@ export default function OrganizationDetail() {
     void load();
   }, [load]);
 
+  // "Name saved." belongs to one save on one organization: never carry it to another page view.
+  useEffect(() => {
+    setRenameNotice(null);
+    setRenameError(null);
+  }, [orgId]);
+
   async function handleRename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setRenameError(null);
@@ -137,7 +143,10 @@ export default function OrganizationDetail() {
                 required
                 maxLength={ORG_NAME_MAX}
                 value={newName}
-                onChange={(event) => setNewName(event.target.value)}
+                onChange={(event) => {
+                  setNewName(event.target.value);
+                  setRenameNotice(null);
+                }}
               />
             </label>
             <button className="button-primary" type="submit" disabled={renaming}>
@@ -148,7 +157,7 @@ export default function OrganizationDetail() {
       ) : null}
 
       <MembersCard
-        key={membersVersion}
+        key={`members-${membersVersion}`}
         orgId={org.id}
         myUserId={userId}
         myRole={org.role}
@@ -164,7 +173,7 @@ export default function OrganizationDetail() {
 
       {can(org.role, "manage_owner") ? (
         <TransferOwnershipCard
-          key={rolesVersion}
+          key={`transfer-${rolesVersion}`}
           orgId={org.id}
           orgName={org.name}
           myUserId={userId}

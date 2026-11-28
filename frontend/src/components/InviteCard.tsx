@@ -8,6 +8,7 @@ import {
   createInvitation,
   getOrgSeats,
   inviteRolesFor,
+  listMembers,
   listOpenInvitations,
   orgErrorMessage,
   revokeInvitation,
@@ -66,7 +67,15 @@ export default function InviteCard({ orgId, myRole, seatsVersion = 0 }: Props) {
   const load = useCallback(async () => {
     setListError(null);
     try {
-      setInvitations(await listOpenInvitations(orgId));
+      const [open, members] = await Promise.all([
+        listOpenInvitations(orgId),
+        // If members cannot be read, show the invitations as they are.
+        listMembers(orgId).catch(() => []),
+      ]);
+      // An invitation for someone who is already a member is not open any more
+      // (they joined another way), so it is not listed.
+      const memberEmails = new Set(members.flatMap((member) => (member.email ? [member.email.trim().toLowerCase()] : [])));
+      setInvitations(open.filter((invitation) => !memberEmails.has(invitation.email.trim().toLowerCase())));
     } catch (cause) {
       setInvitations([]);
       setListError(orgErrorMessage(cause));
@@ -78,9 +87,10 @@ export default function InviteCard({ orgId, myRole, seatsVersion = 0 }: Props) {
     setSeats(await getOrgSeats(orgId));
   }, [orgId]);
 
+  // Read again when members change, so the list matches who is in the organization.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, seatsVersion]);
 
   useEffect(() => {
     void loadSeats();

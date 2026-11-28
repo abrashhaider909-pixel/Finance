@@ -149,6 +149,40 @@ describe("the shared page", () => {
     expect(page().getByText("950")).toBeTruthy();
   });
 
+  it("shows Bond & Sukuk cashflows as a small table, not raw JSON, and keeps the other result rows", async () => {
+    db.open = () => ({
+      data: [{
+        ...MURABAHA_ROW,
+        calculator_type: "Bond & Sukuk",
+        inputs: { face: 1000 },
+        results: {
+          price: 950,
+          cashflows: [
+            { date: "2027-01-01T00:00:00.000Z", rental: 50, principal: 100, total: 150, balance: 900 },
+            { date: "2027-02-01T00:00:00.000Z", rental: 45, principal: 100, total: 145, balance: 800 },
+          ],
+        },
+      }],
+      error: null,
+    });
+    showShared(`#t=${TOKEN}`);
+    await page().findByRole("heading", { level: 1, name: "General financing example" });
+    const shown = document.querySelector(".standard-page")?.textContent ?? "";
+    expect(shown).not.toContain("[{");
+    expect(shown).not.toContain('"rental"');
+    // The other result row is unchanged.
+    expect(page().getByText("price")).toBeTruthy();
+    expect(page().getByText("950")).toBeTruthy();
+    expect(page().getByRole("heading", { name: "Cashflows" })).toBeTruthy();
+    const headers = page().getAllByRole("columnheader").map((cell) => cell.textContent);
+    expect(headers).toEqual(["Date", "Total", "Rental", "Balance", "Principal"]);
+    const rows = page().getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(Array.from(rows[1].querySelectorAll("td")).map((cell) => cell.textContent).slice(1)).toEqual(
+      ["150.00", "50.00", "900.00", "100.00"],
+    );
+  });
+
   it("shows nothing it was not meant to, even if the server sent more", async () => {
     db.open = () => ({
       data: [{ ...MURABAHA_ROW, created_by: "user-secret", email: "owner@secret.test", organization_id: "org-secret", tags: ["tag-secret"], deal_id: "deal-secret" }],

@@ -11,7 +11,7 @@ fn(sig, want_definer, want_volatility, want_auth) as (
     -- Phase 115: new or replaced.
     ('private.role_permissions()',                   false, 'immutable', false),
     ('private.role_can(text,text)',                  false, 'immutable', false),
-    ('private.org_can(uuid,text)',                   true,  'stable',    false),
+    ('private.org_can(uuid,text)',                   true,  'stable',    true),  -- authenticated since Phase 117
     ('public.transfer_ownership(uuid,uuid)',         true,  'volatile',  true),
     ('public.change_member_role(uuid,uuid,text)',    true,  'volatile',  true),
     -- Phase 114: must be unchanged.

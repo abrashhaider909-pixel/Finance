@@ -26,6 +26,45 @@ function formatPlain(value: unknown): string {
   return String(value);
 }
 
+const CASHFLOW_COLUMNS = [
+  { key: "date", label: "Date", format: "date" },
+  { key: "total", label: "Total", format: "money" },
+  { key: "rental", label: "Rental", format: "money" },
+  { key: "balance", label: "Balance", format: "money" },
+  { key: "principal", label: "Principal", format: "money" },
+] as const;
+
+/** The cashflow rows of a result, or null when it is not a list of rows. */
+function cashflowRows(label: string, value: unknown): Record<string, unknown>[] | null {
+  if (label !== "cashflows" || !Array.isArray(value)) return null;
+  return value.filter(
+    (row): row is Record<string, unknown> => typeof row === "object" && row !== null && !Array.isArray(row),
+  );
+}
+
+/** Cashflows as a small table instead of raw text. Presentation only. */
+function CashflowTable({ rows }: { rows: Record<string, unknown>[] }) {
+  return (
+    <div className="history-table-wrap">
+      <h2>Cashflows</h2>
+      <table className="history-table">
+        <thead>
+          <tr>{CASHFLOW_COLUMNS.map((column) => <th key={column.key}>{column.label}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index}>
+              {CASHFLOW_COLUMNS.map((column) => (
+                <td key={column.key}>{formatReportValue(row[column.key], column.format)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** Search engines must not list shared deals: noindex while this page is open. */
 function useNoIndex() {
   useEffect(() => {
@@ -108,10 +147,16 @@ function SharedDealView({ deal }: { deal: SharedDeal }) {
             </dl>
             <h2>Results</h2>
             <dl className="saved-results-preview">
-              {Object.entries(deal.results).map(([label, value]) => (
-                <div key={label}><dt>{label}</dt><dd>{formatPlain(value)}</dd></div>
-              ))}
+              {Object.entries(deal.results)
+                .filter(([label, value]) => cashflowRows(label, value) === null)
+                .map(([label, value]) => (
+                  <div key={label}><dt>{label}</dt><dd>{formatPlain(value)}</dd></div>
+                ))}
             </dl>
+            {Object.entries(deal.results).map(([label, value]) => {
+              const rows = cashflowRows(label, value);
+              return rows ? <CashflowTable key={label} rows={rows} /> : null;
+            })}
           </>
         )}
       </section>
