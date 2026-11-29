@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAccount } from "../hooks/useAccount";
-import { useLicense } from "../hooks/useLicense";
+import { usePlan } from "../hooks/usePlan";
 import { useVault, type VaultDeal } from "../features/phase18/hooks/useVault";
 import { keyToLabel } from "../lib/glossary";
 import ChangeEmailCard from "../components/ChangeEmailCard";
@@ -77,25 +77,18 @@ function SavedCalculationCard({
 
 export default function Dashboard() {
   const { displayName } = useAccount();
-  const { plan, tier, isPro, isLoading: subscriptionLoading } = useLicense();
+  const { planId, calculatorsBasic, calculatorsPro, loading: subscriptionLoading } = usePlan();
   // The saved list and the stats both come from the Vault (Phase 117), one load.
   const { deals, error: vaultError, loading, deleteDeal, canEdit, mode, scope, scopeLabel } = useVault();
-  // Use the server-verified tier, never the browser cache.
-  const proStatus = isPro ? "Pro active" : `Not Pro · ${tier}`;
-  const licenseKey =
-    window.localStorage.getItem("license_key") ??
-    window.localStorage.getItem("noorfinance-license-key");
-  const maskedLicenseKey = licenseKey
-    ? `NF-****-${licenseKey.slice(-4)}`
-    : "No license activated";
-  const calculatorAllowance =
-    tier === "free"
-      ? "1 free calculation"
-      : tier === "basic"
-        ? "5 core calculators"
-        : tier === "pro"
-          ? "All available calculators · unlimited"
-          : "All calculators · enterprise features";
+  // The plan comes from the account (public.my_plan), never from the browser.
+  const proStatus = calculatorsPro ? "Pro active" : `Not Pro · ${planId}`;
+  const calculatorAllowance = !calculatorsBasic
+    ? "1 free calculation"
+    : !calculatorsPro
+      ? "Core calculators"
+      : planId === "enterprise"
+        ? "All calculators · enterprise features"
+        : "All available calculators · unlimited";
   const monthlyCutoff = new Date();
   monthlyCutoff.setDate(1);
   monthlyCutoff.setHours(0, 0, 0, 0);
@@ -177,7 +170,7 @@ export default function Dashboard() {
         ) : <p>No recent activity.</p>}
       </section>
       <section className="saved-calculation-card" aria-label="More Pro tools" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 20 }}>
-        <div><h2>Need API access?</h2><p>View your license key and embed code.</p><Link to="/api-keys">Open API keys</Link></div>
+        <div><h2>Need API access?</h2><p>See your API access and the embed code.</p><Link to="/api-keys">Open API keys</Link></div>
         <Link className="button-primary" to="/compare">Try Comparison</Link>
       </section>
       <RequireAal2 inline title="Email address">
@@ -193,18 +186,16 @@ export default function Dashboard() {
         <div>
           <p className="eyebrow">CURRENT PLAN</p>
           <h2>
-            <span className={`subscription-plan-badge subscription-plan-${tier}`}>
-              {subscriptionLoading ? "Checking…" : plan[0].toUpperCase() + plan.slice(1)}
+            <span className={`subscription-plan-badge subscription-plan-${planId}`}>
+              {subscriptionLoading ? "Checking…" : planId[0].toUpperCase() + planId.slice(1)}
             </span>
           </h2>
           <p>{calculatorAllowance}</p>
         </div>
         <div>
-          <p className="eyebrow">LICENSE KEY</p>
-          <p className="masked-license-key">{maskedLicenseKey}</p>
-          {!subscriptionLoading && !isPro ? (
+          {!subscriptionLoading && !calculatorsPro ? (
             <Link className="button-primary" to="/pricing">
-              {tier === "basic" ? "Upgrade to Pro" : "Choose a plan"}
+              {planId === "basic" ? "Upgrade to Pro" : "Choose a plan"}
             </Link>
           ) : null}
         </div>

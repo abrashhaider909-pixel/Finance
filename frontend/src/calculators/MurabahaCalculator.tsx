@@ -3,7 +3,7 @@ import { saveCalculation } from "./history";
 import SaveCalculationButton from "../components/SaveCalculationButton";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
-import { useLicense } from "../hooks/useLicense";
+import { useCalculatorAccess } from "../hooks/useCalculatorAccess";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
@@ -25,9 +25,9 @@ const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximum
 const fmtPercent = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function MurabahaCalculator() {
-  const { consumeFreeCalculation, freeCalculationsUsed, tier } = useLicense();
+  const { consumeFreeCalculation, freeCalculationsUsed, isFree } = useCalculatorAccess();
   const { deals: vaultDeals } = useVault();
-  const freeLimitReached = tier === "free" && freeCalculationsUsed >= 1;
+  const freeLimitReached = isFree && freeCalculationsUsed >= 1;
   const [hasCalculated, setHasCalculated] = useState(false);
   const [assetCost, setAssetCost] = useState("10000");
   const [profitRate, setProfitRate] = useState("8");
@@ -181,7 +181,7 @@ export default function MurabahaCalculator() {
         {error ? <p className="err" role="alert">{error}</p> : null}
       </form>
 
-      {tier === "free" && !hasCalculated ? (
+      {isFree && !hasCalculated ? (
         <p className="murabaha-validation">Submit once to use your free calculation.</p>
       ) : !hasValidInputs ? (
         <p className="murabaha-validation" role="alert">

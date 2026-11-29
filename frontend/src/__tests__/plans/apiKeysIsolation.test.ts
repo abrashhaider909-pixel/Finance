@@ -60,7 +60,7 @@ describe("Phase 122 API keys are not used by the app yet", () => {
     expect(existsSync(join(FRONTEND, THIS_FILE))).toBe(true);
     expect(files.some((f) => f.endsWith("ApiKeysPage.tsx"))).toBe(true);
     expect(files.some((f) => f.endsWith("simple.js"))).toBe(true);
-    expect(files.some((f) => f.endsWith("_license_check.py"))).toBe(true);
+    expect(files.some((f) => f.endsWith("activate.py"))).toBe(true);
     expect(files.length).toBeGreaterThan(50);
   });
 

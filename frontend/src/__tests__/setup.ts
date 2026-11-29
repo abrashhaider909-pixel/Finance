@@ -2,7 +2,7 @@
  * Test-only setup. Every mock lives here (or in a test file); no production
  * file is changed for testing.
  *
- * Mocked: license (pro tier), auth (signed-in test user), Supabase, the Vault
+ * Mocked: the plan (pro), auth (signed-in test user), Supabase, the Vault
  * (useVault, in its browser-only mode), the backend API (always offline), Plotly (cannot draw in jsdom),
  * and the three browser-download helpers (they record their ReportData instead).
  * Everything that computes or formats numbers is the real code.
@@ -11,21 +11,14 @@ import { afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { resetCaptured } from "./helpers/capture";
 
-vi.mock("../hooks/useLicense", () => ({
-  useLicense: () => ({
-    hasLicense: true,
-    hasAccess: () => true,
-    isPro: true,
-    tier: "pro",
-    plan: "pro",
-    freeCalculationsUsed: 0,
-    canUseFreeCalculation: true,
-    consumeFreeCalculation: () => true,
-    isLoading: false,
+vi.mock("../hooks/usePlan", () => ({
+  usePlan: () => ({
+    planId: "pro",
+    calculatorsBasic: true,
+    calculatorsPro: true,
+    apiAccess: true,
+    loading: false,
     error: null,
-    refreshLicense: async () => undefined,
-    isAdmin: false,
-    userEmail: "tester@example.test",
   }),
 }));
 

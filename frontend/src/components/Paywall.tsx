@@ -1,13 +1,13 @@
 import { Link } from "react-router-dom";
-import type { SubscriptionTier } from "../hooks/useLicense";
+import type { RequiredLevel } from "../hooks/useCalculatorAccess";
 
 type PaywallProps = {
-  tier: SubscriptionTier;
+  tier: RequiredLevel;
   onClose?: () => void;
 };
 
 export default function Paywall({ tier, onClose }: PaywallProps) {
-  const label = tier === "basic" ? "Basic" : tier === "pro" ? "Pro" : "Enterprise";
+  const label = tier === "pro" ? "Pro" : "Basic";
 
   return (
     <div
@@ -28,7 +28,6 @@ export default function Paywall({ tier, onClose }: PaywallProps) {
         <p>Choose a plan to unlock the tools and calculation limits included with it.</p>
         <div className="paywall-actions">
           <Link className="button-primary" to="/pricing">View plans</Link>
-          <Link className="button-secondary" to="/activate">Activate a license</Link>
         </div>
       </section>
     </div>

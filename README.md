@@ -107,8 +107,9 @@ profile before that profile is updated.
    parameters. The checkout requires a signed-in account; the webhook stores
    the variant-mapped plan and issues a license key to the purchaser email.
 
-The frontend checks `GET /api/license/verify` with the current Supabase access
-token. The webhook rejects requests without a valid `X-Signature` (HTTP 401).
+Licence keys are retired (Phase 124): `/api/license/activate` and
+`/api/license/verify` answer 410, and the app reads the signed-in person's plan
+from their account (`public.my_plan`). The webhook rejects requests without a valid `X-Signature` (HTTP 401).
 For a paid `order_created` event it creates one license per order ID (repeated
 events are ignored), emails the key to the purchaser's email from the order,
 and never returns the key in the HTTP response. `order_refunded` and

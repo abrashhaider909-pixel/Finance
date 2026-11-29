@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { saveCalculation } from "./history";
 import SaveCalculationButton from "../components/SaveCalculationButton";
-import { useLicense } from "../hooks/useLicense";
+import { useCalculatorAccess } from "../hooks/useCalculatorAccess";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
@@ -100,9 +100,9 @@ function buildStackedAreaPath(
 }
 
 export default function IjaraCalculator() {
-  const { consumeFreeCalculation, freeCalculationsUsed, tier } = useLicense();
+  const { consumeFreeCalculation, freeCalculationsUsed, isFree } = useCalculatorAccess();
   const { deals: vaultDeals } = useVault();
-  const freeLimitReached = tier === "free" && freeCalculationsUsed >= 1;
+  const freeLimitReached = isFree && freeCalculationsUsed >= 1;
   const [inputs, setInputs] = useState<Inputs>(initialInputs);
   const [error, setError] = useState<string | null>(null);
   const [hasCalculated, setHasCalculated] = useState(false);
@@ -256,7 +256,7 @@ export default function IjaraCalculator() {
         {error ? <p className="err" role="alert">{error}</p> : null}
       </form>
 
-      {tier === "free" && !hasCalculated ? (
+      {isFree && !hasCalculated ? (
         <p className="calculator-validation">Submit once to use your free calculation.</p>
       ) : !valid ? (
         <p className="ijara-validation" role="alert">

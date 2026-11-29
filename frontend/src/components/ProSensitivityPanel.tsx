@@ -168,8 +168,7 @@ export default function ProSensitivityPanel({ inputs, proUnlocked, onAudit, onEx
         </p>
       ) : !proUnlocked ? (
         <p>
-          Pro features need a Pro plan. <Link to="/pricing">View plans</Link> or{" "}
-          <Link to="/activate">activate a license</Link>.
+          Pro features need a Pro plan. <Link to="/pricing">View plans</Link>.
         </p>
       ) : (
         <>

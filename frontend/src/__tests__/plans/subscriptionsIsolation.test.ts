@@ -55,7 +55,7 @@ describe("Phase 120 subscriptions are not used by the app yet", () => {
     expect(existsSync(join(FRONTEND, THIS_FILE))).toBe(true);
     expect(files.some((f) => f.endsWith("useAccount.ts"))).toBe(true);
     expect(files.some((f) => f.endsWith("simple.js"))).toBe(true);
-    expect(files.some((f) => f.endsWith("_license_check.py"))).toBe(true);
+    expect(files.some((f) => f.endsWith("activate.py"))).toBe(true);
     expect(files.length).toBeGreaterThan(50);
   });
 

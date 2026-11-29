@@ -3,7 +3,7 @@ import Plot from "react-plotly.js";
 import "../App.css";
 import { saveCalculation } from "./history";
 import SaveCalculationButton from "../components/SaveCalculationButton";
-import { useLicense } from "../hooks/useLicense";
+import { useCalculatorAccess } from "../hooks/useCalculatorAccess";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { apiFetch, isOfflineResponse } from "../api/config";
@@ -69,9 +69,9 @@ function buildMonthlyCashflows(face: number, coupon: number, years: number): Mon
 }
 
 export default function App() {
-  const { consumeFreeCalculation, freeCalculationsUsed, tier, isPro } = useLicense();
+  const { consumeFreeCalculation, freeCalculationsUsed, isFree, isPro } = useCalculatorAccess();
   const { deals: vaultDeals } = useVault();
-  const freeLimitReached = tier === "free" && freeCalculationsUsed >= 1;
+  const freeLimitReached = isFree && freeCalculationsUsed >= 1;
   const [kind, setKind] = useState<Kind>("bond");
   const [face, setFace] = useState("1000");
   const [coupon, setCoupon] = useState("6");

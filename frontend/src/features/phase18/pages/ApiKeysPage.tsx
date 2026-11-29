@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { usePlan } from "../../../hooks/usePlan";
 
 const EMBED_CODE = '<iframe src="https://noorfinance.vercel.app/embed/calculator"></iframe>';
 
 export default function ApiKeysPage() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const licenseKey = window.localStorage.getItem("license_key");
+  const { apiAccess, loading } = usePlan();
 
   async function copyEmbedCode() {
     setError(null);
@@ -22,11 +24,19 @@ export default function ApiKeysPage() {
       <header className="page-heading">
         <p className="eyebrow">INTEGRATIONS</p>
         <h1>API Keys & Embed</h1>
-        <p>Manage your local license display and embed the NoorFinance calculator.</p>
+        <p>Your API access and the NoorFinance calculator embed.</p>
       </header>
       <section className="saved-calculation-card">
-        <h2>License key</h2>
-        <p>{licenseKey ?? "No license key found in this browser."}</p>
+        <h2>API access</h2>
+        {loading ? (
+          <p role="status">Checking your plan…</p>
+        ) : apiAccess ? (
+          <p>Your plan includes API access.</p>
+        ) : (
+          <p>
+            API access needs the Pro plan or higher. <Link to="/pricing">See plans</Link>
+          </p>
+        )}
       </section>
       <section className="saved-calculation-card" style={{ marginTop: 16 }}>
         <h2>Calculator embed</h2>

@@ -1,129 +1,101 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-function resolveCheckoutUrl(configured: string | undefined, fallback: string): string | null {
-  const candidate = configured?.trim() || fallback;
-  if (!candidate || candidate === "#") return null;
-  try {
-    const url = new URL(candidate);
-    return url.protocol === "https:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
+// Online payment returns in a later phase. Until then Basic, Pro and Enterprise cannot be
+// bought here, and this page links to no payment provider. Team is not sold yet, so it has
+// no card.
+type PlanCard = {
+  name: string;
+  price: string;
+  period: string;
+  tag: string;
+  features: string[];
+  popular: boolean;
+  free: boolean;
+};
 
-const plans = [
+const plans: PlanCard[] = [
+  {
+    name: "Free",
+    price: "0",
+    period: "",
+    tag: "To try NoorFinance",
+    // Only what Free really gets today (the app's free run and the database's Free values).
+    features: [
+      "One free calculation in this browser, then the calculators are locked",
+      "Vault: up to 500 personal deals",
+      "Share links: up to 5 per deal",
+    ],
+    popular: false,
+    free: true,
+  },
   {
     name: "Basic",
-    plan: "basic",
     price: "2,499",
     period: "/month",
     tag: "For learners",
+    // Only what the Basic plan gives (calculators_basic; no Pro calculators, no API).
     features: [
-      "Five core calculators",
-      "Shariah PDF reports",
-      "AAOIFI compliant badge",
-      "Email support",
+      "The core calculators: Sukuk vs Bond, Murabaha, Ijara and Halal Mortgage",
+      "Unlimited runs of the core calculators",
+      "PDF reports",
     ],
-    url: resolveCheckoutUrl(
-      import.meta.env.NEXT_PUBLIC_LEMON_BASIC_URL || import.meta.env.VITE_LEMON_BASIC_URL,
-      "https://noorfinance-pk.lemonsqueezy.com/checkout/buy/a62422df-aef7-4a72-8054-2018913c3549",
-    ),
-    cta: "Get Basic",
     popular: false,
+    free: false,
   },
   {
     name: "Pro",
-    plan: "pro",
     price: "5,499",
     period: "/month",
     tag: "For businesses",
     features: [
       "Every available calculator",
-      "Unlimited calculations",
-      "Team (5 users) + API",
+      "Unlimited calculator runs",
+      "API access",
       "Priority WhatsApp support",
     ],
-    url: resolveCheckoutUrl(
-      import.meta.env.NEXT_PUBLIC_LEMON_PRO_URL || import.meta.env.VITE_LEMON_PRO_URL,
-      "https://noorfinance-pk.lemonsqueezy.com/checkout/buy/4103e815-a388-4058-854b-faaa5d96317c",
-    ),
-    cta: "Get Pro",
     popular: true,
+    free: false,
   },
   {
     name: "Enterprise",
-    plan: "enterprise",
     price: "99,999",
     period: "lifetime",
-    tag: "For banks",
+    tag: "One-time payment, for one person",
     features: [
       "Everything in Pro",
-      "Custom Sukuk engine",
-      "On-premise deployment option",
-      "Shariah Board consultation",
+      "Custom Sukuk engine (on request)",
+      "On-premise deployment (on request)",
+      "Shariah Board consultation (on request)",
     ],
-    url: resolveCheckoutUrl(
-      import.meta.env.NEXT_PUBLIC_LEMON_ENTERPRISE_URL || import.meta.env.VITE_LEMON_ENTERPRISE_URL,
-      "https://noorfinance-pk.lemonsqueezy.com/checkout/buy/96677fb3-2beb-44c4-93e3-02265efc66e8",
-    ),
-    cta: "Get Enterprise",
     popular: false,
+    free: false,
   },
 ];
-
-if (
-  !(import.meta.env.NEXT_PUBLIC_LEMON_BASIC_URL || import.meta.env.VITE_LEMON_BASIC_URL) ||
-  !(import.meta.env.NEXT_PUBLIC_LEMON_PRO_URL || import.meta.env.VITE_LEMON_PRO_URL) ||
-  !(import.meta.env.NEXT_PUBLIC_LEMON_ENTERPRISE_URL || import.meta.env.VITE_LEMON_ENTERPRISE_URL)
-) {
-  console.warn(
-    "License flow: set NEXT_PUBLIC_LEMON_BASIC_URL, NEXT_PUBLIC_LEMON_PRO_URL, and NEXT_PUBLIC_LEMON_ENTERPRISE_URL; using store defaults for missing values.",
-  );
-}
 
 export default function Pricing() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [checkoutUnavailable, setCheckoutUnavailable] = useState(false);
-
-  function handleBuy(url: string | null, plan: string) {
-    if (!url) {
-      console.warn(`License flow: no valid Lemon Squeezy checkout URL configured for ${plan}.`);
-      setCheckoutUnavailable(true);
-      return;
-    }
-    if (!user?.id || !user.email) {
-      navigate("/signup?next=/pricing");
-      return;
-    }
-    const checkoutUrl = new URL(url);
-    checkoutUrl.searchParams.set("checkout[email]", user.email.trim());
-    checkoutUrl.searchParams.set("checkout[custom][user_id]", user.id);
-    checkoutUrl.searchParams.set("checkout[custom][email]", user.email.trim());
-    checkoutUrl.searchParams.set("checkout[custom][plan]", plan);
-    window.location.assign(checkoutUrl.toString());
-  }
 
   return (
     <div className="standard-page">
       <div className="page-heading centered-heading">
         <p className="eyebrow">SIMPLE, TRANSPARENT PRICING</p>
         <h1>Choose the plan for your work.</h1>
-        <p>Subscriptions unlock the calculators and services included in each tier.</p>
+        <p>Plans unlock the calculators and services included in each one.</p>
       </div>
       <div className="pricing-grid">
         {plans.map((plan) => (
           <article
             className={`pricing-card${plan.popular ? " pricing-featured" : ""}`}
             key={plan.name}
+            aria-label={`${plan.name} plan`}
           >
             {plan.popular ? <span className="popular-label">MOST POPULAR</span> : null}
             <p className="pricing-name">{plan.name}</p>
             <p className="pricing-price">
               PKR {plan.price}
-              <span>{plan.period}</span>
+              {plan.period ? <span>{plan.period}</span> : null}
             </p>
             <p className="pricing-description">{plan.tag}</p>
             <ul>
@@ -131,22 +103,35 @@ export default function Pricing() {
                 <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>
               ))}
             </ul>
-            <button
-              className={plan.popular ? "button-primary pricing-action" : "button-secondary pricing-action"}
-              type="button"
-              onClick={() => handleBuy(plan.url, plan.plan)}
-            >
-              {plan.url ? plan.cta : "Contact support"}
-            </button>
+            {plan.free ? (
+              user ? (
+                <button className="button-secondary pricing-action" type="button" disabled>
+                  Included with your account
+                </button>
+              ) : (
+                <button
+                  className="button-secondary pricing-action"
+                  type="button"
+                  onClick={() => navigate("/signup?next=/pricing")}
+                >
+                  Sign up free
+                </button>
+              )
+            ) : (
+              <button
+                className={plan.popular ? "button-primary pricing-action" : "button-secondary pricing-action"}
+                type="button"
+                disabled
+              >
+                Coming soon
+              </button>
+            )}
           </article>
         ))}
       </div>
-      {plans.some((plan) => !plan.url) || checkoutUnavailable ? (
-        <p className="pricing-note">
-          Checkout is unavailable for one or more plans. Please contact NoorFinance support or
-          configure valid HTTPS Lemon Squeezy checkout URLs in the deployment environment.
-        </p>
-      ) : null}
+      <p className="pricing-note">
+        Online payment is coming soon. Until then, Basic, Pro and Enterprise cannot be bought on this page.
+      </p>
     </div>
   );
 }
