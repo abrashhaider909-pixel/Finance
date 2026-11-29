@@ -7,7 +7,7 @@ import { getSupabaseConfigurationError, supabase } from "../lib/supabaseClient";
  *
  * Identity (id, email, verified) comes from the Supabase session. The profile
  * row adds account details only. Plan, billing and role data are deliberately
- * NOT read here: plans come from useLicense today and from subscriptions later.
+ * NOT read here: the plan comes from usePlan (public.my_plan).
  */
 export type AccountStatus = "active" | "suspended";
 

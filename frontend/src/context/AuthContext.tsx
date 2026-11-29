@@ -4,6 +4,8 @@ import { getSupabaseConfigurationError, supabase, updateRememberSession } from "
 import { AUTH_PATHS, authRedirectUrl } from "../lib/authRedirect";
 import { clearIdleSession, idleSessionKey } from "../lib/idle";
 import { clearPendingInvite } from "../lib/organizations";
+import { clearLegacyLicenceStorage } from "../lib/legacyLicence";
+import { clearPlanCache } from "../lib/plan";
 
 /** The session's Authenticator Assurance Level, recorded for one user. */
 type AalState = { userId: string; current: string | null; next: string | null };
@@ -194,6 +196,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (signedOutUser) clearIdleSession(idleSessionKey(signedOutToken, signedOutUser.id));
       // A saved invite link must not be picked up by the next person on this browser.
       clearPendingInvite();
+      // The retired licence keys and the last person's plan must not stay behind either.
+      clearLegacyLicenceStorage();
+      clearPlanCache();
       setSession(null);
       setUser(null);
     }

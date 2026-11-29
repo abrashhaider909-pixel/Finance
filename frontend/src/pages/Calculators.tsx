@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import Paywall from "../components/Paywall";
-import { useLicense, type SubscriptionTier } from "../hooks/useLicense";
+import { useCalculatorAccess, type RequiredLevel } from "../hooks/useCalculatorAccess";
 
 type Category = "Debt" | "Equity" | "Social";
 type Filter = "All" | Category;
@@ -12,7 +12,7 @@ type Calculator = {
   description: string;
   active: boolean;
   href?: string;
-  requiredTier: SubscriptionTier;
+  requiredTier: RequiredLevel;
   icon: "sukuk" | "murabaha" | "musharaka" | "mudaraba" | "ijara" | "istisna" | "zakat" | "mortgage" | "takaful";
 };
 
@@ -52,8 +52,8 @@ function CalculatorIcon({ name }: { name: Calculator["icon"] }) {
 export default function Calculators() {
   const [filter, setFilter] = useState<Filter>("All");
   const [search, setSearch] = useState("");
-  const [paywallTier, setPaywallTier] = useState<SubscriptionTier | null>(null);
-  const { tier, canUseFreeCalculation, hasAccess, isLoading } = useLicense();
+  const [paywallTier, setPaywallTier] = useState<RequiredLevel | null>(null);
+  const { isFree, canUseFreeCalculation, hasAccess, loading: isLoading } = useCalculatorAccess();
   const filteredCalculators = useMemo(() => {
     const query = search.trim().toLowerCase();
     return calculators.filter((calculator) => {
@@ -117,7 +117,7 @@ export default function Calculators() {
               (() => {
                 const allowed =
                   hasAccess(calculator.requiredTier) ||
-                  (tier === "free" &&
+                  (isFree &&
                     calculator.requiredTier === "basic" &&
                     canUseFreeCalculation);
                 if (isLoading) {
@@ -140,7 +140,7 @@ export default function Calculators() {
                     type="button"
                     onClick={() => setPaywallTier(calculator.requiredTier)}
                   >
-                    Upgrade to {calculator.requiredTier}
+                    {calculator.requiredTier === "pro" ? "Upgrade to Pro" : "See plans"}
                   </button>
                 );
               })()

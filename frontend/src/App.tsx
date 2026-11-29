@@ -1,9 +1,6 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { lazy, Suspense } from "react";
-import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
 import About from "./pages/About";
-import Activate from "./pages/Activate";
 import Calculators from "./pages/Calculators";
 import Dashboard from "./pages/Dashboard";
 import Home from "./pages/Home";
@@ -19,9 +16,7 @@ import CalculatorLayout from "./components/CalculatorLayout";
 import Footer from "./components/Footer";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
-import Paywall from "./components/Paywall";
-import { useLicense } from "./hooks/useLicense";
-import type { SubscriptionTier } from "./hooks/useLicense";
+import PlanGate from "./components/PlanGate";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -47,40 +42,6 @@ const Organizations = lazy(() => import("./pages/Organizations"));
 const OrganizationDetail = lazy(() => import("./pages/OrganizationDetail"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 
-function LicensedCalculator({
-  children,
-  requiredTier = "basic",
-}: {
-  children: ReactNode;
-  requiredTier?: SubscriptionTier;
-}) {
-  const { tier, isLoading, canUseFreeCalculation, hasAccess } = useLicense();
-  const [showPaywall, setShowPaywall] = useState(false);
-
-  useEffect(() => {
-    const show = () => setShowPaywall(true);
-    window.addEventListener("subscription:paywall", show);
-    return () => window.removeEventListener("subscription:paywall", show);
-  }, []);
-
-  if (isLoading) {
-    return <div style={{padding: "40px", textAlign: "center"}}>Loading...</div>;
-  }
-  const tierAllowed =
-    hasAccess(requiredTier) ||
-    (tier === "free" && requiredTier === "basic" && canUseFreeCalculation);
-  if (!tierAllowed) {
-    return <Paywall tier={requiredTier} />;
-  }
-
-  return (
-    <>
-      {children}
-      {showPaywall ? <Paywall tier={requiredTier} onClose={() => setShowPaywall(false)} /> : null}
-    </>
-  );
-}
-
 export default function App() {
   return (
     <BrowserRouter>
@@ -94,109 +55,109 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/calculators" element={<Calculators />} />
-              <Route path="/activate" element={<Activate />} />
+              <Route path="/activate" element={<Navigate to="/pricing" replace />} />
               <Route
                 path="/calculators/bond-sukuk"
                 element={
-                  <LicensedCalculator>
+                  <PlanGate>
                     <CalculatorLayout
                       title="Bond & Sukuk Calculator"
                       description="Price conventional bonds and Ijara sukuk, compare cash flows, and export your schedule."
                     >
                       <BondSukukCalculator />
                     </CalculatorLayout>
-                  </LicensedCalculator>
+                  </PlanGate>
                 }
               />
               <Route
                 path="/calculators/murabaha"
                 element={
-                  <LicensedCalculator>
+                  <PlanGate>
                     <CalculatorLayout
                       title="Murabaha Calculator"
                       description="Estimate the cost-plus sale price, monthly installments, and payment schedule."
                     >
                       <MurabahaCalculator />
                     </CalculatorLayout>
-                  </LicensedCalculator>
+                  </PlanGate>
                 }
               />
               <Route
                 path="/calculators/zakat"
                 element={
-                  <LicensedCalculator requiredTier="pro">
+                  <PlanGate requiredLevel="pro">
                     <CalculatorLayout
                       title="Zakat Calculator"
                       description="Estimate zakatable wealth against the gold nisab threshold."
                     >
                       <ZakatCalculator />
                     </CalculatorLayout>
-                  </LicensedCalculator>
+                  </PlanGate>
                 }
               />
               <Route
                 path="/calculators/ijara"
                 element={
-                  <LicensedCalculator>
+                  <PlanGate>
                     <CalculatorLayout
                       title="Ijara / Halal Home Finance"
                       description="Explore an illustrative lease-to-own payment schedule with transparent rent and equity portions."
                     >
                       <IjaraCalculator />
                     </CalculatorLayout>
-                  </LicensedCalculator>
+                  </PlanGate>
                 }
               />
               <Route
                 path="/calculators/musharaka"
                 element={
-                  <LicensedCalculator requiredTier="pro">
+                  <PlanGate requiredLevel="pro">
                     <CalculatorLayout
                       title="Musharaka / Diminishing Musharaka"
                       description="Model a joint venture’s agreed profit sharing and an illustrative diminishing ownership buyout."
                     >
                       <MusharakaCalculator />
                     </CalculatorLayout>
-                  </LicensedCalculator>
+                  </PlanGate>
                 }
               />
               <Route
                 path="/calculators/mudaraba"
                 element={
-                  <LicensedCalculator requiredTier="pro">
+                  <PlanGate requiredLevel="pro">
                     <CalculatorLayout
                       title="Mudaraba Profit Sharing"
                       description="Estimate profit allocation between an investor and an entrepreneur under an agreed Mudaraba ratio."
                     >
                       <MudarabaCalculator />
                     </CalculatorLayout>
-                  </LicensedCalculator>
+                  </PlanGate>
                 }
               />
               <Route
                 path="/calculators/takaful"
                 element={
-                  <LicensedCalculator requiredTier="pro">
+                  <PlanGate requiredLevel="pro">
                     <CalculatorLayout
                       title="Takaful Calculator"
                       description="Estimate an illustrative cooperative protection contribution, Tabarru pool, and potential surplus."
                     >
                       <TakafulCalculator />
                     </CalculatorLayout>
-                  </LicensedCalculator>
+                  </PlanGate>
                 }
               />
               <Route
                 path="/calculators/islamic-mortgage"
                 element={
-                  <LicensedCalculator>
+                  <PlanGate>
                     <CalculatorLayout
                       title="Islamic Mortgage Calculator"
                       description="Compare illustrative Murabaha, Ijara, and Diminishing Musharakah home finance schedules."
                     >
                       <IslamicMortgageCalculator />
                     </CalculatorLayout>
-                  </LicensedCalculator>
+                  </PlanGate>
                 }
               />
               <Route path="/login" element={<Login />} />

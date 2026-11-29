@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import SaveCalculationButton from "../components/SaveCalculationButton";
-import { useLicense } from "../hooks/useLicense";
+import { useCalculatorAccess } from "../hooks/useCalculatorAccess";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
@@ -42,9 +42,9 @@ function buildSchedule(principal: number, annualRatePercent: number, years: numb
 }
 
 export default function IslamicMortgageCalculator() {
-  const { consumeFreeCalculation, freeCalculationsUsed, tier } = useLicense();
+  const { consumeFreeCalculation, freeCalculationsUsed, isFree } = useCalculatorAccess();
   const { deals: vaultDeals } = useVault();
-  const freeLimitReached = tier === "free" && freeCalculationsUsed >= 1;
+  const freeLimitReached = isFree && freeCalculationsUsed >= 1;
   const [hasCalculated, setHasCalculated] = useState(false);
   const [propertyPrice, setPropertyPrice] = useState("300000");
   const [downPaymentPercent, setDownPaymentPercent] = useState("20");
@@ -133,7 +133,7 @@ export default function IslamicMortgageCalculator() {
         <button className="go" type="submit" disabled={!valid || freeLimitReached}>Calculate Schedule</button>
       </form>
 
-      {tier === "free" && !hasCalculated ? (
+      {isFree && !hasCalculated ? (
         <p className="calculator-validation">Calculate once to use your free calculation.</p>
       ) : !valid ? <p className="calculator-validation" role="alert">Enter a positive property price, a down payment from 0–100%, a non-negative profit rate, and a tenure from 1–40 whole years.</p> : (
         <>
@@ -176,7 +176,7 @@ export default function IslamicMortgageCalculator() {
         onExportXlsx={exportXlsx}
         inputs={inputs}
         results={results}
-        disabled={!valid || (tier === "free" && !hasCalculated)}
+        disabled={!valid || (isFree && !hasCalculated)}
       />
       {valid && hasCalculated ? (
         <ActionBar
