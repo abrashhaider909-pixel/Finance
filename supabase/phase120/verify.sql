@@ -753,13 +753,14 @@ checks(sec, item, expected, actual) as (
                                         'subscription_grants_plan', 'user_plan', 'org_plan')), '(none)')
 
   union all
-  select 15, 'other functions whose body names a Phase 120 table or function (besides the 3 Phase 121 limit functions and Phase 122 public.create_api_key)', '(none)',
+  select 15, 'other functions whose body names a Phase 120 table or function (besides the 3 Phase 121 limit functions, Phase 122 public.create_api_key and Phase 123 public.check_api_key)', '(none)',
          coalesce((select string_agg(a.sig, ', ' order by a.sig collate "C")
                      from allfn a
                     where not a.from_ext
                       and a.proname not in ('user_plan', 'org_plan')
                       and a.sig not in ('private.org_seat_limit(uuid)', 'private.share_limits(uuid, uuid)',
-                                        'private.vault_limits(uuid, uuid)', 'public.create_api_key(text, integer)')
+                                        'private.vault_limits(uuid, uuid)', 'public.create_api_key(text, integer)',
+                                        'public.check_api_key(text)')
                       and a.prosrc ~* '\m(subscriptions|plan_provider_prices|subscription_grants_plan|user_plan|org_plan)\M'), '(none)')
 
   union all

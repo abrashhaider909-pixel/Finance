@@ -445,10 +445,11 @@ checks(sec, item, expected, actual) as (
                      from allfn a where a.nspname = 'private' and a.proname like 'plan%'), '(none)')
 
   union all
-  select 4, 'functions whose body names public.api_keys (only the 2 app functions)',
+  select 4, 'functions whose body names public.api_keys (only the 2 app functions, besides Phase 123 public.check_api_key)',
          'public.create_api_key(text, integer), public.revoke_api_key(uuid)',
          coalesce((select string_agg(a.sig, ', ' order by a.sig collate "C")
-                     from allfn a where not a.from_ext and a.prosrc ~* '\mapi_keys\M'), '(none)')
+                     from allfn a where not a.from_ext and a.prosrc ~* '\mapi_keys\M'
+                                    and a.sig <> 'public.check_api_key(text)'), '(none)')
 
   union all
   select 4, 'functions in public or private with SECURITY DEFINER and no search_path=""', '(none)',
@@ -460,23 +461,25 @@ checks(sec, item, expected, actual) as (
 
   union all
   -- 5. Who reads the plans now: the 3 limit functions and create_api_key, nothing else.
-  select 5, 'functions (besides user_plan / org_plan) whose body names a Phase 120 table or function',
+  select 5, 'functions (besides user_plan / org_plan and Phase 123 public.check_api_key) whose body names a Phase 120 table or function',
          'private.org_seat_limit(uuid), private.share_limits(uuid, uuid), private.vault_limits(uuid, uuid), '
          || 'public.create_api_key(text, integer)',
          coalesce((select string_agg(a.sig, ', ' order by a.sig collate "C")
                      from allfn a
                     where not a.from_ext
                       and a.proname not in ('user_plan', 'org_plan')
+                      and a.sig <> 'public.check_api_key(text)'
                       and a.prosrc ~* '\m(subscriptions|plan_provider_prices|subscription_grants_plan|user_plan|org_plan)\M'), '(none)')
 
   union all
-  select 5, 'functions (besides plan_limit / plan_switch) whose body calls plan_limit / plan_switch',
+  select 5, 'functions (besides plan_limit / plan_switch and Phase 123 public.check_api_key) whose body calls plan_limit / plan_switch',
          'private.org_seat_limit(uuid), private.share_limits(uuid, uuid), private.vault_limits(uuid, uuid), '
          || 'public.create_api_key(text, integer)',
          coalesce((select string_agg(a.sig, ', ' order by a.sig collate "C")
                      from allfn a
                     where not a.from_ext
                       and a.proname not in ('plan_limit', 'plan_switch')
+                      and a.sig <> 'public.check_api_key(text)'
                       and a.prosrc ~* '\m(plan_limit|plan_switch)\M'), '(none)')
 
   union all
