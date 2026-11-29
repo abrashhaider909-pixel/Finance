@@ -16,10 +16,16 @@
 --     shows the new value. Right after RUN_1 they must all be ok.
 --   * 13 "protected functions whose body is not the repo's latest text": if BEFORE.sql
 --     row 14 already showed the same names, the drift was there before Phase 119.
+--     Since Phase 121 the md5 list below names the Phase 121 bodies of
+--     private.org_seat_limit, private.vault_limits, public.import_vault_deals and
+--     private.share_limits (their latest text in supabase/migrations). Run before Phase
+--     121, or after phase121/undo.sql, this row lists exactly those 4: that is expected.
 --   * 13 "public.profiles grants" / "public.licenses grants": the Phase 108 settings. If
 --     BEFORE.sql row 60-64 shows the same anon/authenticated values, it predates 119.
 -- Rows marked "info" are always ok: compare them by eye with BEFORE.sql
 -- (row 11 and row 92) - they must be the same value.
+-- Since Phase 121 the row 92 fingerprint differs from Phase 119's BEFORE.sql: it
+-- includes the 4 function bodies Phase 121 replaced (see phase121/BEFORE.sql rows 94, 95).
 
 with
 tb(name) as (
@@ -72,11 +78,11 @@ prot(sig, grp, want_md5) as (
     ('private.role_permissions()',                                  1, '7f75d357feddb1b1c58076de73877f3c'),
     ('private.role_can(text,text)',                                 1, '77319af9444c135151263c739571a6cf'),
     ('public.transfer_ownership(uuid,uuid)',                        1, '388d7947203e03be14882c2059481edc'),
-    ('private.org_seat_limit(uuid)',                                1, '0a962cab583ae1303d189c6648f9af9b'),
+    ('private.org_seat_limit(uuid)',                                1, 'fe24a3451ba179124dba99478d3e2285'),
     ('private.org_seat_counts(uuid,text)',                          1, '5f54515992e50ce620451f93818d3717'),
     ('public.get_org_seats(uuid)',                                  1, '4ffcf15fbed4f3c515c6947541861b1c'),
     ('private.org_can(uuid,text)',                                  2, '6c0f17558a0b73750a520cc7e051d185'),
-    ('private.vault_limits(uuid,uuid)',                             2, 'fd8aa74a46d0465370b25575dda21ff2'),
+    ('private.vault_limits(uuid,uuid)',                             2, 'fb5d73c62dc91811d3cb67ad4fe83c3e'),
     ('private.vault_tags_ok(text[])',                               2, 'a02704b46e21bc99bac1e8414e8eb846'),
     ('private.vault_clean_tags(text[])',                            2, '9509cbe93517f631ac5ea329c731b864'),
     ('private.vault_problem(text,text,jsonb,jsonb,text[],integer)', 2, '82742c41841205ab5adf8d46a555abb2'),
@@ -89,8 +95,8 @@ prot(sig, grp, want_md5) as (
     ('public.create_vault_deal(uuid,text,text,jsonb,jsonb,text[])', 2, '379ea6f72e9f38a244f34e044ae173f1'),
     ('public.update_vault_deal(uuid,text,text[],jsonb,jsonb)',      2, '246a4a2f9bec3bb057840a44e38c0784'),
     ('public.delete_vault_deal(uuid)',                              2, 'c6a48c25a8edca501bab6a66a1ff6c57'),
-    ('public.import_vault_deals(jsonb)',                            2, '758d5d4b571201508567f98a9a647646'),
-    ('private.share_limits(uuid,uuid)',                             3, 'e3bb1f46f5734ff69108b0b86ac5d4e3'),
+    ('public.import_vault_deals(jsonb)',                            2, 'f7ad913f26599f00d53216e79276ef63'),
+    ('private.share_limits(uuid,uuid)',                             3, '2602e2ced426e8ce5abe060c2e7d938c'),
     ('private.share_error(text)',                                   3, '441e609807abb5b3aba5a688216f01d4'),
     ('private.share_deal_for_link(uuid,uuid)',                      3, '3d69549ab2d7594ef5f4939d42392f35'),
     ('private.share_link_for_change(uuid,uuid)',                    3, 'c832dc49e2161e7bbe0a2b69c6718d45'),
@@ -705,8 +711,12 @@ checks(sec, item, expected, actual) as (
                                         'plan_entitlements_set_updated_at')), '(none)')
 
   union all
-  select 15, 'functions in schema private whose name starts with plan',
+  -- Since Phase 120 this pattern also matches private.plan_provider_prices_set_updated_at()
+  -- (the updated_at trigger of public.plan_provider_prices, added by Phase 120), so it is
+  -- expected here too. The 4 Phase 119 functions are unchanged.
+  select 15, 'functions in schema private whose name starts with plan (the 4 of Phase 119 and 1 of Phase 120)',
          'private.plan_entitlements_set_updated_at(), private.plan_limit(text, text), '
+         || 'private.plan_provider_prices_set_updated_at(), '
          || 'private.plan_switch(text, text), private.plans_set_updated_at()',
          coalesce((select string_agg(a.sig, ', ' order by a.sig collate "C")
                      from allfn a where a.nspname = 'private' and a.proname like 'plan%'), '(none)')

@@ -20,10 +20,15 @@
 --     refusals carries a key in HINT, so it can never count as a permission denied here.
 --   * Phase 119 adds no error keys of its own.
 --
--- Section N is the key test: every Free value is made as strict as possible (limits of
--- 0 or 1, every switch off), and A can STILL save, share and invite exactly as before.
--- That proves nothing reads the catalogue yet: the app keeps using private.vault_limits,
--- private.share_limits and organizations.seat_limit, which Phase 119 does not change.
+-- Section N is the key test: every value of a plan A does NOT hold (Enterprise) is made
+-- as strict as possible (limits of 0 or 1, every switch off), and A can STILL save, share
+-- and invite exactly as before. That proves editing the catalogue changes nothing for
+-- someone who is not on that plan.
+-- Changed in Phase 121: section N used to make FREE strict, to prove that nothing read
+-- the catalogue yet. Since Phase 121 the limit functions DO read it (A, with no
+-- subscription, is on Free), so the strict plan is now Enterprise (steps 120 and 137;
+-- the labels of section N say so). Every other step, and the count of 107, is unchanged.
+-- Reading the plans is proved by supabase/phase121/RUN_2_proof.sql.
 --
 -- AFTER this proof passes, run the earlier proofs again. They must still say:
 --   supabase/phase114/RUN_2_proof.sql  "PHASE 114 PROOF: 66 PASS, 0 FAIL"
@@ -365,18 +370,18 @@ begin
              'ok', null,
              'select exists (select 1 from public.plan_entitlements pe where pe.plan_id = ''proof119_u'' and pe.limit_value = 2 and pe.updated_at = now())'),
 
-        -- ---- N. Nothing reads the catalogue yet ----
-        (120, 'admin', 'Setup (admin): every Free value is made as strict as possible (limits 0 or 1, every switch off)',
-             'update public.plan_entitlements pe set limit_value = case when pe.kind = ''limit'' then (case when pe.entitlement_key in (''vault.personal_deals'', ''vault.org_deals'', ''vault.deal_bytes'', ''share.max_days'', ''org.seats'') then 1 else 0 end) end, unlimited = false, switch_value = case when pe.kind = ''switch'' then false end where pe.plan_id = ''free''',
+        -- ---- N. A plan A does not hold (Enterprise) changes nothing for A (Phase 121: was Free) ----
+        (120, 'admin', 'Setup (admin): every Enterprise value is made as strict as possible (limits 0 or 1, every switch off); A is on Free',
+             'update public.plan_entitlements pe set limit_value = case when pe.kind = ''limit'' then (case when pe.entitlement_key in (''vault.personal_deals'', ''vault.org_deals'', ''vault.deal_bytes'', ''share.max_days'', ''org.seats'') then 1 else 0 end) end, unlimited = false, switch_value = case when pe.kind = ''switch'' then false end where pe.plan_id = ''enterprise''',
              'ok', null,
-             'select private.plan_limit(''free'', ''vault.personal_deals'') = 1 and private.plan_limit(''free'', ''vault.deal_bytes'') = 1 and private.plan_limit(''free'', ''share.links_per_deal'') = 0 and private.plan_limit(''free'', ''org.seats'') = 1 and not private.plan_switch(''free'', ''share.enabled'')'),
+             'select private.plan_limit(''enterprise'', ''vault.personal_deals'') = 1 and private.plan_limit(''enterprise'', ''vault.deal_bytes'') = 1 and private.plan_limit(''enterprise'', ''share.links_per_deal'') = 0 and private.plan_limit(''enterprise'', ''org.seats'') = 1 and not private.plan_switch(''enterprise'', ''share.enabled'')'),
         (121, 'admin', 'private.vault_limits still returns 500 / 2000 / 262144',
              'select concat_ws(''/'', x.vl_user_deals, x.vl_org_deals, x.vl_deal_bytes) from private.vault_limits(null, null) x',
              'ok', '500/2000/262144', null),
         (122, 'admin', 'private.share_limits still returns its Phase 118 values',
              'select concat_ws(''/'', x.sl_enabled::text, x.sl_links_per_deal, x.sl_open_per_user, x.sl_open_per_org, x.sl_created_per_day, x.sl_default_days, x.sl_max_days, x.sl_day_choices::text) from private.share_limits(null, null) x',
              'ok', 'true/5/50/200/100/7/30/{1,7,30}', null),
-        (124, 'a', 'A saves a personal deal (Free now says 1 deal of at most 1 byte)',
+        (124, 'a', 'A saves a personal deal (Enterprise now says 1 deal of at most 1 byte)',
              'select set_config(''proof119.p1'', (select d.id::text from public.create_vault_deal(null, ''Bond'', ''P119 A personal 1'', ''{"face": 1000}'', ''{"price": 950}'') d), true)',
              'ok', null,
              format('select exists (select 1 from public.vault_deals d where d.id = %s and d.created_by = %L)', v_p1, v_u_a)),
@@ -388,25 +393,25 @@ begin
              'select set_config(''proof119.org'', public.create_organization(''Phase 119 proof org'')::text, true)',
              'ok', null,
              format('select exists (select 1 from public.memberships m where m.organization_id = %s and m.user_id = %L and m.role = ''owner'')', v_org, v_u_a)),
-        (127, 'admin', 'private.org_seat_limit of the new organization is still NULL (no limit), whatever Free says',
+        (127, 'admin', 'private.org_seat_limit of the new organization is still NULL (no limit), whatever Enterprise says',
              format('select coalesce(private.org_seat_limit(%s)::text, ''null'')', v_org),
              'ok', 'null', null),
-        (128, 'a', 'A saves an organization deal (Free now says 1 per organization)',
+        (128, 'a', 'A saves an organization deal (Enterprise now says 1 per organization)',
              format('select set_config(''proof119.o1'', (select d.id::text from public.create_vault_deal(%s, ''Murabaha'', ''P119 A org 1'', ''{"cost": 500}'', ''{"profit": 50}'') d), true)', v_org),
              'ok', null, null),
         (129, 'a', 'A saves a second organization deal: still allowed',
              format('select d.id::text from public.create_vault_deal(%s, ''Ijara'', ''P119 A org 2'', ''{"cost": 300}'', ''{"rent": 10}'') d', v_org),
              'ok', null,
              format('select (select count(*) from public.vault_deals d where d.organization_id = %s) = 2', v_org)),
-        (130, 'a', 'A shares personal deal 1 for 30 days: still allowed (Free now says sharing off, 1 day at most)',
+        (130, 'a', 'A shares personal deal 1 for 30 days: still allowed (Enterprise now says sharing off, 1 day at most)',
              format('select r.link_id::text from public.create_share_link(%s, 30) r', v_p1),
              'ok', null,
              format('select exists (select 1 from public.vault_share_links s where s.deal_id = %s and s.expires_at = s.created_at + interval ''30 days'')', v_p1)),
-        (131, 'a', 'A shares personal deal 1 again: still allowed (Free now says 0 links per deal, per person and per day)',
+        (131, 'a', 'A shares personal deal 1 again: still allowed (Enterprise now says 0 links per deal, per person and per day)',
              format('select r.link_id::text from public.create_share_link(%s) r', v_p1),
              'ok', null,
              format('select (select count(*) from public.vault_share_links s where s.deal_id = %s and s.revoked_at is null and s.expires_at > now()) = 2', v_p1)),
-        (132, 'a', 'A shares an organization deal: still allowed (Free now says 0 per organization)',
+        (132, 'a', 'A shares an organization deal: still allowed (Enterprise now says 0 per organization)',
              format('select r.link_id::text from public.create_share_link(%s) r', v_o1),
              'ok', null,
              format('select exists (select 1 from public.vault_share_links s where s.deal_id = %s and s.organization_id = %s)', v_o1, v_org)),
@@ -416,15 +421,15 @@ begin
         (134, 'a', 'A invites a first person: allowed',
              format('select i.invitation_id::text from public.create_invitation(%s, %L) i', v_org, v_email1),
              'ok', null, null),
-        (135, 'a', 'A invites a second person: still allowed (Free now says 1 seat)',
+        (135, 'a', 'A invites a second person: still allowed (Enterprise now says 1 seat)',
              format('select i.invitation_id::text from public.create_invitation(%s, %L) i', v_org, v_email2),
              'ok', null,
              format('select (select count(*) from public.invitations i where i.organization_id = %s and i.accepted_at is null and i.revoked_at is null) = 2', v_org)),
         (136, 'a', 'The seats now show 1 member and 2 open invitations, still no limit',
              format('select coalesce(s.seat_limit::text, ''null'') || ''/'' || s.member_count || ''/'' || s.open_invite_count from public.get_org_seats(%s) s', v_org),
              'ok', 'null/1/2', null),
-        (137, 'admin', 'The strict Free values were in place the whole time (personal deals / sharing / seats)',
-             'select private.plan_limit(''free'', ''vault.personal_deals'')::text || ''/'' || private.plan_switch(''free'', ''share.enabled'')::text || ''/'' || private.plan_limit(''free'', ''org.seats'')::text',
+        (137, 'admin', 'The strict Enterprise values were in place the whole time (personal deals / sharing / seats)',
+             'select private.plan_limit(''enterprise'', ''vault.personal_deals'')::text || ''/'' || private.plan_switch(''enterprise'', ''share.enabled'')::text || ''/'' || private.plan_limit(''enterprise'', ''org.seats'')::text',
              'ok', '1/false/1', null),
 
         -- ---- Z. Nothing new is reachable ----
