@@ -19,6 +19,11 @@ export const SHARE_EXPIRY_DAYS = [1, 7, 30] as const;
 export type ShareExpiryDays = (typeof SHARE_EXPIRY_DAYS)[number];
 export const DEFAULT_SHARE_DAYS: ShareExpiryDays = 7;
 export const SHARE_TITLE_MAX = 200;
+// Shown to people only. The real caps live in private.share_limits in the database.
+export const SHARE_LINKS_PER_DEAL = 5;
+export const SHARE_OPEN_PERSONAL_LIMIT = 50;
+export const SHARE_OPEN_ORG_LIMIT = 200;
+export const SHARE_CREATED_PER_DAY = 100;
 
 /** The only message a visitor ever sees when a link does not open, whatever the reason. */
 export const LINK_NOT_AVAILABLE = "This link is not available.";
@@ -31,7 +36,7 @@ export const SHARE_ERROR_MESSAGES = {
   not_found: "That deal or link was not found. It may have been deleted, or you may no longer have access.",
   not_allowed: "Only owners and admins can share organization deals or stop sharing them.",
   share_limit:
-    "Too many share links. Revoke some first. The limits are 5 open links per deal, 50 for your personal deals, 200 per organization, and 100 new links a day.",
+    `Too many share links. Revoke some first. The limits are ${SHARE_LINKS_PER_DEAL} open links per deal, ${SHARE_OPEN_PERSONAL_LIMIT} for your personal deals, ${SHARE_OPEN_ORG_LIMIT} per organization, and ${SHARE_CREATED_PER_DAY} new links a day.`,
   invalid_expiry: "Choose how long the link works: 1, 7 or 30 days.",
   invalid_title: `Shared titles must be 1 to ${SHARE_TITLE_MAX} characters.`,
   sharing_off: "Sharing is not available on your plan.",
