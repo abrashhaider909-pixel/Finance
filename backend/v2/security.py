@@ -1,8 +1,11 @@
-"""Security layer: slowapi in-memory rate limiting, request IDs, access logging, JWT (admin/analyst)."""
+"""Security layer: slowapi in-memory rate limiting, request IDs, access logging, JWT (admin/analyst),
+and (Phase 123) personal API keys in the X-API-Key header."""
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import hmac
+import ipaddress
 import logging
 import os
 import re
@@ -20,6 +23,7 @@ from slowapi import Limiter
 from starlette.middleware import Middleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from . import api_keys
 from .common import error
 
 access_log = logging.getLogger("noorfinance.http")
@@ -57,28 +61,76 @@ def extra_cors_origins() -> list[str]:
     return [o for o in items if o and re.match(r"^https?://[^\s*]+$", o)]
 
 
+def _proxy_hops() -> int:
+    """How many trusted proxies sit in front of the app (TRUST_PROXY_HOPS, default 1, 1 to 5)."""
+    try:
+        return max(1, min(int(os.environ.get("TRUST_PROXY_HOPS", "1").strip() or "1"), 5))
+    except ValueError:
+        return 1
+
+
 def _client_ip(scope: Scope) -> str:
-    if os.environ.get("TRUST_PROXY", "").strip().lower() in ("1", "true", "yes"):
-        for name, value in scope.get("headers", []):
-            if name == b"x-forwarded-for":
-                first = value.decode("latin-1").split(",")[0].strip()
-                if first:
-                    return first
+    """The caller's address for per-IP limits.
+
+    TRUST_PROXY off (default): the TCP peer. Behind a hosting proxy that is the proxy's own
+    address, so every caller shares one bucket.
+    TRUST_PROXY on: the X-Forwarded-For entry written by OUR proxy, counted from the RIGHT
+    (TRUST_PROXY_HOPS proxies, default 1). Everything to the left of it was written by the
+    caller and is ignored, so a forged X-Forwarded-For cannot pick the address. If the header
+    is missing, too short or not an IP address, the TCP peer is used.
+    """
     client = scope.get("client")
-    return client[0] if client else "unknown"
+    peer = client[0] if client else "unknown"
+    if os.environ.get("TRUST_PROXY", "").strip().lower() not in ("1", "true", "yes"):
+        return peer
+    entries: list[str] = []
+    for name, value in scope.get("headers", []):
+        if name == b"x-forwarded-for":
+            entries.extend(part.strip() for part in value.decode("latin-1").split(","))
+    hops = _proxy_hops()
+    if len(entries) < hops:
+        return peer
+    try:
+        return str(ipaddress.ip_address(entries[-hops]))
+    except ValueError:
+        return peer
+
+
+def _key_path(path: str) -> bool:
+    """Paths where an X-API-Key header is checked. Health and the demo token route ignore it."""
+    return path.startswith("/api/") and path not in HEALTH_PATHS and path not in AUTH_PATHS
+
+
+INVALID_KEY = "The API key is not valid."
+BOTH_CREDENTIALS = "Send either 'Authorization: Bearer <token>' or 'X-API-Key', not both."
+KEY_NOT_ON_PLAN = "API access is not included in your current plan."
+KEY_CHECK_UNAVAILABLE = "The API key could not be checked right now. Please retry shortly."
+KEYS_NOT_CONFIGURED = "API keys are not configured on this server."
+
+
+def _invalid_key() -> JSONResponse:
+    """One identical answer for a malformed, unknown, revoked or expired key, or a banned owner."""
+    resp = error(401, [INVALID_KEY], "invalid_api_key")
+    resp.headers["WWW-Authenticate"] = "ApiKey"
+    return resp
 
 
 class SecurityMiddleware:
     """Request ID + slowapi rate limiting + access log + friendly 500s, as one pure-ASGI layer."""
 
     def __init__(self, app: ASGIApp, v2_limit: Optional[str] = None, health_limit: Optional[str] = None,
-                 auth_limit: Optional[str] = None) -> None:
+                 auth_limit: Optional[str] = None, api_key_limit: Optional[str] = None,
+                 api_key_fail_limit: Optional[str] = None) -> None:
         self.app = app
         self.limiter = Limiter(key_func=lambda request: "", storage_uri="memory://", strategy="fixed-window")
         self.limits = {
             "v2": parse_limit(v2_limit or env_limit("RATE_LIMIT", "60/minute")),
             "health": parse_limit(health_limit or env_limit("RATE_LIMIT_HEALTH", "200/minute")),
             "auth": parse_limit(auth_limit or env_limit("RATE_LIMIT_AUTH", "10/minute")),
+            # Per key (counted by key id, only after the key was accepted).
+            "api_key": parse_limit(api_key_limit or env_limit("RATE_LIMIT_API_KEY", "60/minute")),
+            # Refused keys per client IP: counted and logged ONLY, never blocks (see _refused).
+            "api_key_fail": parse_limit(api_key_fail_limit or env_limit("RATE_LIMIT_API_KEY_FAIL", "10/minute")),
         }
 
     @staticmethod
@@ -103,6 +155,71 @@ class SecurityMiddleware:
         ]
         return allowed, headers, retry
 
+    def _refused(self, scope: Scope, reason: str, path: str) -> None:
+        """A refused key. Counted per client IP and logged; this NEVER blocks a request.
+
+        The client IP is not trustworthy enough to block on: behind the hosting proxy it can
+        be the proxy's own address (all callers share it), and people behind one NAT share
+        one address. Blocking would let anyone lock other people's valid keys out. Valid
+        keys are limited only by their own per-key bucket, which only the key's holder can
+        fill. The key and its hash are never logged.
+        """
+        rid = current_request_id()
+        security_log.info("rid=%s api key refused (%s) on %s", rid, reason, path)
+        ip = _client_ip(scope)
+        item = self.limits["api_key_fail"]
+        counted = self.limiter._limiter.hit(item, "api_key_fail", ip)
+        remaining = self.limiter._limiter.get_window_stats(item, "api_key_fail", ip).remaining
+        if counted and remaining == 0:  # once per window and IP, when the threshold is reached
+            security_log.warning("rid=%s many refused API keys from ip=%s (limit %s reached); "
+                                 "counted and logged only, nothing is blocked", rid, ip, item)
+
+    async def _check_key(self, scope: Scope, raw_keys: list[bytes],
+                         path: str) -> tuple[Optional[JSONResponse], list[tuple[bytes, bytes]]]:
+        """Checks X-API-Key. Returns (error response or None, rate-limit headers).
+        On success the identity is put in scope["state"]["api_key"]. Fails closed."""
+        rid = current_request_id()
+        if any(name == b"authorization" for name, _ in scope.get("headers", [])):
+            security_log.info("rid=%s api key refused (both Authorization and X-API-Key) on %s", rid, path)
+            return error(400, [BOTH_CREDENTIALS], "conflicting_credentials"), []
+        key = api_keys.well_formed(raw_keys[0].decode("latin-1")) if len(raw_keys) == 1 else None
+        if key is None:
+            self._refused(scope, "malformed", path)
+            return _invalid_key(), []
+        key_hash = api_keys.hash_key(key)
+        del key  # only the hash is used from here on
+        try:
+            result = await asyncio.wait_for(api_keys.get_checker()(key_hash),
+                                            timeout=api_keys.check_timeout() + 0.5)
+        except api_keys.NotConfigured:
+            security_log.error("rid=%s API keys are not configured (%s / %s)", rid,
+                               api_keys.URL_ENV, api_keys.SECRET_ENV)
+            return error(500, [KEYS_NOT_CONFIGURED], "api_keys_not_configured"), []
+        except Exception as exc:  # slow, down or a bad reply: never fall back to anonymous
+            security_log.warning("rid=%s api key check unavailable (%s) on %s", rid, type(exc).__name__, path)
+            resp = error(503, [KEY_CHECK_UNAVAILABLE], "auth_unavailable")
+            resp.headers["Retry-After"] = "5"
+            return resp, []
+        if result.status == "no_plan":
+            security_log.info("rid=%s api key refused (plan has no api.access) on %s", rid, path)
+            return error(403, [KEY_NOT_ON_PLAN], "api_not_on_plan"), []
+        if result.status != "ok" or not result.key_id:
+            self._refused(scope, "invalid", path)
+            return _invalid_key(), []
+        allowed, rate_headers, retry = self._hit("api_key", result.key_id)
+        if not allowed:
+            security_log.info("rid=%s api key %s rate limited on %s", rid, result.key_id, path)
+            resp = error(429, [f"Too many requests. Please retry in {retry} seconds."], "rate_limited")
+            resp.headers["Retry-After"] = str(retry)
+            for name, value in rate_headers:
+                resp.headers[name.decode()] = value.decode()
+            return resp, []
+        scope["state"] = {**(scope.get("state") or {}), "api_key": {
+            "key_id": result.key_id, "user_id": result.user_id, "plan": result.plan_id,
+            "expires_at": result.expires_at}}
+        security_log.info("rid=%s api key accepted key_id=%s plan=%s on %s", rid, result.key_id, result.plan_id, path)
+        return None, rate_headers
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
@@ -119,7 +236,25 @@ class SecurityMiddleware:
             return {k.decode(): v.decode() for k, v in extra}
 
         try:
-            bucket = self._bucket(path) if method != "OPTIONS" else None
+            # Phase 123: the X-API-Key header never travels further than this layer.
+            raw_keys = [v for k, v in scope.get("headers", []) if k == api_keys.HEADER]
+            if raw_keys:
+                scope = dict(scope)
+                scope["headers"] = [(k, v) for k, v in scope.get("headers", []) if k != api_keys.HEADER]
+            if raw_keys and method != "OPTIONS" and _key_path(path):
+                # A request WITH a key is limited by its own key bucket only, never by the
+                # shared per-IP bucket, so nobody else's traffic can lock a valid key out.
+                key_error, key_headers = await self._check_key(scope, raw_keys, path)
+                extra += key_headers
+                if key_error is not None:
+                    state["status"] = key_error.status_code
+                    for name, value in extra:
+                        key_error.headers[name.decode()] = value.decode()
+                    await key_error(scope, receive, send)
+                    return
+                bucket = None
+            else:
+                bucket = self._bucket(path) if method != "OPTIONS" else None
             if bucket:
                 allowed, rate_headers, retry = self._hit(bucket, _client_ip(scope))
                 extra += rate_headers
@@ -199,8 +334,22 @@ def issue_token(subject: str, role: str, secret: str) -> tuple[str, int]:
     return jwt.encode(claims, secret, algorithm=ALGORITHM), ttl * 60
 
 
+def api_key_identity(request: Request) -> Optional[dict]:
+    """The identity of an accepted X-API-Key (set by SecurityMiddleware), or None."""
+    identity = request.scope.get("state", {}).get("api_key")
+    return identity if isinstance(identity, dict) else None
+
+
 def authenticate(request: Request) -> tuple[Optional[dict], Optional[JSONResponse]]:
-    """Optional auth: no header -> (None, None) and a log line; bad header/token -> 401."""
+    """Optional auth: no header -> (None, None) and a log line; bad header/token -> 401.
+    An X-API-Key accepted by the middleware counts as signed in (role analyst, never admin);
+    a refused key never gets this far."""
+    identity = api_key_identity(request)
+    if identity is not None:
+        exp = identity.get("expires_at")
+        return {"sub": identity["user_id"], "role": "analyst", "auth": "api_key",
+                "key_id": identity["key_id"], "plan": identity["plan"],
+                "exp": int(exp.timestamp()) if exp else None}, None
     header = request.headers.get("authorization")
     if not header:
         security_log.info("rid=%s unauthenticated access to %s", current_request_id(), request.url.path)
@@ -267,8 +416,26 @@ async def whoami(request: Request) -> Any:
         return err
     if claims is None:
         return _unauthorized("Sign in required: send 'Authorization: Bearer <token>'")
-    return {"username": claims["sub"], "role": claims["role"],
-            "expires_at": datetime.fromtimestamp(claims["exp"], timezone.utc).isoformat(timespec="seconds")}
+    out = {"username": claims["sub"], "role": claims["role"],
+           "expires_at": datetime.fromtimestamp(claims["exp"], timezone.utc).isoformat(timespec="seconds")
+           if claims.get("exp") is not None else None}
+    if claims.get("auth") == "api_key":
+        out["auth"] = "api_key"
+    return out
+
+
+@router.get("/auth/key")
+async def key_whoami(request: Request) -> Any:
+    """Who an API key belongs to. Requires X-API-Key; a Bearer token is not enough."""
+    identity = api_key_identity(request)
+    if identity is None:
+        resp = error(401, ["API key required: send your key in the X-API-Key header"], "unauthorized")
+        resp.headers["WWW-Authenticate"] = "ApiKey"
+        return resp
+    exp = identity.get("expires_at")
+    return {"auth": "api_key", "key_id": identity["key_id"], "user_id": identity["user_id"],
+            "plan": identity["plan"],
+            "expires_at": exp.astimezone(timezone.utc).isoformat(timespec="seconds") if exp else None}
 
 
 def health_payload() -> dict:
