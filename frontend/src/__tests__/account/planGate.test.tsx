@@ -73,7 +73,7 @@ describe("PlanGate", () => {
     window.localStorage.setItem(FREE_COUNT_KEY, "1");
     renderGate("basic");
     expect(screen.queryByText("THE CALCULATOR")).toBeNull();
-    expect(screen.getByRole("dialog").textContent).toContain("A paid plan unlocks this calculator");
+    expect(screen.getByRole("dialog").textContent).toContain("Basic unlocks this calculator");
   });
 
   it("loading: a neutral loading line, no calculator and no paywall", () => {

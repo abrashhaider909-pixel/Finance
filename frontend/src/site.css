@@ -798,9 +798,16 @@ a {
 
 .pricing-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
   gap: 16px;
+}
+
+/* Four plan cards: two by two until the screen is wide enough (phones: one column, below). */
+@media (max-width: 1100px) {
+  .pricing-grid {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .pricing-card {

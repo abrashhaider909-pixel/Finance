@@ -1,9 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-// Online payment returns in a later phase. Until then Pro and Enterprise cannot be bought
-// here, and this page links to no payment provider. Basic is an older, hidden plan and
-// Team is not sold yet, so neither has a card.
+// Online payment returns in a later phase. Until then Basic, Pro and Enterprise cannot be
+// bought here, and this page links to no payment provider. Team is not sold yet, so it has
+// no card.
 type PlanCard = {
   name: string;
   price: string;
@@ -28,6 +28,20 @@ const plans: PlanCard[] = [
     ],
     popular: false,
     free: true,
+  },
+  {
+    name: "Basic",
+    price: "2,499",
+    period: "/month",
+    tag: "For learners",
+    // Only what the Basic plan gives (calculators_basic; no Pro calculators, no API).
+    features: [
+      "The core calculators: Sukuk vs Bond, Murabaha, Ijara and Halal Mortgage",
+      "Unlimited runs of the core calculators",
+      "PDF reports",
+    ],
+    popular: false,
+    free: false,
   },
   {
     name: "Pro",
@@ -116,7 +130,7 @@ export default function Pricing() {
         ))}
       </div>
       <p className="pricing-note">
-        Online payment is coming soon. Until then, Pro and Enterprise cannot be bought on this page.
+        Online payment is coming soon. Until then, Basic, Pro and Enterprise cannot be bought on this page.
       </p>
     </div>
   );

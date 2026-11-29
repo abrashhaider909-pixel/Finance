@@ -7,8 +7,7 @@ type PaywallProps = {
 };
 
 export default function Paywall({ tier, onClose }: PaywallProps) {
-  // Basic is not sold any more, so a Basic-level calculator just needs "a paid plan".
-  const label = tier === "pro" ? "Pro" : "A paid plan";
+  const label = tier === "pro" ? "Pro" : "Basic";
 
   return (
     <div

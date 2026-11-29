@@ -140,7 +140,7 @@ export default function Calculators() {
                     type="button"
                     onClick={() => setPaywallTier(calculator.requiredTier)}
                   >
-                    {calculator.requiredTier === "pro" ? "Upgrade to Pro" : "See plans"}
+                    {calculator.requiredTier === "pro" ? "Upgrade to Pro" : "Upgrade to Basic"}
                   </button>
                 );
               })()
