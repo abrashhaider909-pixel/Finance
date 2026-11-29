@@ -3,8 +3,9 @@
  * matches what the app uses today. Reads the lines between PLAN SEED START and END in
  * supabase/migrations/20261129100000_phase119_plans.sql.
  *
- * Nothing in the app reads the catalogue yet (enforcement is Phase 121). This test makes
- * sure that, when it does, the Free plan gives everyone exactly today's limits.
+ * Since Phase 121 the database limit functions read the catalogue (everyone without a
+ * live subscription is on Free; supabase/migrations/20261129120000_phase121_plan_limits.sql).
+ * This test makes sure the Free plan gives everyone exactly the limits the app shows.
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
