@@ -27,11 +27,15 @@
 --     as a permission denied here.
 --   * Phase 120 adds no error keys of its own.
 --
--- Section N is the key test: A has only a canceled subscription and O an expired one,
--- and A can save, share and invite exactly as before. Then A gets a live Enterprise
--- subscription and O a live Team one, and every limit is STILL exactly today's value
--- (private.vault_limits, private.share_limits, organizations.seat_limit). That proves
--- nothing reads the subscriptions yet.
+-- Section N: A has only a canceled subscription and O an expired one, and A can save,
+-- share and invite exactly as before. Then A gets a live Enterprise subscription and O a
+-- live Team one.
+-- Changed in Phase 121: section N used to prove that nothing read the subscriptions yet
+-- (every limit stayed today's value). Since Phase 121 the limit functions DO read them,
+-- so steps 168-171 now expect the plans' values (A Enterprise, O Team) and step 193
+-- expects exactly the 3 Phase 121 limit functions to name user_plan / org_plan. Every
+-- other step, and the count of 146, is unchanged. Run before Phase 121 RUN_1, or after
+-- phase121/undo.sql, those 5 steps fail: that is expected.
 --
 -- AFTER this proof passes, run the earlier proofs again. They must still say:
 --   supabase/phase114/RUN_2_proof.sql  "PHASE 114 PROOF: 66 PASS, 0 FAIL"
@@ -519,7 +523,7 @@ begin
              format('select private.user_plan(%s) || ''/'' || private.org_plan(%s) || ''/'' || private.user_plan(%s) || ''/'' || private.org_plan(%s)', v_c, v_o, v_b, v_p),
              'ok', 'free/free/enterprise/enterprise', null),
 
-        -- ---- N. Nothing reads the subscriptions yet ----
+        -- ---- N. Canceled / expired give today's limits; live plans are read (since Phase 121) ----
         (160, 'a', 'A (canceled subscription) saves a personal deal',
              'select set_config(''proof120.p1'', (select d.id::text from public.create_vault_deal(null, ''Bond'', ''P120 A personal 1'', ''{"face": 1000}'', ''{"price": 950}'') d), true)',
              'ok', null,
@@ -550,17 +554,17 @@ begin
              v_ins || format('(null, %s, ''team'', ''active'', now(), now() + interval ''30 days'', ''proof120'', null, %L)', v_o, 'sub_o2_' || v_tag),
              'ok', null,
              format('select private.org_plan(%s) = ''team'' and private.plan_limit(''team'', ''org.seats'') = 10', v_o)),
-        (168, 'admin', 'private.vault_limits for A in O is still 500 / 2000 / 262144',
-             format('select concat_ws(''/'', x.vl_user_deals, x.vl_org_deals, x.vl_deal_bytes) from private.vault_limits(%s, %s) x', v_a, v_o),
-             'ok', '500/2000/262144', null),
-        (169, 'admin', 'private.share_limits for A in O is still its Phase 118 values',
-             format('select concat_ws(''/'', x.sl_enabled::text, x.sl_links_per_deal, x.sl_open_per_user, x.sl_open_per_org, x.sl_created_per_day, x.sl_default_days, x.sl_max_days, x.sl_day_choices::text) from private.share_limits(%s, %s) x', v_a, v_o),
-             'ok', 'true/5/50/200/100/7/30/{1,7,30}', null),
-        (170, 'admin', 'private.org_seat_limit(O) is still NULL (no limit), not Team''s 10',
-             format('select coalesce(private.org_seat_limit(%s)::text, ''null'')', v_o), 'ok', 'null', null),
-        (171, 'a', 'O''s seats are unchanged: no limit, 3 members, 1 open invitation',
+        (168, 'admin', 'private.vault_limits for A (Enterprise) in O (Team): unlimited personal deals, Team''s 10000, 262144 bytes',
+             format('select coalesce(x.vl_user_deals::text, ''unlimited'') || ''/'' || coalesce(x.vl_org_deals::text, ''unlimited'') || ''/'' || coalesce(x.vl_deal_bytes::text, ''unlimited'') from private.vault_limits(%s, %s) x', v_a, v_o),
+             'ok', 'unlimited/10000/262144', null),
+        (169, 'admin', 'private.share_limits for A (Enterprise) in O (Team): Team per deal and per organization, A''s own open and daily caps',
+             format('select coalesce(x.sl_enabled::text, ''null'') || ''/'' || coalesce(x.sl_links_per_deal::text, ''unlimited'') || ''/'' || coalesce(x.sl_open_per_user::text, ''unlimited'') || ''/'' || coalesce(x.sl_open_per_org::text, ''unlimited'') || ''/'' || coalesce(x.sl_created_per_day::text, ''unlimited'') || ''/'' || coalesce(x.sl_default_days::text, ''unlimited'') || ''/'' || coalesce(x.sl_max_days::text, ''unlimited'') || ''/'' || coalesce(x.sl_day_choices::text, ''null'') from private.share_limits(%s, %s) x', v_a, v_o),
+             'ok', 'true/10/unlimited/1000/1000/7/30/{1,7,30}', null),
+        (170, 'admin', 'private.org_seat_limit(O) = Team''s 10 (no manual override set)',
+             format('select coalesce(private.org_seat_limit(%s)::text, ''null'')', v_o), 'ok', '10', null),
+        (171, 'a', 'O''s seats now show Team''s limit: 10, 3 members, 1 open invitation',
              format('select coalesce(s.seat_limit::text, ''null'') || ''/'' || s.member_count || ''/'' || s.open_invite_count from public.get_org_seats(%s) s', v_o),
-             'ok', 'null/3/1', null),
+             'ok', '10/3/1', null),
         (172, 'a', 'A saves a second personal deal, exactly as before',
              'select d.id::text from public.create_vault_deal(null, ''Zakat'', ''P120 A personal 2'', ''{"wealth": 9000}'', ''{"zakat": 225}'') d',
              'ok', null,
@@ -599,9 +603,9 @@ begin
         (192, 'admin', 'Nobody but the owner may run the 7 new functions (anon / authenticated / PUBLIC)',
              'select bool_or(has_function_privilege(''anon'', pp.oid, ''EXECUTE''))::text || ''/'' || bool_or(has_function_privilege(''authenticated'', pp.oid, ''EXECUTE''))::text || ''/'' || bool_or(has_function_privilege(''public'', pp.oid, ''EXECUTE''))::text || ''/'' || count(*)::text from pg_proc pp join pg_namespace pn on pn.oid = pp.pronamespace where pn.nspname = ''private'' and pp.proname in (''subscriptions_set_updated_at'', ''subscriptions_check_audience'', ''subscriptions_keep_holder'', ''plan_provider_prices_set_updated_at'', ''subscription_grants_plan'', ''user_plan'', ''org_plan'')',
              'ok', 'false/false/false/7', null),
-        (193, 'admin', 'No other function body names a Phase 120 table or function',
+        (193, 'admin', 'Only the 3 Phase 121 limit functions name a Phase 120 table or function (besides user_plan / org_plan)',
              'select coalesce(string_agg(pn.nspname::text || ''.'' || pp.proname::text, '', '' order by pn.nspname::text collate "C", pp.proname::text collate "C"), ''(none)'') from pg_proc pp join pg_namespace pn on pn.oid = pp.pronamespace where pn.nspname in (''public'', ''private'') and pp.proname not in (''user_plan'', ''org_plan'') and not exists (select 1 from pg_depend d where d.classid = ''pg_proc''::regclass and d.objid = pp.oid and d.deptype = ''e'') and pp.prosrc ~* ''\m(subscriptions|plan_provider_prices|subscription_grants_plan|user_plan|org_plan)\M''',
-             'ok', '(none)', null)
+             'ok', 'private.org_seat_limit, private.share_limits, private.vault_limits', null)
       ) as st(s_no, s_actor, s_label, s_sql, s_want, s_value, s_extra)
      order by st.s_no
   loop
