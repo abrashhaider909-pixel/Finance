@@ -2728,3 +2728,75 @@ a {
     padding: 26px 20px;
   }
 }
+
+/* Phase 133: Terms, Privacy and Refund pages. */
+.legal-page {
+  max-width: 780px;
+}
+
+.legal-page .page-heading {
+  margin-bottom: 28px;
+}
+
+.legal-updated {
+  margin: 12px 0 0;
+  color: var(--site-muted);
+  font-size: 0.9rem;
+}
+
+.legal-disclaimer {
+  margin: 0 0 32px;
+  padding: 18px 20px;
+  border: 1px solid var(--site-line);
+  border-left: 4px solid var(--site-green);
+  border-radius: 8px;
+  background: rgba(26, 61, 46, 0.05);
+  color: var(--site-ink);
+  line-height: 1.65;
+}
+
+.legal-section {
+  margin: 0 0 28px;
+}
+
+.legal-section h2 {
+  margin: 0 0 10px;
+  font-size: 1.3rem;
+}
+
+.legal-section p,
+.legal-section li {
+  color: var(--site-ink);
+  line-height: 1.7;
+}
+
+.legal-section ul {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.legal-section a,
+.legal-related a,
+.auth-legal a,
+.footer-disclaimer a {
+  color: var(--site-green);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.legal-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--site-line);
+}
+
+.auth-legal {
+  margin: 16px 0 0;
+  color: var(--site-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: center;
+}

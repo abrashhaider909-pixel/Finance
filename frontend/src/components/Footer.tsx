@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { FOOTER_DISCLAIMER, LEGAL_PATHS } from "../lib/legal";
 
 export default function Footer() {
   return (
@@ -13,6 +14,9 @@ export default function Footer() {
           <Link to="/pricing">Pricing</Link>
           <Link to="/about">About</Link>
           <Link to="/dashboard">Dashboard</Link>
+          <Link to={LEGAL_PATHS.terms}>Terms</Link>
+          <Link to={LEGAL_PATHS.privacy}>Privacy</Link>
+          <Link to={LEGAL_PATHS.refunds}>Refunds</Link>
         </nav>
         <div className="footer-social" aria-label="Social links">
           <a href="https://www.linkedin.com/" aria-label="LinkedIn">
@@ -22,7 +26,9 @@ export default function Footer() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.6 5.6 22H2.4l7.3-8.4L1.8 2h6.5l4.5 6.8L18.9 2Zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20Z" /></svg>
           </a>
         </div>
-        <p className="footer-disclaimer">Educational - Not financial advice</p>
+        <p className="footer-disclaimer">
+          {FOOTER_DISCLAIMER} See our <Link to={LEGAL_PATHS.terms}>Terms of Service</Link>.
+        </p>
         <p className="footer-copyright">© {new Date().getFullYear()} NoorFinance</p>
       </div>
     </footer>

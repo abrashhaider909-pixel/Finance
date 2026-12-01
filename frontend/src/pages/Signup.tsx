@@ -7,6 +7,7 @@ import { captchaArgs } from "../lib/turnstile";
 import { useTurnstile } from "../hooks/useTurnstile";
 import { useCooldown } from "../hooks/useCooldown";
 import TurnstileWidget from "../components/TurnstileWidget";
+import { LEGAL_PATHS } from "../lib/legal";
 
 export default function Signup() {
   const { user, loading, authError, configurationError, signUp, resendConfirmation } = useAuth();
@@ -119,6 +120,10 @@ export default function Signup() {
             {submitting ? "Creating account…" : "Create Account"}
           </button>
         </form>
+        <p className="auth-legal">
+          By creating an account you agree to the <Link to={LEGAL_PATHS.terms}>Terms of Service</Link> and{" "}
+          <Link to={LEGAL_PATHS.privacy}>Privacy Policy</Link>.
+        </p>
         <p className="auth-switch">Already have an account? <Link to={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link></p>
       </section>
     </div>

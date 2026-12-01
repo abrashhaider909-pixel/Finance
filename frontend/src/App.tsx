@@ -32,6 +32,9 @@ import { AuthProvider } from "./context/AuthContext";
 import { VaultProvider } from "./features/phase18/hooks/useCloudVault";
 import "./site.css";
 import Pricing from "./pages/Pricing";
+import Terms from "./pages/Terms";
+import Privacy from "./pages/Privacy";
+import Refunds from "./pages/Refunds";
 
 const VaultPage = lazy(() => import("./features/phase18/pages/VaultPage"));
 const SharedLinkPage = lazy(() => import("./features/phase18/pages/SharedLinkPage"));
@@ -188,6 +191,10 @@ export default function App() {
               <Route path="/share/:token" element={<OldShareLinkPage />} />
               <Route path="/api-keys" element={<RequireAal2><ApiKeysPage /></RequireAal2>} />
               <Route path="/about" element={<About />} />
+              {/* Legal pages (Phase 133): public, no login needed. */}
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/refunds" element={<Refunds />} />
               <Route path="*" element={<Home />} />
               </Routes>
             </Suspense>
