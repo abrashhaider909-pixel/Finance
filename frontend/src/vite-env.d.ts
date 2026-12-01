@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_IDLE_TIMEOUT_MINUTES?: string;
   /** Public Cloudflare Turnstile site key. Unset turns the bot check off. */
   readonly VITE_TURNSTILE_SITE_KEY?: string;
+  /** Phase 127: "true" turns on the Polar checkout helper. Anything else (default) is off. */
+  readonly VITE_BILLING_POLAR_ENABLED?: string;
 }
 
 interface ImportMeta {

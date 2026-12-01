@@ -56,3 +56,22 @@ export function planForPolarProduct(productId, env = process.env) {
   const { planId, billingInterval } = products[productId];
   return { provider, productId, planId, billingInterval };
 }
+
+/**
+ * Phase 127: the ONE Polar product to sell for a plan, for checkout. The reverse of
+ * planForPolarProduct. Only the server calls this; the browser only names the plan.
+ * Fails closed (null): missing / wrong POLAR_SERVER, a plan that is not exactly a known
+ * plan id, no product for it in this environment, or more than one (never guesses which).
+ * @returns {{ provider: string, productId: string, planId: string, billingInterval: string, currency: string } | null}
+ */
+export function polarProductForPlan(planId, env = process.env) {
+  const provider = polarProvider(env?.POLAR_SERVER);
+  if (!provider) return null;
+  if (typeof planId !== "string" || planId === "") return null;
+  const products = POLAR_PRODUCTS[provider];
+  const matches = Object.keys(products).filter((id) => products[id].planId === planId);
+  if (matches.length !== 1) return null;
+  const productId = matches[0];
+  const { billingInterval, currency } = products[productId];
+  return { provider, productId, planId, billingInterval, currency };
+}

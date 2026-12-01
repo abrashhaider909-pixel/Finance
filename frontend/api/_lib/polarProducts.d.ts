@@ -19,3 +19,4 @@ export const POLAR_PROVIDERS: Readonly<{ production: "polar"; sandbox: "polar_sa
 export const POLAR_PRODUCTS: Readonly<Record<string, Readonly<Record<string, PolarProduct>>>>;
 export function polarProvider(server: unknown): string | null;
 export function planForPolarProduct(productId: unknown, env?: Env): PolarPlan | null;
+export function polarProductForPlan(planId: unknown, env?: Env): (PolarPlan & { currency: string }) | null;
