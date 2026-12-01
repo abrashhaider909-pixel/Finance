@@ -1,0 +1,58 @@
+// Polar product id -> our plan (Phase 126). Server-side only: files under api/_lib are not
+// routes, and the app (src/) never imports this file.
+// Design: docs/billing/PHASE126_POLAR_PRODUCTS.md
+//
+// The database rows added by supabase/migrations/20261201100000_phase126_polar_products.sql
+// are the truth the webhook will read (Phase 127+). This file mirrors them so
+// code and tests can check a product id without a database call; a test makes sure the two
+// never drift apart.
+//
+// Config (server-side only, not secret):
+//   POLAR_SERVER  "production" (polar.sh) or "sandbox" (sandbox.polar.sh). Anything else,
+//                 or missing: no plan at all (fails closed, never guesses production).
+//
+// Fails closed: an unknown, empty, non-text or padded id, an id from the other environment,
+// or a missing / wrong POLAR_SERVER gives null. null must never grant anything.
+
+/** The `provider` value we store for each Polar environment. */
+export const POLAR_PROVIDERS = Object.freeze({
+  production: "polar",
+  sandbox: "polar_sandbox",
+});
+
+const entry = (planId, billingInterval, currency, amountMinor) =>
+  Object.freeze({ planId, billingInterval, currency, amountMinor });
+
+/**
+ * Known products per provider. currency / amountMinor are information only (for logs and
+ * reading); they never decide the plan. amountMinor assumes Polar uses the smallest unit
+ * (2,499 PKR = 249900): UNCONFIRMED until seen in a real payload.
+ */
+export const POLAR_PRODUCTS = Object.freeze({
+  polar: Object.freeze({
+    "91975944-394a-4261-b617-ff04996532ee": entry("basic", "month", "pkr", 249900),
+    "fcd758c4-4c64-4197-9de2-db35404aa72f": entry("pro", "month", "pkr", 549900),
+  }),
+  // No sandbox products yet. Add them here AND in a new migration with provider 'polar_sandbox'.
+  polar_sandbox: Object.freeze({}),
+});
+
+/** The provider name for a POLAR_SERVER value, or null if it is not exactly one we know. */
+export function polarProvider(server) {
+  if (typeof server !== "string") return null;
+  return Object.hasOwn(POLAR_PROVIDERS, server) ? POLAR_PROVIDERS[server] : null;
+}
+
+/**
+ * The plan for a Polar product id, or null.
+ * @returns {{ provider: string, productId: string, planId: string, billingInterval: string } | null}
+ */
+export function planForPolarProduct(productId, env = process.env) {
+  const provider = polarProvider(env?.POLAR_SERVER);
+  if (!provider) return null;
+  if (typeof productId !== "string" || productId === "" || productId !== productId.trim()) return null;
+  const products = POLAR_PRODUCTS[provider];
+  if (!Object.hasOwn(products, productId)) return null;
+  const { planId, billingInterval } = products[productId];
+  return { provider, productId, planId, billingInterval };
+}
