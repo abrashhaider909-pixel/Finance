@@ -35,6 +35,7 @@ import Pricing from "./pages/Pricing";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Refunds from "./pages/Refunds";
+import { isPolarCheckoutEnabled } from "./lib/polarCheckout";
 
 const VaultPage = lazy(() => import("./features/phase18/pages/VaultPage"));
 const SharedLinkPage = lazy(() => import("./features/phase18/pages/SharedLinkPage"));
@@ -44,8 +45,12 @@ const ComparePage = lazy(() => import("./features/phase18/pages/ComparePage"));
 const Organizations = lazy(() => import("./pages/Organizations"));
 const OrganizationDetail = lazy(() => import("./pages/OrganizationDetail"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
+// Phase 127c: hidden Polar sandbox test page. Loaded only if its route exists (flag on).
+const BillingTest = lazy(() => import("./pages/BillingTest"));
 
 export default function App() {
+  // Read on every render so tests can switch it; in a build it is a fixed value.
+  const polarTestPage = isPolarCheckoutEnabled();
   return (
     <BrowserRouter>
       <AuthProvider>
@@ -195,6 +200,9 @@ export default function App() {
               <Route path="/terms" element={<Terms />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/refunds" element={<Refunds />} />
+              {/* Phase 127c: TEST ONLY, never linked. Exists only when VITE_BILLING_POLAR_ENABLED
+                  is "true" (Preview). Otherwise /billing-test falls through to "*" like any unknown URL. */}
+              {polarTestPage && <Route path="/billing-test" element={<BillingTest />} />}
               <Route path="*" element={<Home />} />
               </Routes>
             </Suspense>

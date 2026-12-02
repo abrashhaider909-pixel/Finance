@@ -16,9 +16,11 @@
 //   503 billing_unavailable  Supabase could not be asked (fails closed)
 //   502 checkout_failed      Polar refused, timed out or answered something unexpected
 //
-// Settings (server only; never VITE_ / NEXT_PUBLIC_):
+// Settings (secrets are server only; never VITE_ / NEXT_PUBLIC_):
 //   SUPABASE_URL, SUPABASE_ANON_KEY   to check the login token and call public.my_plan()
-//                                     AS THE PERSON (no service-role key is used here)
+//                                     AS THE PERSON (no service-role key is used here).
+//                                     If unset, VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
+//                                     are used (Phase 127c): both are public by design.
 //   POLAR_SERVER                      "production" or "sandbox": API base URL and products
 //   POLAR_ACCESS_TOKEN                secret, organization access token of that environment
 //   POLAR_CHECKOUT_SUCCESS_URL        fixed https URL Polar sends the buyer to afterwards
@@ -256,8 +258,10 @@ export async function handlePolarCheckout(req, res, deps = {}) {
 
   if (req.method !== "POST") return fail(res, "method_not_allowed");
 
-  const supabaseUrl = httpsUrl(env.SUPABASE_URL)?.replace(/\/+$/, "");
-  const anonKey = nonEmpty(env.SUPABASE_ANON_KEY);
+  // Phase 127c: the server names win; if one is unset (empty counts as unset), use the
+  // VITE_ name the site already has. Only the URL and the anon key, which are public by design.
+  const supabaseUrl = httpsUrl(nonEmpty(env.SUPABASE_URL) ?? env.VITE_SUPABASE_URL)?.replace(/\/+$/, "");
+  const anonKey = nonEmpty(env.SUPABASE_ANON_KEY) ?? nonEmpty(env.VITE_SUPABASE_ANON_KEY);
   if (!supabaseUrl || !anonKey) {
     log.error("Polar checkout: Supabase settings missing");
     return fail(res, "billing_not_configured");

@@ -254,6 +254,56 @@ describe("polar-checkout: settings", () => {
     expect(res.body).not.toMatch(/POLAR_|SUPABASE_/);
   });
 
+  // Phase 127c: Vercel has only VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (both public).
+  const VITE_ONLY: Record<string, string | undefined> = {
+    ...ENV,
+    SUPABASE_URL: undefined,
+    SUPABASE_ANON_KEY: undefined,
+    VITE_SUPABASE_URL: SUPABASE,
+    VITE_SUPABASE_ANON_KEY: ANON_KEY,
+  };
+
+  it("falls back to VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY when the server names are unset", async () => {
+    const { res, body, fetch } = await run({}, {}, VITE_ONLY);
+    expect(res.statusCode).toBe(200);
+    expect(body).toEqual({ url: CHECKOUT_URL });
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(`${SUPABASE}/auth/v1/user`);
+    expect(((init as RequestInit).headers as Record<string, string>).apikey).toBe(ANON_KEY);
+  });
+
+  it("falls back when the server names are blank, too", async () => {
+    const { res } = await run({}, {}, { ...VITE_ONLY, SUPABASE_URL: "  ", SUPABASE_ANON_KEY: "" });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("the server names win over the VITE_ ones when both are set", async () => {
+    const { res, fetch } = await run({}, {}, {
+      ...ENV,
+      VITE_SUPABASE_URL: "https://other.supabase.test",
+      VITE_SUPABASE_ANON_KEY: "other-anon-key",
+    });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.stringify(fetch.mock.calls)).not.toMatch(/other\.supabase\.test|other-anon-key/);
+  });
+
+  it("a set but broken SUPABASE_URL is not silently replaced -> 503", async () => {
+    const { res, body } = await run({}, {}, { ...VITE_ONLY, SUPABASE_URL: "http://project.supabase.test" });
+    expect(res.statusCode).toBe(503);
+    expect(body.error).toBe("billing_not_configured");
+  });
+
+  it.each([
+    ["VITE_SUPABASE_URL not https", { VITE_SUPABASE_URL: "http://project.supabase.test" }],
+    ["VITE_SUPABASE_URL missing", { VITE_SUPABASE_URL: undefined }],
+    ["VITE_SUPABASE_ANON_KEY blank", { VITE_SUPABASE_ANON_KEY: " " }],
+  ])("fallback %s -> 503 billing_not_configured", async (_name, change) => {
+    const { res, body, polarCalls } = await run({}, {}, { ...VITE_ONLY, ...change });
+    expect(res.statusCode).toBe(503);
+    expect(body.error).toBe("billing_not_configured");
+    expect(polarCalls).toHaveLength(0);
+  });
+
   it("uses the sandbox API base for sandbox and the live one for production", () => {
     expect(POLAR_API_BASE).toEqual({ production: "https://api.polar.sh/v1", sandbox: "https://sandbox-api.polar.sh/v1" });
   });
