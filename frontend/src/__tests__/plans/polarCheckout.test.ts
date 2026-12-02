@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import handler, {
   POLAR_API_BASE,
   POLAR_API_VERSION,
+  REASON_HEADER,
   SELLABLE_PLANS,
   handlePolarCheckout,
   isPolarCheckoutUrl,
@@ -482,5 +483,65 @@ describe("polarProductForPlan (Phase 127 addition to the Phase 126 helper)", () 
     });
     expect(polarProductForPlan("pro", { POLAR_SERVER: "sandbox" })?.productId).toBe(SB_PRO);
     expect(Object.keys(POLAR_PRODUCTS.polar_sandbox).sort()).toEqual([SB_BASIC, SB_PRO].sort());
+  });
+});
+
+describe("Phase 127d: every 401 / 503 explains itself (header + one log line), nothing secret", () => {
+  const SECRETS = [USER_TOKEN, ANON_KEY, POLAR_TOKEN, USER_ID, "bad jwt"];
+  const cases: [string, string, number, Parameters<typeof run>, string][] = [
+    ["no Authorization header", "no_token", 401, [{ auth: null }], "none"],
+    ["empty Authorization header", "no_token", 401, [{ auth: "" }], "none"],
+    ["Authorization not Bearer", "bad_token_shape", 401, [{ auth: "Basic abc" }], "none"],
+    ["Bearer with nothing after it", "bad_token_shape", 401, [{ auth: "Bearer " }], "none"],
+    ["token too long", "bad_token_shape", 401, [{ auth: `Bearer ${"a".repeat(9000)}` }], "none"],
+    ["Supabase 401", "supabase_rejected", 401, [{}, { user: { status: 401, body: { msg: "bad jwt" } } }], "401"],
+    ["Supabase 403", "supabase_rejected", 401, [{}, { user: { status: 403, body: { msg: "bad jwt" } } }], "403"],
+    ["Supabase 404", "supabase_rejected", 401, [{}, { user: { status: 404 } }], "404"],
+    ["Supabase 200 without a user id", "supabase_no_user", 401, [{}, { user: { status: 200, body: {} } }], "200"],
+    ["Supabase settings missing", "server_not_configured", 503, [{}, {}, { ...ENV, SUPABASE_URL: undefined }], "none"],
+    ["Polar setting missing", "polar_not_configured", 503, [{}, {}, { ...ENV, POLAR_ACCESS_TOKEN: undefined }], "none"],
+    ["Supabase did not answer", "supabase_unreachable", 503, [{}, { user: "throw" }], "none"],
+    ["Supabase 500", "supabase_error", 503, [{}, { user: { status: 500 } }], "500"],
+    ["Supabase 429", "supabase_error", 503, [{}, { user: { status: 429 } }], "429"],
+    ["my_plan 500", "plan_unreadable", 503, [{}, { plan: { status: 500 } }], "500"],
+    ["my_plan did not answer", "plan_unreadable", 503, [{}, { plan: "throw" }], "none"],
+    ["my_plan answered no row", "plan_unreadable", 503, [{}, { plan: { status: 200, body: [] } }], "200"],
+  ];
+
+  it.each(cases)("%s -> %s", async (_name, reason, status, args, supabaseStatus) => {
+    const { res, body, log, logged } = await run(...args);
+    expect(res.statusCode).toBe(status);
+    expect(res.headers[REASON_HEADER.toLowerCase()]).toBe(reason);
+    // The body is exactly what it was before Phase 127d.
+    expect(Object.keys(body).sort()).toEqual(["error", "message"]);
+    expect(log.error).toHaveBeenCalledTimes(1);
+    expect(log.error.mock.calls[0]).toEqual([`Polar checkout: ${status} reason=${reason} supabase_status=${supabaseStatus}`]);
+    for (const secret of SECRETS) {
+      expect(res.body).not.toContain(secret);
+      expect(logged).not.toContain(secret);
+      expect(JSON.stringify(res.headers)).not.toContain(secret);
+    }
+  });
+
+  it("a successful checkout and the other errors carry no reason header and log nothing new", async () => {
+    const ok = await run();
+    expect(ok.res.statusCode).toBe(200);
+    expect(ok.res.headers[REASON_HEADER.toLowerCase()]).toBeUndefined();
+    expect(ok.log.error).not.toHaveBeenCalled();
+    const already = await run({}, { plan: { status: 200, body: [{ plan_id: "pro" }] } });
+    expect(already.res.statusCode).toBe(409);
+    expect(already.res.headers[REASON_HEADER.toLowerCase()]).toBeUndefined();
+    const wrongPlan = await run({ body: { plan: "enterprise" } });
+    expect(wrongPlan.res.statusCode).toBe(400);
+    expect(wrongPlan.res.headers[REASON_HEADER.toLowerCase()]).toBeUndefined();
+  });
+
+  it("the VITE_ fallback still sends the anon key as apikey and the person's token as Bearer", async () => {
+    const env = { ...ENV, SUPABASE_URL: undefined, SUPABASE_ANON_KEY: undefined, VITE_SUPABASE_URL: SUPABASE, VITE_SUPABASE_ANON_KEY: ANON_KEY };
+    const { res, fetch } = await run({}, {}, env);
+    expect(res.statusCode).toBe(200);
+    const headers = (fetch.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
+    expect(headers.apikey).toBe(ANON_KEY);
+    expect(headers.Authorization).toBe(`Bearer ${USER_TOKEN}`);
   });
 });

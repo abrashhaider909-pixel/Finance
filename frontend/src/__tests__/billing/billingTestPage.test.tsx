@@ -9,7 +9,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "../../App";
-import BillingTest, { BILLING_TEST_PATH, REDIRECTING, SIGN_IN_FIRST, TEST_MESSAGES, TEST_ONLY_BANNER } from "../../pages/BillingTest";
+import BillingTest, {
+  BILLING_TEST_PATH,
+  REASON_TEXT,
+  REDIRECTING,
+  SIGN_IN_FIRST,
+  TEST_MESSAGES,
+  TEST_ONLY_BANNER,
+} from "../../pages/BillingTest";
 import { startPolarCheckout, type CheckoutDeps, type PaidPlan } from "../../lib/polarCheckout";
 
 const auth = vi.hoisted(() => ({
@@ -209,5 +216,73 @@ describe("messages for each answer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Test Basic checkout" }));
     expect((await screen.findByRole("alert")).textContent).toBe(TEST_MESSAGES.other);
     expect(document.body.textContent).not.toContain(RAW_DETAIL);
+  });
+});
+
+describe("Phase 127d: the reason code under a 401 / 503 message", () => {
+  const withReason = (status: number, reason: string | null) => () =>
+    new Response(JSON.stringify({ error: "x", message: RAW_DETAIL }), {
+      status,
+      headers: { "Content-Type": "application/json", ...(reason === null ? {} : { "X-Billing-Reason": reason }) },
+    });
+
+  async function reasonShown() {
+    await screen.findByRole("alert");
+    return screen.queryByTestId("billing-reason")?.textContent ?? null;
+  }
+
+  it.each([
+    [401, "no_token"],
+    [401, "bad_token_shape"],
+    [401, "supabase_rejected"],
+    [401, "supabase_no_user"],
+    [503, "server_not_configured"],
+    [503, "polar_not_configured"],
+    [503, "supabase_unreachable"],
+    [503, "supabase_error"],
+    [503, "plan_unreadable"],
+  ] as const)("%i with reason %s -> the same message plus that code in plain words", async (status, reason) => {
+    renderWithServer(withReason(status, reason));
+    fireEvent.click(screen.getByRole("button", { name: "Test Basic checkout" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(status === 401 ? TEST_MESSAGES.not_signed_in : TEST_MESSAGES.unavailable);
+    expect(await reasonShown()).toBe(`Reason code: ${reason} (${REASON_TEXT[reason]}).`);
+    expect(document.body.textContent).not.toContain(RAW_DETAIL);
+  });
+
+  it("a 401 WITHOUT our header -> not_from_billing_server (e.g. Vercel Preview protection)", async () => {
+    renderWithServer(withReason(401, null));
+    fireEvent.click(screen.getByRole("button", { name: "Test Basic checkout" }));
+    expect(await reasonShown()).toContain("not_from_billing_server");
+  });
+
+  it("an unknown or hostile reason header is never shown", async () => {
+    renderWithServer(withReason(401, RAW_DETAIL));
+    fireEvent.click(screen.getByRole("button", { name: "Test Basic checkout" }));
+    expect(await reasonShown()).toContain("not_from_billing_server");
+    expect(document.body.textContent).not.toContain(RAW_DETAIL);
+  });
+
+  it("no login token in the browser -> browser_no_session, and nothing is sent", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const checkout = (plan: PaidPlan, deps: CheckoutDeps) =>
+      startPolarCheckout(plan, { ...deps, enabled: true, getAccessToken: async () => null, redirect: vi.fn() });
+    render(<MemoryRouter><BillingTest checkout={checkout} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Test Basic checkout" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(TEST_MESSAGES.not_signed_in);
+    expect(await reasonShown()).toContain("browser_no_session");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([409, 502, 500, 400])("%i -> no reason line (only 401 / 503 get one)", async (status) => {
+    renderWithServer(withReason(status, "supabase_rejected"));
+    fireEvent.click(screen.getByRole("button", { name: "Test Basic checkout" }));
+    expect(await reasonShown()).toBeNull();
+  });
+
+  it("a network error -> no reason line", async () => {
+    renderWithServer("network");
+    fireEvent.click(screen.getByRole("button", { name: "Test Basic checkout" }));
+    expect(await reasonShown()).toBeNull();
   });
 });

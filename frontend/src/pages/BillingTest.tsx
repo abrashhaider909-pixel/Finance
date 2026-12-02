@@ -7,6 +7,13 @@
  *
  * It only calls the Phase 127 helper. Every message is fixed text: no token, server body or
  * Polar answer is ever shown.
+ *
+ * Phase 127d: for a 401 or 503 the page also shows a short reason code, so a failure explains
+ * itself. The code comes from the server's X-Billing-Reason header and is shown ONLY if it is
+ * one of the fixed codes below (anything else is ignored). Two codes are worked out here:
+ * browser_no_session (no login token in this browser, so nothing was sent) and
+ * not_from_billing_server (a 401/503 WITHOUT our header: something in front of our function
+ * answered, e.g. Vercel's Preview protection, or the deployment is older than Phase 127d).
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -32,6 +39,37 @@ export const TEST_MESSAGES = Object.freeze({
 
 type Message = keyof typeof TEST_MESSAGES;
 
+/** Phase 127d: the fixed reason codes and what each one means, in plain words. */
+export const REASON_TEXT = Object.freeze({
+  browser_no_session: "this browser has no login token, so nothing was sent to the server",
+  no_token: "the request reached the server without a login token",
+  bad_token_shape: "the login token reached the server in the wrong format",
+  supabase_rejected: "Supabase refused the login token",
+  supabase_no_user: "Supabase answered but did not name a user",
+  server_not_configured: "the server has no Supabase address or anon key",
+  polar_not_configured: "a Polar setting is missing or wrong on the server",
+  supabase_unreachable: "the server could not reach Supabase",
+  supabase_error: "Supabase answered with an error",
+  plan_unreadable: "the server could not read your current plan",
+  not_from_billing_server: "the answer did not come from our billing function (for example Vercel Preview protection)",
+});
+export type Reason = keyof typeof REASON_TEXT;
+export const REASON_HEADER = "X-Billing-Reason";
+
+function knownReason(value: string | null): Reason | null {
+  return value !== null && Object.hasOwn(REASON_TEXT, value) ? (value as Reason) : null;
+}
+
+/** The reason to show next to a 401 / 503 message, or null for every other result. */
+export function reasonFor(
+  message: Message | null,
+  seen: { threw: boolean; status: number | null; reason: string | null },
+): Reason | null {
+  if (message !== "not_signed_in" && message !== "unavailable") return null;
+  if (seen.status === null && !seen.threw) return "browser_no_session";
+  return knownReason(seen.reason) ?? "not_from_billing_server";
+}
+
 /** Turns the helper's result (plus what the wrapped fetch saw) into one fixed message. */
 export function messageFor(result: CheckoutResult, seen: { threw: boolean; status: number | null }): Message | null {
   if (result.ok) return null;
@@ -56,17 +94,21 @@ export default function BillingTest({ checkout = startPolarCheckout }: Props) {
   const { user, loading } = useAuth();
   const [busy, setBusy] = useState<PaidPlan | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
+  const [reason, setReason] = useState<Reason | null>(null);
   const [redirecting, setRedirecting] = useState(false);
 
   async function start(plan: PaidPlan) {
     setBusy(plan);
     setMessage(null);
-    // Records only whether the request failed to send and its status number, never a body.
-    const seen = { threw: false, status: null as number | null };
+    setReason(null);
+    // Records only whether the request failed to send, its status number and the reason
+    // header (checked against the fixed list before it is shown), never a body.
+    const seen = { threw: false, status: null as number | null, reason: null as string | null };
     const fetchImpl: typeof fetch = async (input, init) => {
       try {
         const response = await fetch(input, init);
         seen.status = response.status;
+        seen.reason = response.headers?.get?.(REASON_HEADER) ?? null;
         return response;
       } catch (error) {
         seen.threw = true;
@@ -83,7 +125,9 @@ export default function BillingTest({ checkout = startPolarCheckout }: Props) {
       setRedirecting(true);
       return; // the browser is leaving for Polar; keep the buttons disabled
     }
-    setMessage(messageFor(result, seen));
+    const next = messageFor(result, seen);
+    setMessage(next);
+    setReason(reasonFor(next, seen));
     setBusy(null);
   }
 
@@ -115,6 +159,11 @@ export default function BillingTest({ checkout = startPolarCheckout }: Props) {
         </div>
         {redirecting && <p className="auth-success" role="status">{REDIRECTING}</p>}
         {message && <p className="auth-error" role="alert">{TEST_MESSAGES[message]}</p>}
+        {message && reason && (
+          <p className="auth-intro" data-testid="billing-reason">
+            Reason code: <code>{reason}</code> ({REASON_TEXT[reason]}).
+          </p>
+        )}
       </>
     );
   }
