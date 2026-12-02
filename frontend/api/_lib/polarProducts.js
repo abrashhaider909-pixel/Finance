@@ -1,8 +1,9 @@
 // Polar product id -> our plan (Phase 126). Server-side only: files under api/_lib are not
 // routes, and the app (src/) never imports this file.
-// Design: docs/billing/PHASE126_POLAR_PRODUCTS.md
+// Design: docs/billing/PHASE126_POLAR_PRODUCTS.md, docs/billing/PHASE127B_POLAR_SANDBOX_PRODUCTS.md
 //
 // The database rows added by supabase/migrations/20261201100000_phase126_polar_products.sql
+// (production) and 20261201130000_phase127b_polar_sandbox_products.sql (sandbox)
 // are the truth the webhook will read (Phase 127+). This file mirrors them so
 // code and tests can check a product id without a database call; a test makes sure the two
 // never drift apart.
@@ -33,8 +34,12 @@ export const POLAR_PRODUCTS = Object.freeze({
     "91975944-394a-4261-b617-ff04996532ee": entry("basic", "month", "pkr", 249900),
     "fcd758c4-4c64-4197-9de2-db35404aa72f": entry("pro", "month", "pkr", 549900),
   }),
-  // No sandbox products yet. Add them here AND in a new migration with provider 'polar_sandbox'.
-  polar_sandbox: Object.freeze({}),
+  // Phase 127b: TEST products on sandbox.polar.sh (private, monthly, PKR). Only used when
+  // POLAR_SERVER=sandbox. Mirrors supabase/migrations/20261201130000_phase127b_polar_sandbox_products.sql.
+  polar_sandbox: Object.freeze({
+    "62b21d7d-19aa-4660-8ef1-28c9767558c9": entry("basic", "month", "pkr", 249900),
+    "c31919a0-0c12-47ae-8cae-224dfe20bf33": entry("pro", "month", "pkr", 549900),
+  }),
 });
 
 /** The provider name for a POLAR_SERVER value, or null if it is not exactly one we know. */
