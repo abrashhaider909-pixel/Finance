@@ -16,6 +16,9 @@ import { POLAR_PRODUCTS, polarProductForPlan } from "../../../api/_lib/polarProd
 
 const BASIC = "91975944-394a-4261-b617-ff04996532ee";
 const PRO = "fcd758c4-4c64-4197-9de2-db35404aa72f";
+// Phase 127b: the sandbox.polar.sh test products.
+const SB_BASIC = "62b21d7d-19aa-4660-8ef1-28c9767558c9";
+const SB_PRO = "c31919a0-0c12-47ae-8cae-224dfe20bf33";
 const USER_ID = "11111111-2222-4333-8444-555555555555";
 const SUPABASE = "https://project.supabase.test";
 // Made-up values. The tests check they never come back in a response or a log line.
@@ -237,7 +240,7 @@ describe("polar-checkout: settings", () => {
     ["success URL missing", { POLAR_CHECKOUT_SUCCESS_URL: undefined }],
     ["success URL not https", { POLAR_CHECKOUT_SUCCESS_URL: "http://noorfinance.example.test/ok" }],
     ["success URL not a URL", { POLAR_CHECKOUT_SUCCESS_URL: "dashboard" }],
-    ["sandbox has no products yet", { POLAR_SERVER: "sandbox" }],
+    ["POLAR_SERVER is the provider name, not the server", { POLAR_SERVER: "polar_sandbox" }],
     ["SUPABASE_URL missing", { SUPABASE_URL: undefined }],
     ["SUPABASE_ANON_KEY missing", { SUPABASE_ANON_KEY: undefined }],
   ];
@@ -281,6 +284,34 @@ describe("polar-checkout: happy path", () => {
       currency: "pkr",
       allow_discount_codes: false,
     });
+  });
+
+  it.each([
+    ["basic", SB_BASIC],
+    ["pro", SB_PRO],
+  ])("sandbox (Phase 127b), %s: sends the sandbox product to the sandbox API, never a production id", async (plan, productId) => {
+    const { res, body, polarCalls } = await run({ body: { plan } }, {}, { ...ENV, POLAR_SERVER: "sandbox" });
+    expect(res.statusCode).toBe(200);
+    expect(body).toEqual({ url: CHECKOUT_URL });
+    expect(polarCalls).toHaveLength(1);
+    const [url] = polarCalls[0] as [string, RequestInit];
+    expect(url).toBe("https://sandbox-api.polar.sh/v1/checkouts/");
+    const sent = polarBody(polarCalls);
+    expect(sent.products).toEqual([productId]);
+    expect(sent.currency).toBe("pkr");
+    expect(JSON.stringify(sent)).not.toContain(BASIC);
+    expect(JSON.stringify(sent)).not.toContain(PRO);
+  });
+
+  it("production never sends a sandbox product id", async () => {
+    for (const plan of ["basic", "pro"]) {
+      const { polarCalls } = await run({ body: { plan } });
+      const [url] = polarCalls[0] as [string, RequestInit];
+      expect(url).toBe("https://api.polar.sh/v1/checkouts/");
+      const sent = JSON.stringify(polarBody(polarCalls));
+      expect(sent).not.toContain(SB_BASIC);
+      expect(sent).not.toContain(SB_PRO);
+    }
   });
 
   it("the user id comes from Supabase, not from anything the browser sends", async () => {
@@ -386,13 +417,20 @@ describe("polarProductForPlan (Phase 127 addition to the Phase 126 helper)", () 
     expect(polarProductForPlan("pro", { POLAR_SERVER: "production" })?.productId).toBe(PRO);
   });
 
-  it("gives nothing for other plans, a missing or wrong POLAR_SERVER, or the empty sandbox", () => {
+  it("gives nothing for other plans or a missing or wrong POLAR_SERVER", () => {
     for (const plan of ["enterprise", "free", "team", "", "constructor", "__proto__", undefined, null, 1]) {
       expect(polarProductForPlan(plan, { POLAR_SERVER: "production" })).toBeNull();
+      expect(polarProductForPlan(plan, { POLAR_SERVER: "sandbox" })).toBeNull();
     }
     expect(polarProductForPlan("basic", {})).toBeNull();
     expect(polarProductForPlan("basic", { POLAR_SERVER: "live" })).toBeNull();
-    expect(polarProductForPlan("basic", { POLAR_SERVER: "sandbox" })).toBeNull();
-    expect(Object.keys(POLAR_PRODUCTS.polar_sandbox)).toHaveLength(0);
+  });
+
+  it("Phase 127b: gives the one sandbox product for basic and pro in the sandbox", () => {
+    expect(polarProductForPlan("basic", { POLAR_SERVER: "sandbox" })).toEqual({
+      provider: "polar_sandbox", productId: SB_BASIC, planId: "basic", billingInterval: "month", currency: "pkr",
+    });
+    expect(polarProductForPlan("pro", { POLAR_SERVER: "sandbox" })?.productId).toBe(SB_PRO);
+    expect(Object.keys(POLAR_PRODUCTS.polar_sandbox).sort()).toEqual([SB_BASIC, SB_PRO].sort());
   });
 });
