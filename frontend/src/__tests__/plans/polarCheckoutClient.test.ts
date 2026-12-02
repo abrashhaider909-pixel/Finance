@@ -123,9 +123,21 @@ describe("no page uses it yet, and no secret reaches the browser", () => {
   };
   walk(SRC);
 
-  it("only src/lib/polarCheckout.ts mentions the helper (Pricing is switched over later)", () => {
+  // Phase 127c widened this from the helper alone to exactly these three files: the hidden
+  // flag-gated test page and App.tsx, which only reads the flag to add that page's route.
+  it("only the helper, the hidden test page and App.tsx mention it (Pricing is switched over later)", () => {
     const users = files.filter((f) => /polarCheckout|startPolarCheckout/.test(readFileSync(f, "utf8")));
-    expect(users.map((f) => f.replace(/\\/g, "/").replace(/^.*\/src\//, "src/"))).toEqual(["src/lib/polarCheckout.ts"]);
+    expect(users.map((f) => f.replace(/\\/g, "/").replace(/^.*\/src\//, "src/")).sort()).toEqual([
+      "src/App.tsx",
+      "src/lib/polarCheckout.ts",
+      "src/pages/BillingTest.tsx",
+    ]);
+  });
+
+  it("App.tsx uses only the flag, never starts a checkout itself", () => {
+    const app = readFileSync(join(SRC, "App.tsx"), "utf8");
+    expect(app).toMatch(/import \{ isPolarCheckoutEnabled \} from "\.\/lib\/polarCheckout";/);
+    expect(app).not.toMatch(/startPolarCheckout/);
   });
 
   it("no app file names a Polar secret or server setting", () => {
