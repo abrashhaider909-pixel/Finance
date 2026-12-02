@@ -10,8 +10,10 @@ import handler, {
   POLAR_API_VERSION,
   REASON_HEADER,
   SELLABLE_PLANS,
+  calledUrlParts,
   handlePolarCheckout,
   isPolarCheckoutUrl,
+  supabaseErrorCode,
 } from "../../../api/billing/polar-checkout.js";
 import { POLAR_PRODUCTS, polarProductForPlan } from "../../../api/_lib/polarProducts.js";
 
@@ -488,34 +490,41 @@ describe("polarProductForPlan (Phase 127 addition to the Phase 126 helper)", () 
 
 describe("Phase 127d: every 401 / 503 explains itself (header + one log line), nothing secret", () => {
   const SECRETS = [USER_TOKEN, ANON_KEY, POLAR_TOKEN, USER_ID, "bad jwt"];
-  const cases: [string, string, number, Parameters<typeof run>, string][] = [
-    ["no Authorization header", "no_token", 401, [{ auth: null }], "none"],
-    ["empty Authorization header", "no_token", 401, [{ auth: "" }], "none"],
-    ["Authorization not Bearer", "bad_token_shape", 401, [{ auth: "Basic abc" }], "none"],
-    ["Bearer with nothing after it", "bad_token_shape", 401, [{ auth: "Bearer " }], "none"],
-    ["token too long", "bad_token_shape", 401, [{ auth: `Bearer ${"a".repeat(9000)}` }], "none"],
-    ["Supabase 401", "supabase_rejected", 401, [{}, { user: { status: 401, body: { msg: "bad jwt" } } }], "401"],
-    ["Supabase 403", "supabase_rejected", 401, [{}, { user: { status: 403, body: { msg: "bad jwt" } } }], "403"],
-    ["Supabase 404", "supabase_rejected", 401, [{}, { user: { status: 404 } }], "404"],
-    ["Supabase 200 without a user id", "supabase_no_user", 401, [{}, { user: { status: 200, body: {} } }], "200"],
-    ["Supabase settings missing", "server_not_configured", 503, [{}, {}, { ...ENV, SUPABASE_URL: undefined }], "none"],
-    ["Polar setting missing", "polar_not_configured", 503, [{}, {}, { ...ENV, POLAR_ACCESS_TOKEN: undefined }], "none"],
-    ["Supabase did not answer", "supabase_unreachable", 503, [{}, { user: "throw" }], "none"],
-    ["Supabase 500", "supabase_error", 503, [{}, { user: { status: 500 } }], "500"],
-    ["Supabase 429", "supabase_error", 503, [{}, { user: { status: 429 } }], "429"],
-    ["my_plan 500", "plan_unreadable", 503, [{}, { plan: { status: 500 } }], "500"],
-    ["my_plan did not answer", "plan_unreadable", 503, [{}, { plan: "throw" }], "none"],
-    ["my_plan answered no row", "plan_unreadable", 503, [{}, { plan: { status: 200, body: [] } }], "200"],
+  const USER = "/auth/v1/user";
+  const PLAN = "/rest/v1/rpc/my_plan";
+  const cases: [string, string, number, Parameters<typeof run>, string, string][] = [
+    ["no Authorization header", "no_token", 401, [{ auth: null }], "none", "none"],
+    ["empty Authorization header", "no_token", 401, [{ auth: "" }], "none", "none"],
+    ["Authorization not Bearer", "bad_token_shape", 401, [{ auth: "Basic abc" }], "none", "none"],
+    ["Bearer with nothing after it", "bad_token_shape", 401, [{ auth: "Bearer " }], "none", "none"],
+    ["token too long", "bad_token_shape", 401, [{ auth: `Bearer ${"a".repeat(9000)}` }], "none", "none"],
+    ["Supabase 401", "supabase_rejected", 401, [{}, { user: { status: 401, body: { msg: "bad jwt" } } }], "401", USER],
+    ["Supabase 403", "supabase_rejected", 401, [{}, { user: { status: 403, body: { msg: "bad jwt" } } }], "403", USER],
+    ["Supabase 404", "supabase_rejected", 401, [{}, { user: { status: 404 } }], "404", USER],
+    ["Supabase 200 without a user id", "supabase_no_user", 401, [{}, { user: { status: 200, body: {} } }], "200", USER],
+    ["Supabase settings missing", "server_not_configured", 503, [{}, {}, { ...ENV, SUPABASE_URL: undefined }], "none", "none"],
+    ["Polar setting missing", "polar_not_configured", 503, [{}, {}, { ...ENV, POLAR_ACCESS_TOKEN: undefined }], "none", "none"],
+    ["Supabase did not answer", "supabase_unreachable", 503, [{}, { user: "throw" }], "none", USER],
+    ["Supabase 500", "supabase_error", 503, [{}, { user: { status: 500 } }], "500", USER],
+    ["Supabase 429", "supabase_error", 503, [{}, { user: { status: 429 } }], "429", USER],
+    ["my_plan 500", "plan_unreadable", 503, [{}, { plan: { status: 500 } }], "500", PLAN],
+    ["my_plan did not answer", "plan_unreadable", 503, [{}, { plan: "throw" }], "none", PLAN],
+    ["my_plan answered no row", "plan_unreadable", 503, [{}, { plan: { status: 200, body: [] } }], "200", PLAN],
   ];
 
-  it.each(cases)("%s -> %s", async (_name, reason, status, args, supabaseStatus) => {
+  it.each(cases)("%s -> %s", async (_name, reason, status, args, supabaseStatus, path) => {
     const { res, body, log, logged } = await run(...args);
     expect(res.statusCode).toBe(status);
     expect(res.headers[REASON_HEADER.toLowerCase()]).toBe(reason);
     // The body is exactly what it was before Phase 127d.
     expect(Object.keys(body).sort()).toEqual(["error", "message"]);
     expect(log.error).toHaveBeenCalledTimes(1);
-    expect(log.error.mock.calls[0]).toEqual([`Polar checkout: ${status} reason=${reason} supabase_status=${supabaseStatus}`]);
+    // Phase 127e: still ONE line; it now also names the host and path called (or none).
+    const host = path === "none" ? "none" : "project.supabase.test";
+    expect(log.error.mock.calls[0]).toEqual([
+      `Polar checkout: ${status} reason=${reason} supabase_status=${supabaseStatus}` +
+        ` supabase_host=${host} supabase_path=${path} supabase_code=none`,
+    ]);
     for (const secret of SECRETS) {
       expect(res.body).not.toContain(secret);
       expect(logged).not.toContain(secret);
@@ -543,5 +552,150 @@ describe("Phase 127d: every 401 / 503 explains itself (header + one log line), n
     const headers = (fetch.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
     expect(headers.apikey).toBe(ANON_KEY);
     expect(headers.Authorization).toBe(`Bearer ${USER_TOKEN}`);
+  });
+});
+
+describe("Phase 127e: the log line names the Supabase host, path and short error code, nothing secret", () => {
+  const SECRETS = [USER_TOKEN, ANON_KEY, POLAR_TOKEN, USER_ID];
+  const lineOf = (log: { error: ReturnType<typeof vi.fn> }) => String(log.error.mock.calls[0][0]);
+
+  /** Runs the route with a fetch that answers EVERY URL with the given reply. */
+  async function runAny(env: Record<string, string | undefined>, reply: { status: number; body?: unknown } | "throw") {
+    const urls: string[] = [];
+    const fetch = vi.fn(async (url: string) => {
+      urls.push(url);
+      if (reply === "throw") throw new TypeError("network down");
+      return json(reply);
+    });
+    const log = { error: vi.fn() };
+    const res = response();
+    await handlePolarCheckout(request(), res, { fetch: fetch as unknown as typeof globalThis.fetch, env, log });
+    return { res, log, urls, logged: JSON.stringify(log.error.mock.calls) };
+  }
+
+  it("a Supabase 404 with error_code logs host, path and that code only", async () => {
+    const { res, log, logged } = await run({}, {
+      user: { status: 404, body: { code: 404, error_code: "user_not_found", msg: `User ${USER_ID} not found for ${USER_TOKEN}` } },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(log.error).toHaveBeenCalledTimes(1);
+    expect(lineOf(log)).toBe(
+      "Polar checkout: 401 reason=supabase_rejected supabase_status=404" +
+        " supabase_host=project.supabase.test supabase_path=/auth/v1/user supabase_code=user_not_found",
+    );
+    for (const secret of [...SECRETS, "not found for"]) expect(logged).not.toContain(secret);
+  });
+
+  it("a string 'code' is used when there is no error_code; a numeric code is not an error code", async () => {
+    const a = await run({}, { user: { status: 403, body: { code: "bad_jwt", message: "invalid JWT" } } });
+    expect(lineOf(a.log)).toMatch(/ supabase_code=bad_jwt$/);
+    expect(a.logged).not.toContain("invalid JWT");
+    const b = await run({}, { user: { status: 404, body: { code: 404, msg: "Not Found" } } });
+    expect(lineOf(b.log)).toMatch(/ supabase_code=none$/);
+    expect(b.logged).not.toContain("Not Found");
+  });
+
+  it("the gateway's 'no route' 404 (message only, no code) logs supabase_code=none", async () => {
+    const { log, logged } = await run({}, { user: { status: 404, body: { message: "no Route matched with those values" } } });
+    expect(lineOf(log)).toMatch(/ supabase_status=404 supabase_host=project\.supabase\.test supabase_path=\/auth\/v1\/user supabase_code=none$/);
+    expect(logged).not.toContain("Route");
+  });
+
+  it.each([
+    ["the person's token", USER_TOKEN],
+    ["the anon key", ANON_KEY],
+    ["the Polar token", POLAR_TOKEN],
+    ["a word-only piece of the person's token", "eyJhbGciOiJIUzI1NiJ9"],
+    ["a word-only Polar-shaped token", "polar_oat_abcDEF123"],
+    ["a word-only Supabase key", "sb_publishable_abc123"],
+    ["a word-only piece of the anon key", "anon"],
+    ["spaces", "user not found"],
+    ["a newline", "user_not_found\nreason=forged"],
+    ["41 characters", "a".repeat(41)],
+    ["punctuation", "code=1;x"],
+    ["empty", ""],
+  ])("an error_code holding %s is never logged (supabase_code=none)", async (_name, value) => {
+    const { log, logged } = await run({}, { user: { status: 401, body: { error_code: value, code: value } } });
+    expect(log.error).toHaveBeenCalledTimes(1);
+    expect(lineOf(log)).toMatch(/ supabase_code=none$/);
+    if (value) expect(logged).not.toContain(value);
+    for (const secret of SECRETS) expect(logged).not.toContain(secret);
+  });
+
+  it("a body that is not JSON, an array, or empty gives supabase_code=none", async () => {
+    for (const body of [`<html>${USER_TOKEN}</html>`, [{ error_code: "x" }], undefined]) {
+      const { log, logged } = await run({}, { user: { status: 404, body } });
+      expect(lineOf(log)).toMatch(/ supabase_code=none$/);
+      expect(logged).not.toContain(USER_TOKEN);
+      expect(logged).not.toContain("html");
+    }
+  });
+
+  it("a 200 body (the user record) is never read for a code", async () => {
+    const { log } = await run({}, { user: { status: 200, body: { error_code: "should_not_show", code: "nor_this" } } });
+    expect(lineOf(log)).toBe(
+      "Polar checkout: 401 reason=supabase_no_user supabase_status=200" +
+        " supabase_host=project.supabase.test supabase_path=/auth/v1/user supabase_code=none",
+    );
+  });
+
+  it("my_plan errors log the my_plan path and its code", async () => {
+    const { log } = await run({}, { plan: { status: 404, body: { code: "PGRST202", message: "Could not find the function" } } });
+    expect(lineOf(log)).toBe(
+      "Polar checkout: 503 reason=plan_unreadable supabase_status=404" +
+        " supabase_host=project.supabase.test supabase_path=/rest/v1/rpc/my_plan supabase_code=PGRST202",
+    );
+  });
+
+  it("a base URL with an extra path shows that path in the log (a 404 cause made visible)", async () => {
+    const env = { ...ENV, SUPABASE_URL: "https://abc.supabase.co/rest/v1/" };
+    const { log, urls } = await runAny(env, { status: 404, body: { message: "no Route matched" } });
+    expect(urls[0]).toBe("https://abc.supabase.co/rest/v1/auth/v1/user");
+    expect(lineOf(log)).toMatch(/ supabase_host=abc\.supabase\.co supabase_path=\/rest\/v1\/auth\/v1\/user supabase_code=none$/);
+  });
+
+  it("a query string, #fragment, user:password and port never reach the log", async () => {
+    for (const base of [
+      "https://abc.supabase.co?apikey=QUERYSECRET",
+      "https://abc.supabase.co#FRAGSECRET",
+      "https://someone:PASSSECRET@abc.supabase.co:8443",
+    ]) {
+      const { log, logged } = await runAny({ ...ENV, SUPABASE_URL: base }, { status: 404 });
+      expect(log.error).toHaveBeenCalledTimes(1);
+      expect(lineOf(log)).toContain(" supabase_host=abc.supabase.co ");
+      for (const secret of ["QUERYSECRET", "FRAGSECRET", "PASSSECRET", "someone", "8443", ...SECRETS]) {
+        expect(logged).not.toContain(secret);
+      }
+    }
+  });
+
+  it("an unreachable Supabase still names host and path, with code none", async () => {
+    const { log } = await runAny({ ...ENV, SUPABASE_URL: "https://abc.supabase.co" }, "throw");
+    expect(lineOf(log)).toBe(
+      "Polar checkout: 503 reason=supabase_unreachable supabase_status=none" +
+        " supabase_host=abc.supabase.co supabase_path=/auth/v1/user supabase_code=none",
+    );
+  });
+
+  it("the VITE_ fallback URL is the one named in the log", async () => {
+    const env = { ...ENV, SUPABASE_URL: undefined, VITE_SUPABASE_URL: "https://viteproj.supabase.co/" };
+    const { log, urls } = await runAny(env, { status: 404 });
+    expect(urls[0]).toBe("https://viteproj.supabase.co/auth/v1/user");
+    expect(lineOf(log)).toContain(" supabase_host=viteproj.supabase.co supabase_path=/auth/v1/user ");
+  });
+
+  it("supabaseErrorCode and calledUrlParts accept only the safe shapes", () => {
+    expect(supabaseErrorCode({ error_code: "session_not_found" })).toBe("session_not_found");
+    expect(supabaseErrorCode({ error_code: "bad value", code: "bad_jwt" })).toBe("bad_jwt");
+    expect(supabaseErrorCode({ code: 404 })).toBe("none");
+    expect(supabaseErrorCode(null)).toBe("none");
+    expect(supabaseErrorCode("user_not_found")).toBe("none");
+    expect(supabaseErrorCode({ error_code: "a".repeat(40) })).toBe("a".repeat(40));
+    expect(supabaseErrorCode({ error_code: "secret_word" }, ["xx_secret_word_yy"])).toBe("none");
+    expect(supabaseErrorCode({ error_code: "user_not_found" }, ["other", "", undefined])).toBe("user_not_found");
+    expect(calledUrlParts(undefined)).toEqual({ host: "none", path: "none" });
+    expect(calledUrlParts("not a url")).toEqual({ host: "invalid", path: "invalid" });
+    expect(calledUrlParts("https://x.supabase.co/auth/v1/user?a=b")).toEqual({ host: "x.supabase.co", path: "/auth/v1/user" });
+    expect(calledUrlParts("https://x.supabase.co/a%20b/auth/v1/user")).toEqual({ host: "x.supabase.co", path: "invalid" });
   });
 });
