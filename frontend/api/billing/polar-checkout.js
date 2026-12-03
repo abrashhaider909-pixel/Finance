@@ -66,7 +66,7 @@ export const POLAR_API_VERSION = "2026-10";
 export const SELLABLE_PLANS = Object.freeze(["basic", "pro"]);
 
 // A person with one of these cannot get a second subscription (database rule, Phase 120).
-const LIVE = ["trialing", "active", "past_due", "paused"];
+export const LIVE = ["trialing", "active", "past_due", "paused"];
 
 const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 1024;
@@ -163,7 +163,8 @@ function failWithReason(res, log, code, reason, call = null, secrets = []) {
   return fail(res, code, reason);
 }
 
-// Phase 130: the "export"s below let polar-portal.js use the very same login check.
+// Phase 130: the "export"s below let polar-portal.js (and, since Phase 134,
+// ../account/delete.js) use the very same login check.
 export const nonEmpty = (value) => (typeof value === "string" && value.trim() ? value.trim() : null);
 
 export function httpsUrl(value, maxLength = 2083) {
@@ -201,7 +202,7 @@ export function bearerToken(req) {
   return match ? { token: match[1] } : { reason: "bad_token_shape" };
 }
 
-async function readBody(req) {
+export async function readBody(req) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -250,7 +251,7 @@ export async function callJson(fetchImpl, url, init) {
 }
 
 /**
- * The person behind the token: { ok: true, userId } | { ok: false, code, reason, status }.
+ * The person behind the token: { ok: true, userId, user } | { ok: false, code, reason, status }.
  * code "not_signed_in" (Supabase refused the token) or "billing_unavailable"; reason is the
  * Phase 127d code; status is Supabase's HTTP status (null if it did not answer).
  */
@@ -275,7 +276,7 @@ export async function verifiedUser(fetchImpl, supabase, token) {
   if (typeof id !== "string" || !UUID.test(id)) {
     return { ok: false, code: "not_signed_in", reason: "supabase_no_user", call };
   }
-  return { ok: true, userId: id.toLowerCase() };
+  return { ok: true, userId: id.toLowerCase(), user: result.data };
 }
 
 /**

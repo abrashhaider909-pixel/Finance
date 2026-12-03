@@ -9,6 +9,7 @@ import { planName } from "../lib/plan";
 import ChangeEmailCard from "../components/ChangeEmailCard";
 import RequireAal2 from "../components/RequireAal2";
 import OrganizationsCard from "../components/OrganizationsCard";
+import { ACCOUNT_PATH } from "../lib/deleteAccount";
 import { MFA_SECURITY_PATH } from "../lib/mfa";
 
 function formatPreview(value: unknown): string {
@@ -182,6 +183,11 @@ export default function Dashboard() {
         <h2 id="security-title">Two-step sign-in</h2>
         <p>Optional. Add a code from an authenticator app to your sign-in.</p>
         <Link to={MFA_SECURITY_PATH}>Manage account security</Link>
+      </section>
+      <section className="saved-calculation-card" aria-labelledby="account-title" style={{ marginBottom: 20 }}>
+        <h2 id="account-title">Your account</h2>
+        <p>Delete your account and your data.</p>
+        <Link to={ACCOUNT_PATH}>Account deletion</Link>
       </section>
       <OrganizationsCard />
       <section className="subscription-summary" aria-label="Subscription summary">

@@ -12,8 +12,8 @@ Never put a token or secret in a chat, a file or git. Copy it straight from Pola
 - [ ] **Vercel plan.** The free Hobby plan does not allow commercial use. Move to a paid plan before selling.
 - [ ] **Render plan.** The free backend sleeps after 15 minutes and takes about a minute to wake. Pro customers pay for
       API access, so move the backend to a paid plan.
-- [ ] **Lawyer review** of Terms, Privacy and Refunds. They are drafts. The Refunds page also says "Online payment is not
-      switched on yet"; remove that sentence on go-live day.
+- [ ] **Lawyer review** of Terms, Privacy and Refunds. They are drafts, and so is the new Privacy text of Phase 134. The Refunds and
+      Privacy pages also say "Online payment is not switched on yet"; remove that sentence from both on go-live day.
 - [ ] **Polar account review** is finished, and the payout account accepts you as a person in Pakistan.
 - [ ] **Polar's acceptable-use rules.** They restrict financial advice and "insights platforms" (item 19). Ask Polar support
       in writing whether NoorFinance's calculators are allowed, and keep the answer. Polar could otherwise close the account.
@@ -30,6 +30,8 @@ Never put a token or secret in a chat, a file or git. Copy it straight from Pola
 - [ ] The sandbox test worked from start to end: buy, get the plan, open "Manage subscription", cancel.
 - [ ] The database changes of Phases 126, 128 and 129 have been run on the live database.
 - [ ] `supabase/phase131/lifecycle_check.sql` says `28 ok, 0 not ok`.
+- [ ] Account deletion (`/account`) was tested with a throwaway account: [PHASE134_ACCOUNT_DELETION.md](PHASE134_ACCOUNT_DELETION.md),
+      part 5. It needs no new settings, only the Supabase ones in part 2 below.
 - [ ] The code is merged into `main` and is on the live site.
 
 ## 2. Vercel settings

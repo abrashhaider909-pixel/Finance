@@ -40,7 +40,7 @@ describe("existing addresses still open their own page", () => {
     "/", "/pricing", "/activate", "/calculators", "/calculators/bond-sukuk", "/calculators/murabaha",
     "/calculators/zakat", "/calculators/ijara", "/calculators/musharaka", "/calculators/mudaraba",
     "/calculators/takaful", "/calculators/islamic-mortgage", "/login", "/signup", "/forgot-password",
-    "/reset-password", "/auth/confirmed", "/account/security", "/organizations", "/invite", "/vault",
+    "/reset-password", "/auth/confirmed", "/account", "/account/security", "/organizations", "/invite", "/vault",
     "/compare", "/shared", "/share/old-token", "/api-keys", "/about", "/terms", "/privacy", "/refunds",
   ])("%s is not Page not found", async (path) => {
     expect(await heading(path)).not.toBe("Page not found");

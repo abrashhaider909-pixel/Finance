@@ -102,11 +102,37 @@ describe("legal pages", () => {
     expect(text()).toContain("original payment method");
   });
 
-  it("Privacy names the hosting providers but no live payment provider", () => {
+  it("Privacy names the hosting providers and Polar as the only payment processor, not switched on yet", () => {
     render(<MemoryRouter><Privacy /></MemoryRouter>);
     for (const provider of ["Supabase", "Vercel", "Render"]) expect(text()).toContain(provider);
-    expect(text()).not.toMatch(/Polar|Paddle|Lemon ?Squeezy|Stripe/i);
+    expect(text()).toContain("Polar is our payment processor");
+    expect(text()).not.toMatch(/Paddle|Lemon ?Squeezy|Stripe/i);
     expect(text()).toContain("Online payment is not switched on yet");
+  });
+
+  it("Privacy says the Pro plan's priority support uses WhatsApp, and what we see there", () => {
+    render(<MemoryRouter><Privacy /></MemoryRouter>);
+    expect(text()).toMatch(/WhatsApp \(Meta\) is used for the priority support that comes with the Pro plan/);
+    expect(text()).toContain("we see your phone number");
+  });
+
+  it("Privacy says how to delete an account, what is deleted, and what is kept, why and how long", () => {
+    render(<MemoryRouter><Privacy /></MemoryRouter>);
+    const section = within(screen.getByRole("heading", { name: "8. Deleting your account" }).parentElement!);
+    expect(section.getByRole("link", { name: "Account page" }).getAttribute("href")).toBe("/account");
+    const words = section.getByText("How:").closest("section")!.textContent;
+    for (const phrase of [
+      "cannot be undone",
+      "your personal Vault deals and their share links",
+      "belong to the organization",
+      "your email address is removed from them",
+      "It no longer points to your account. It has no fixed end date.",
+      "Purchases from the earlier payment system",
+      "Polar keeps its own payment records",
+    ]) {
+      expect(words).toContain(phrase);
+    }
+    expect(text()).not.toContain("There is no delete button");
   });
 });
 

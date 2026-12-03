@@ -2,7 +2,8 @@
  * Settings for the Terms, Privacy and Refund pages (Phase 133).
  *
  * Edit the values here; the three pages and the footer read them from this file.
- * These pages are drafts written with an AI and have NOT been reviewed by a lawyer.
+ * !!! NOT REVIEWED BY A LAWYER !!! These pages are drafts written with an AI. A lawyer must
+ * review all three before you sell anything (docs/billing/GO_LIVE_CHECKLIST.md, part 1).
  */
 export const LEGAL = {
   businessName: "NoorFinance",
@@ -10,7 +11,7 @@ export const LEGAL = {
   contactEmail: "pakistanumair123@gmail.com",
   governingLaw: "the laws of Pakistan",
   /** Shown as "Last updated" on all three pages. Change it whenever you edit a page. */
-  lastUpdated: "1 December 2026",
+  lastUpdated: "3 December 2026",
   /** The youngest age allowed to use the service. */
   minimumAge: 18,
   refunds: {

@@ -24,6 +24,7 @@ import ResetPassword from "./pages/ResetPassword";
 import AuthConfirmed from "./pages/AuthConfirmed";
 import MfaVerify from "./pages/MfaVerify";
 import MfaEnroll from "./pages/MfaEnroll";
+import Account from "./pages/Account";
 import AccountSecurity from "./pages/AccountSecurity";
 import RequireAal2 from "./components/RequireAal2";
 import IdleSessionGuard from "./components/IdleSessionGuard";
@@ -176,6 +177,7 @@ export default function App() {
               <Route path="/reset-password" element={<RequireAal2><ResetPassword /></RequireAal2>} />
               <Route path="/auth/confirmed" element={<AuthConfirmed />} />
               <Route path="/mfa/verify" element={<ProtectedRoute><MfaVerify /></ProtectedRoute>} />
+              <Route path="/account" element={<ProtectedRoute><RequireAal2><Account /></RequireAal2></ProtectedRoute>} />
               <Route path="/account/security" element={<ProtectedRoute><RequireAal2><AccountSecurity /></RequireAal2></ProtectedRoute>} />
               <Route path="/account/security/enroll" element={<ProtectedRoute><RequireAal2><MfaEnroll /></RequireAal2></ProtectedRoute>} />
               <Route

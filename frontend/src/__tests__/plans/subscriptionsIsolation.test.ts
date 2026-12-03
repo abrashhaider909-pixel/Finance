@@ -32,11 +32,13 @@ const PATTERNS: { name: string; re: RegExp }[] = [
   { name: "REST path", re: /rest\/v1\/subscriptions\b/ },
 ];
 
-/** Phase 130 (and the checkout since Phase 132): these may name the subscriptions table, and still nothing else in PATTERNS. */
+/** Phase 130 (the checkout since Phase 132, account deletion since Phase 134): these may name the subscriptions table, and still nothing else in PATTERNS. */
 const MAY_READ_THE_TABLE = new Set([
+  "api/account/delete.js",
   "api/billing/polar-checkout.js",
   "api/billing/polar-portal.js",
   "src/lib/billing.ts",
+  "src/__tests__/billing/accountDelete.test.ts",
   "src/__tests__/billing/polarPortal.test.ts",
   "src/__tests__/billing/billingPages.test.tsx",
   "src/__tests__/plans/polarCheckout.test.ts",
