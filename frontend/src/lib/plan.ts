@@ -30,6 +30,11 @@ export const FREE_PLAN: Plan = Object.freeze({
 /** The plans the database knows (Phase 119). Anything else is treated as Free. */
 export const KNOWN_PLAN_IDS: readonly string[] = ["free", "basic", "pro", "team", "enterprise"];
 
+/** "basic" -> "Basic", for showing to people. */
+export function planName(planId: string): string {
+  return planId.charAt(0).toUpperCase() + planId.slice(1);
+}
+
 const PLAN_ERROR = "Unable to check your plan. Showing the Free plan for now.";
 
 const cache = new Map<string, PlanResult>();

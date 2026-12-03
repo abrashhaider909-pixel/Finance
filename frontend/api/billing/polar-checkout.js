@@ -156,9 +156,10 @@ function failWithReason(res, log, code, reason, call = null, secrets = []) {
   return fail(res, code, reason);
 }
 
-const nonEmpty = (value) => (typeof value === "string" && value.trim() ? value.trim() : null);
+// Phase 130: the "export"s below let polar-portal.js use the very same login check.
+export const nonEmpty = (value) => (typeof value === "string" && value.trim() ? value.trim() : null);
 
-function httpsUrl(value, maxLength = 2083) {
+export function httpsUrl(value, maxLength = 2083) {
   const text = nonEmpty(value);
   if (!text || text.length > maxLength) return null;
   try {
@@ -185,7 +186,7 @@ export function isPolarCheckoutUrl(value) {
 }
 
 /** { token } | { reason: "no_token" | "bad_token_shape" }. */
-function bearerToken(req) {
+export function bearerToken(req) {
   const header = req.headers?.authorization;
   if (header === undefined || header === null || header === "") return { reason: "no_token" };
   if (typeof header !== "string" || header.length > MAX_TOKEN_LENGTH + 7) return { reason: "bad_token_shape" };
@@ -230,7 +231,7 @@ function polarSettings(env, plan) {
   return { base: POLAR_API_BASE[server], token, successUrl, product };
 }
 
-async function callJson(fetchImpl, url, init) {
+export async function callJson(fetchImpl, url, init) {
   const response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   let data = null;
   try {
@@ -246,7 +247,7 @@ async function callJson(fetchImpl, url, init) {
  * code "not_signed_in" (Supabase refused the token) or "billing_unavailable"; reason is the
  * Phase 127d code; status is Supabase's HTTP status (null if it did not answer).
  */
-async function verifiedUser(fetchImpl, supabase, token) {
+export async function verifiedUser(fetchImpl, supabase, token) {
   const url = `${supabase.url}/auth/v1/user`;
   let result;
   try {

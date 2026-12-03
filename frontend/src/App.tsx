@@ -47,10 +47,13 @@ const OrganizationDetail = lazy(() => import("./pages/OrganizationDetail"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 // Phase 127c: hidden Polar sandbox test page. Loaded only if its route exists (flag on).
 const BillingTest = lazy(() => import("./pages/BillingTest"));
+// Phase 130: customer billing pages, behind the same flag.
+const Billing = lazy(() => import("./pages/Billing"));
+const BillingThanks = lazy(() => import("./pages/BillingThanks"));
 
 export default function App() {
   // Read on every render so tests can switch it; in a build it is a fixed value.
-  const polarTestPage = isPolarCheckoutEnabled();
+  const billingPages = isPolarCheckoutEnabled();
   return (
     <BrowserRouter>
       <AuthProvider>
@@ -202,7 +205,11 @@ export default function App() {
               <Route path="/refunds" element={<Refunds />} />
               {/* Phase 127c: TEST ONLY, never linked. Exists only when VITE_BILLING_POLAR_ENABLED
                   is "true" (Preview). Otherwise /billing-test falls through to "*" like any unknown URL. */}
-              {polarTestPage && <Route path="/billing-test" element={<BillingTest />} />}
+              {billingPages && <Route path="/billing-test" element={<BillingTest />} />}
+              {/* Phase 130: same flag, same fall-through while it is off. */}
+              {billingPages && <Route path="/billing" element={<ProtectedRoute><RequireAal2><Billing /></RequireAal2></ProtectedRoute>} />}
+              {/* Not protected: Polar sends buyers here; the page itself asks them to sign in. */}
+              {billingPages && <Route path="/billing/thanks" element={<BillingThanks />} />}
               <Route path="*" element={<Home />} />
               </Routes>
             </Suspense>

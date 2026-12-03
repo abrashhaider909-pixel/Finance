@@ -4,6 +4,8 @@ import { useAccount } from "../hooks/useAccount";
 import { usePlan } from "../hooks/usePlan";
 import { useVault, type VaultDeal } from "../features/phase18/hooks/useVault";
 import { keyToLabel } from "../lib/glossary";
+import { isBillingEnabled } from "../lib/billing";
+import { planName } from "../lib/plan";
 import ChangeEmailCard from "../components/ChangeEmailCard";
 import RequireAal2 from "../components/RequireAal2";
 import OrganizationsCard from "../components/OrganizationsCard";
@@ -81,7 +83,7 @@ export default function Dashboard() {
   // The saved list and the stats both come from the Vault (Phase 117), one load.
   const { deals, error: vaultError, loading, deleteDeal, canEdit, mode, scope, scopeLabel } = useVault();
   // The plan comes from the account (public.my_plan), never from the browser.
-  const proStatus = calculatorsPro ? "Pro active" : `Not Pro · ${planId}`;
+  const proStatus = calculatorsPro ? "Pro active" : `Plan: ${planName(planId)}`;
   const calculatorAllowance = !calculatorsBasic
     ? "1 free calculation"
     : !calculatorsPro
@@ -187,10 +189,11 @@ export default function Dashboard() {
           <p className="eyebrow">CURRENT PLAN</p>
           <h2>
             <span className={`subscription-plan-badge subscription-plan-${planId}`}>
-              {subscriptionLoading ? "Checking…" : planId[0].toUpperCase() + planId.slice(1)}
+              {subscriptionLoading ? "Checking…" : planName(planId)}
             </span>
           </h2>
           <p>{calculatorAllowance}</p>
+          {isBillingEnabled() ? <Link to="/billing">Billing</Link> : null}
         </div>
         <div>
           {!subscriptionLoading && !calculatorsPro ? (

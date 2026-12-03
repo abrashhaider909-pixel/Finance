@@ -1,11 +1,11 @@
 /**
- * Phase 120 subscriptions: nothing in the app uses them yet.
+ * Phase 120 subscriptions: only the Phase 130 billing code reads them.
  *
  * Phase 120 adds public.subscriptions, public.plan_provider_prices and the internal
  * functions private.user_plan, private.org_plan and private.subscription_grants_plan
  * (supabase/migrations/20261129110000_phase120_subscriptions.sql). They are records only:
  * enforcement is Phase 121. This test fails if any file under frontend/src or
- * frontend/api starts reading or writing them before then.
+ * frontend/api starts reading or writing them, except the files in MAY_READ_THE_TABLE.
  *
  * The plain word "subscriptions" in copy or comments is fine (the pricing page says
  * "Subscriptions unlock..."); only table references and the new names count.
@@ -32,6 +32,15 @@ const PATTERNS: { name: string; re: RegExp }[] = [
   { name: "REST path", re: /rest\/v1\/subscriptions\b/ },
 ];
 
+/** Phase 130: these may name the subscriptions table, and still nothing else in PATTERNS. */
+const MAY_READ_THE_TABLE = new Set([
+  "api/billing/polar-portal.js",
+  "src/lib/billing.ts",
+  "src/__tests__/billing/polarPortal.test.ts",
+  "src/__tests__/billing/billingPages.test.tsx",
+]);
+const TABLE_PATTERNS = ["the table name as a string", "public.subscriptions", "REST path"];
+
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
@@ -47,7 +56,7 @@ function matches(text: string): string[] {
   return PATTERNS.filter((p) => p.re.test(text)).map((p) => p.name);
 }
 
-describe("Phase 120 subscriptions are not used by the app yet", () => {
+describe("Phase 120 subscriptions are read only by the billing code", () => {
   const files = ROOTS.flatMap((root) => sourceFiles(join(FRONTEND, root))).filter((f) => rel(f) !== THIS_FILE);
 
   it("scans the app and API source files", () => {
@@ -69,9 +78,14 @@ describe("Phase 120 subscriptions are not used by the app yet", () => {
     expect(matches("plans come from subscriptions later")).toEqual([]);
   });
 
-  it("no file under frontend/src or frontend/api references the new tables or functions", () => {
+  it("no other file under frontend/src or frontend/api references the new tables or functions", () => {
     const found = files
-      .map((f) => ({ file: rel(f), hits: matches(readFileSync(f, "utf8")) }))
+      .map((f) => ({
+        file: rel(f),
+        hits: matches(readFileSync(f, "utf8")).filter(
+          (hit) => !(MAY_READ_THE_TABLE.has(rel(f)) && TABLE_PATTERNS.includes(hit)),
+        ),
+      }))
       .filter((r) => r.hits.length > 0);
     expect(found).toEqual([]);
   });
