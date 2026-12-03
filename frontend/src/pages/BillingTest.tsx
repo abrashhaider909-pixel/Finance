@@ -51,6 +51,7 @@ export const REASON_TEXT = Object.freeze({
   supabase_unreachable: "the server could not reach Supabase",
   supabase_error: "Supabase answered with an error",
   plan_unreadable: "the server could not read your current plan",
+  subscription_unreadable: "the server could not check for an existing subscription",
   not_from_billing_server: "the answer did not come from our billing function (for example Vercel Preview protection)",
 });
 export type Reason = keyof typeof REASON_TEXT;

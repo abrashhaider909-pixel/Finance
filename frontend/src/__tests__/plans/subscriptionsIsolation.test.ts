@@ -1,5 +1,5 @@
 /**
- * Phase 120 subscriptions: only the Phase 130 billing code reads them.
+ * Phase 120 subscriptions: only the billing code (Phases 130 and 132) reads them.
  *
  * Phase 120 adds public.subscriptions, public.plan_provider_prices and the internal
  * functions private.user_plan, private.org_plan and private.subscription_grants_plan
@@ -32,12 +32,14 @@ const PATTERNS: { name: string; re: RegExp }[] = [
   { name: "REST path", re: /rest\/v1\/subscriptions\b/ },
 ];
 
-/** Phase 130: these may name the subscriptions table, and still nothing else in PATTERNS. */
+/** Phase 130 (and the checkout since Phase 132): these may name the subscriptions table, and still nothing else in PATTERNS. */
 const MAY_READ_THE_TABLE = new Set([
+  "api/billing/polar-checkout.js",
   "api/billing/polar-portal.js",
   "src/lib/billing.ts",
   "src/__tests__/billing/polarPortal.test.ts",
   "src/__tests__/billing/billingPages.test.tsx",
+  "src/__tests__/plans/polarCheckout.test.ts",
 ]);
 const TABLE_PATTERNS = ["the table name as a string", "public.subscriptions", "REST path"];
 

@@ -1,9 +1,10 @@
 /**
- * Phase 127: start a Polar checkout from the browser. NOT used by any page yet.
+ * Phase 127: start a Polar checkout from the browser. Used by the Buy buttons (Phase 132)
+ * and the hidden test page.
  *
  * Behind the flag VITE_BILLING_POLAR_ENABLED, which is OFF unless it is exactly "true".
  * While it is off, startPolarCheckout does nothing (no network call, no redirect), so the
- * live site behaves exactly as before. The Pricing page is switched over in a later phase.
+ * live site behaves exactly as before.
  *
  * The browser only says WHICH plan. Our server (/api/billing/polar-checkout) reads the
  * person from their login token and decides the Polar product, price, currency and success

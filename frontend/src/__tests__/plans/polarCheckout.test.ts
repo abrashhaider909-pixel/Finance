@@ -27,6 +27,7 @@ const SUPABASE = "https://project.supabase.test";
 // Made-up values. The tests check they never come back in a response or a log line.
 const POLAR_TOKEN = "polar_oat_TEST_SECRET_never_print_me";
 const ANON_KEY = "anon-key-test-value";
+const SERVICE_KEY = "service-role-test";
 const USER_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.c2lnbmF0dXJl";
 const SUCCESS_URL = "https://noorfinance.example.test/dashboard?checkout_id={CHECKOUT_ID}";
 const CHECKOUT_URL = "https://buy.polar.sh/polar_c_test123";
@@ -34,20 +35,21 @@ const CHECKOUT_URL = "https://buy.polar.sh/polar_c_test123";
 const ENV = Object.freeze({
   SUPABASE_URL: SUPABASE,
   SUPABASE_ANON_KEY: ANON_KEY,
+  SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
   POLAR_SERVER: "production",
   POLAR_ACCESS_TOKEN: POLAR_TOKEN,
   POLAR_CHECKOUT_SUCCESS_URL: SUCCESS_URL,
 });
 
 type Reply = { status: number; body?: unknown } | "throw" | "timeout";
-type Replies = { user?: Reply; plan?: Reply; polar?: Reply };
+type Replies = { user?: Reply; plan?: Reply; subscriptions?: Reply; polar?: Reply };
 
 function json(reply: Exclude<Reply, "throw" | "timeout">) {
   const text = reply.body === undefined ? "" : typeof reply.body === "string" ? reply.body : JSON.stringify(reply.body);
   return new Response(text, { status: reply.status, headers: { "Content-Type": "application/json" } });
 }
 
-/** A fake fetch that answers the three outside calls and records what was sent. */
+/** A fake fetch that answers the four outside calls and records what was sent. */
 function fakeFetch(replies: Replies = {}) {
   const answer = (reply: Reply) => {
     if (reply === "throw") throw new TypeError("network down");
@@ -62,6 +64,7 @@ function fakeFetch(replies: Replies = {}) {
         body: [{ plan_id: "free", calculators_basic: false, calculators_pro: false, api_access: false }],
       });
     }
+    if (url.startsWith(`${SUPABASE}/rest/v1/subscriptions?`)) return answer(replies.subscriptions ?? { status: 200, body: [] });
     if (url.endsWith("/checkouts/")) return answer(replies.polar ?? { status: 201, body: { id: "c1", url: CHECKOUT_URL, client_secret: "cs_secret" } });
     throw new Error(`unexpected URL ${url}`);
   });
@@ -212,13 +215,15 @@ describe("polar-checkout: already subscribed", () => {
   });
 
   it("asks my_plan as the person (their token, anon key), never with a service key", async () => {
-    const { fetch } = await run({}, {}, { ...ENV, SUPABASE_SERVICE_ROLE_KEY: "service-role-test" });
+    const { fetch } = await run();
     const call = fetch.mock.calls.find(([url]) => url === `${SUPABASE}/rest/v1/rpc/my_plan`);
     expect(call).toBeDefined();
     const headers = (call![1] as RequestInit).headers as Record<string, string>;
     expect(headers.Authorization).toBe(`Bearer ${USER_TOKEN}`);
     expect(headers.apikey).toBe(ANON_KEY);
-    expect(JSON.stringify(fetch.mock.calls)).not.toContain("service-role-test");
+    // Phase 132: the service key goes to the subscriptions check and nowhere else.
+    const withServiceKey = fetch.mock.calls.filter((c) => JSON.stringify(c).includes(SERVICE_KEY));
+    expect(withServiceKey.map(([url]) => new URL(url).pathname)).toEqual(["/rest/v1/subscriptions"]);
   });
 
   it("my_plan cannot be read -> 503, Polar never asked (fails closed)", async () => {
@@ -227,6 +232,48 @@ describe("polar-checkout: already subscribed", () => {
       expect(res.statusCode).toBe(503);
       expect(body.error).toBe("billing_unavailable");
       expect(polarCalls).toHaveLength(0);
+    }
+  });
+});
+
+describe("Phase 132: a live subscription stops a second purchase, even when my_plan says free", () => {
+  const rows = (...statuses: string[]): Replies => ({ subscriptions: { status: 200, body: statuses.map((status) => ({ status })) } });
+
+  it.each(["active", "trialing", "past_due", "paused"])("%s -> 409, Polar never asked, nothing secret logged", async (status) => {
+    const { res, body, polarCalls, log, logged } = await run({}, rows("canceled", status));
+    expect(res.statusCode).toBe(409);
+    expect(body).toEqual({ error: "already_subscribed", message: "You already have a paid plan." });
+    expect(res.headers[REASON_HEADER.toLowerCase()]).toBe("already_subscribed");
+    expect(polarCalls).toHaveLength(0);
+    expect(log.error.mock.calls).toEqual([[
+      "Polar checkout: 409 reason=already_subscribed supabase_status=200" +
+        " supabase_host=project.supabase.test supabase_path=/rest/v1/subscriptions supabase_code=none",
+    ]]);
+    for (const secret of [SERVICE_KEY, USER_TOKEN, ANON_KEY, POLAR_TOKEN, USER_ID]) expect(logged).not.toContain(secret);
+  });
+
+  it("only ended subscriptions, or none -> may buy", async () => {
+    for (const replies of [rows(), rows("canceled", "expired")]) {
+      const { res, polarCalls } = await run({}, replies);
+      expect(res.statusCode).toBe(200);
+      expect(polarCalls).toHaveLength(1);
+    }
+  });
+
+  it("asks only for this person's rows, from every provider", async () => {
+    const { fetch } = await run();
+    const url = new URL(fetch.mock.calls.find(([u]) => u.includes("/rest/v1/subscriptions"))![0]);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ select: "status", user_id: `eq.${USER_ID}` });
+  });
+
+  it("cannot be read -> 503, Polar never asked (fails closed)", async () => {
+    for (const subscriptions of ["throw", "timeout", { status: 500 }, { status: 200, body: {} }] as Reply[]) {
+      const { res, body, polarCalls, logged } = await run({}, { subscriptions });
+      expect(res.statusCode).toBe(503);
+      expect(body.error).toBe("billing_unavailable");
+      expect(res.headers[REASON_HEADER.toLowerCase()]).toBe("subscription_unreadable");
+      expect(polarCalls).toHaveLength(0);
+      for (const secret of [SERVICE_KEY, USER_ID]) expect(logged).not.toContain(secret);
     }
   });
 });
@@ -246,6 +293,7 @@ describe("polar-checkout: settings", () => {
     ["POLAR_SERVER is the provider name, not the server", { POLAR_SERVER: "polar_sandbox" }],
     ["SUPABASE_URL missing", { SUPABASE_URL: undefined }],
     ["SUPABASE_ANON_KEY missing", { SUPABASE_ANON_KEY: undefined }],
+    ["SUPABASE_SERVICE_ROLE_KEY missing", { SUPABASE_SERVICE_ROLE_KEY: undefined }],
   ];
 
   it.each(broken)("%s -> 503 billing_not_configured, no detail, Polar never asked", async (_name, change) => {

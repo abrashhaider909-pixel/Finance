@@ -11,16 +11,18 @@
 //   401 not_signed_in        no token, or Supabase does not accept it
 //   400 invalid_request      body is not exactly {"plan": "<text>"}
 //   400 plan_not_available   any plan but basic / pro (enterprise, free, team, junk)
-//   409 already_subscribed   public.my_plan() says the person already has a paid plan
+//   409 already_subscribed   public.my_plan() says the person already has a paid plan, or
+//                            (Phase 132) they have a live subscription with any provider
 //   503 billing_not_configured   a setting is missing or wrong (which one is not said)
 //   503 billing_unavailable  Supabase could not be asked (fails closed)
 //   502 checkout_failed      Polar refused, timed out or answered something unexpected
 //
 // Settings (secrets are server only; never VITE_ / NEXT_PUBLIC_):
 //   SUPABASE_URL, SUPABASE_ANON_KEY   to check the login token and call public.my_plan()
-//                                     AS THE PERSON (no service-role key is used here).
+//                                     AS THE PERSON.
 //                                     If unset, VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
 //                                     are used (Phase 127c): both are public by design.
+//   SUPABASE_SERVICE_ROLE_KEY         secret, only to look for a live subscription (Phase 132)
 //   POLAR_SERVER                      "production" or "sandbox": API base URL and products
 //   POLAR_ACCESS_TOKEN                secret, organization access token of that environment
 //   POLAR_CHECKOUT_SUCCESS_URL        fixed https URL Polar sends the buyer to afterwards
@@ -43,11 +45,13 @@
 //   401  bad_token_shape        a header came, but not "Bearer <token>"
 //   401  supabase_rejected      Supabase /auth/v1/user answered 400/401/403/404
 //   401  supabase_no_user       Supabase answered OK but without a usable user id
-//   503  server_not_configured  Supabase URL / anon key missing or not https
+//   503  server_not_configured  Supabase URL / anon key / service key missing, or URL not https
 //   503  polar_not_configured   a Polar setting is missing or wrong
 //   503  supabase_unreachable   the login check did not answer (network / timeout)
 //   503  supabase_error         the login check answered another error (5xx, 429, ...)
 //   503  plan_unreadable        public.my_plan() could not be read
+//   503  subscription_unreadable  the person's subscriptions could not be read (Phase 132)
+// Phase 132: the 409 for a live subscription does the same, with the code already_subscribed.
 import { polarProductForPlan } from "../_lib/polarProducts.js";
 
 export const config = { api: { bodyParser: false } };
@@ -60,6 +64,9 @@ export const POLAR_API_BASE = Object.freeze({
 export const POLAR_API_VERSION = "2026-10";
 /** The only plans this route sells. Enterprise is granted by hand; free and team are not sold. */
 export const SELLABLE_PLANS = Object.freeze(["basic", "pro"]);
+
+// A person with one of these cannot get a second subscription (database rule, Phase 120).
+const LIVE = ["trialing", "active", "past_due", "paused"];
 
 const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 1024;
@@ -139,7 +146,7 @@ export function calledUrlParts(calledUrl) {
 }
 
 /**
- * A 401 / 503 with its reason, plus ONE log line: the reason, Supabase's status number, and
+ * A 401 / 409 / 503 with its reason, plus ONE log line: the reason, Supabase's status number, and
  * (Phase 127e) the host, path and short error code of the Supabase call. `call` is
  * { status, url, data } or null when Supabase was not called; `secrets` as in supabaseErrorCode.
  */
@@ -300,6 +307,29 @@ async function currentPlanId(fetchImpl, supabase, token) {
   return { planId: typeof planId === "string" && planId !== "" ? planId : null, call };
 }
 
+/**
+ * Phase 132: does the person have a live subscription? my_plan says "free" for someone who is
+ * paused or past the 7 days of grace, but the database would refuse their second subscription:
+ * they would pay and get nothing. { live, call }: live is null if it cannot be read.
+ */
+async function hasLiveSubscription(fetchImpl, supabaseUrl, serviceKey, userId) {
+  // The service role skips row security, so the user_id filter is what keeps this to one person.
+  const query = new URLSearchParams({ select: "status", user_id: `eq.${userId}` });
+  const url = `${supabaseUrl}/rest/v1/subscriptions?${query}`;
+  let result;
+  try {
+    result = await callJson(fetchImpl, url, {
+      method: "GET",
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Accept: "application/json" },
+    });
+  } catch {
+    return { live: null, call: { status: null, url, data: null } };
+  }
+  const call = { status: result.status, url, data: result.data };
+  if (!result.ok || !Array.isArray(result.data)) return { live: null, call };
+  return { live: result.data.some((row) => LIVE.includes(row?.status)), call };
+}
+
 /** Creates the Polar checkout. Returns its URL, or null for any problem (logged by reason only). */
 async function createPolarCheckout(fetchImpl, settings, userId, log) {
   const { base, token, successUrl, product } = settings;
@@ -353,7 +383,8 @@ export async function handlePolarCheckout(req, res, deps = {}) {
   // VITE_ name the site already has. Only the URL and the anon key, which are public by design.
   const supabaseUrl = httpsUrl(nonEmpty(env.SUPABASE_URL) ?? env.VITE_SUPABASE_URL)?.replace(/\/+$/, "");
   const anonKey = nonEmpty(env.SUPABASE_ANON_KEY) ?? nonEmpty(env.VITE_SUPABASE_ANON_KEY);
-  if (!supabaseUrl || !anonKey) {
+  const serviceKey = nonEmpty(env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!supabaseUrl || !anonKey || !serviceKey) {
     return failWithReason(res, log, "billing_not_configured", "server_not_configured");
   }
   const supabase = { url: supabaseUrl, anonKey };
@@ -361,7 +392,7 @@ export async function handlePolarCheckout(req, res, deps = {}) {
   const bearer = bearerToken(req);
   if (!bearer.token) return failWithReason(res, log, "not_signed_in", bearer.reason);
   const token = bearer.token;
-  const secrets = [token, anonKey, env.POLAR_ACCESS_TOKEN, env.SUPABASE_SERVICE_ROLE_KEY];
+  const secrets = [token, anonKey, env.POLAR_ACCESS_TOKEN, serviceKey];
   const user = await verifiedUser(fetchImpl, supabase, token);
   if (!user.ok) return failWithReason(res, log, user.code, user.reason, user.call, secrets);
 
@@ -381,6 +412,10 @@ export async function handlePolarCheckout(req, res, deps = {}) {
   const { planId: currentPlan, call: planCall } = await currentPlanId(fetchImpl, supabase, token);
   if (currentPlan === null) return failWithReason(res, log, "billing_unavailable", "plan_unreadable", planCall, secrets);
   if (currentPlan !== "free") return fail(res, "already_subscribed");
+
+  const { live, call: liveCall } = await hasLiveSubscription(fetchImpl, supabaseUrl, serviceKey, user.userId);
+  if (live === null) return failWithReason(res, log, "billing_unavailable", "subscription_unreadable", liveCall, secrets);
+  if (live) return failWithReason(res, log, "already_subscribed", "already_subscribed", liveCall, secrets);
 
   const url = await createPolarCheckout(fetchImpl, settings, user.userId, log);
   if (!url) return fail(res, "checkout_failed");

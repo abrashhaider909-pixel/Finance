@@ -241,6 +241,7 @@ describe("Phase 127d: the reason code under a 401 / 503 message", () => {
     [503, "supabase_unreachable"],
     [503, "supabase_error"],
     [503, "plan_unreadable"],
+    [503, "subscription_unreadable"],
   ] as const)("%i with reason %s -> the same message plus that code in plain words", async (status, reason) => {
     renderWithServer(withReason(status, reason));
     fireEvent.click(screen.getByRole("button", { name: "Test Basic checkout" }));
