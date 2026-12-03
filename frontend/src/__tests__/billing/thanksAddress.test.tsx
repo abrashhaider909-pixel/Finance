@@ -2,8 +2,9 @@
  * Phase 133: Polar adds customer_session_token to the /billing/thanks address. Starts the real
  * main.tsx, the way a browser does, and checks that the token goes nowhere.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { act, render, waitFor } from "@testing-library/react";
+import ReactDOM from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 
 const SECRET = "polar_cst_SECRET";
@@ -66,7 +67,11 @@ describe("opening the real site at the address Polar uses", () => {
     window.history.replaceState(null, "", `/billing/thanks?customer_session_token=${SECRET}`);
 
     vi.resetModules();
+    const createRoot = vi.spyOn(ReactDOM, "createRoot");
     await import("../../main");
+    // Close the app afterwards: left running, it can add its referrer tag during the next test.
+    const root = createRoot.mock.results[0].value as ReactDOM.Root;
+    onTestFinished(() => act(() => root.unmount()));
     await waitFor(() => expect(document.getElementById("billing-thanks-title")).toBeTruthy());
 
     expect(seen.supabaseSaw).toMatch(/\/billing\/thanks$/);

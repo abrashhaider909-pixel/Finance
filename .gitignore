@@ -9,6 +9,9 @@ dist/
 .DS_Store
 .env
 *.env.local
+.env.*
+!.env.example
+profiles-before.txt.txt
 
 # Archives (never commit)
 frontend/src/api/config.zip
