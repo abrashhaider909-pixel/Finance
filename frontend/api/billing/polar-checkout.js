@@ -33,7 +33,21 @@
 // The redirect to the success URL is NOT proof of payment: only the webhook (later phase)
 // grants a plan. This route writes nothing anywhere.
 //
-// Logs: only a fixed reason and an HTTP status number. Never a token, a body or a user id.
+// Logs: only a fixed reason, an HTTP status number and (Phase 127e) the Supabase host, path
+// and short error code, each reduced to a safe shape. Never a token, a body or a user id.
+//
+// Phase 127d: every 401 and 503 also carries a header "X-Billing-Reason: <code>" (the body is
+// unchanged) and writes exactly ONE log line with the same code and the HTTP status Supabase
+// gave (or "none"). The codes are fixed words, never secrets:
+//   401  no_token               no Authorization header reached the server
+//   401  bad_token_shape        a header came, but not "Bearer <token>"
+//   401  supabase_rejected      Supabase /auth/v1/user answered 400/401/403/404
+//   401  supabase_no_user       Supabase answered OK but without a usable user id
+//   503  server_not_configured  Supabase URL / anon key missing or not https
+//   503  polar_not_configured   a Polar setting is missing or wrong
+//   503  supabase_unreachable   the login check did not answer (network / timeout)
+//   503  supabase_error         the login check answered another error (5xx, 429, ...)
+//   503  plan_unreadable        public.my_plan() could not be read
 import { polarProductForPlan } from "../_lib/polarProducts.js";
 
 export const config = { api: { bodyParser: false } };
@@ -71,10 +85,75 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
-function fail(res, code) {
+export const REASON_HEADER = "X-Billing-Reason";
+
+function fail(res, code, reason) {
   const [status, message] = ERRORS[code];
   if (status === 405) res.setHeader("Allow", "POST");
+  if (reason) res.setHeader(REASON_HEADER, reason);
   return sendJson(res, status, { error: code, message });
+}
+
+// Phase 127e: the log line also names WHERE the Supabase call went and Supabase's own short
+// error code, so a 404 explains itself. Each part is reduced to a safe fixed shape first:
+//   supabase_host  host name only (never scheme, user:password, port, path or query)
+//   supabase_path  path only (never the query string or #fragment)
+//   supabase_code  "error_code" (or else "code") from an ERROR body: letters, digits, _ only,
+//                  at most 40 characters; anything else, or no such field, is "none".
+// The message text and the body itself are never logged. "none" = no call was made;
+// "invalid" = the value did not fit the safe shape.
+const SAFE_HOST = /^[a-z0-9.-]{1,253}$/;
+const SAFE_PATH = /^\/[A-Za-z0-9/._-]{0,199}$/;
+const SAFE_CODE = /^[A-Za-z0-9_]{1,40}$/;
+// A word that LOOKS like a key is never logged even if it fits SAFE_CODE: Polar tokens
+// (polar_...), Supabase keys (sb_publishable_ / sb_secret_), JWTs (eyJ...).
+const KEY_LIKE = /^(polar_|sb_|eyj)/i;
+
+/**
+ * Supabase's short error code from a parsed error body, or "none". Never any other text.
+ * `secrets` are values this request holds (token, keys): a code found inside one is dropped.
+ */
+export function supabaseErrorCode(data, secrets = []) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return "none";
+  for (const key of ["error_code", "code"]) {
+    const value = data[key];
+    if (typeof value !== "string" || !SAFE_CODE.test(value) || KEY_LIKE.test(value)) continue;
+    if (secrets.some((secret) => typeof secret === "string" && secret !== "" && secret.includes(value))) continue;
+    return value;
+  }
+  return "none";
+}
+
+/** { host, path } of the URL that was called, each a safe word, "invalid" or "none". */
+export function calledUrlParts(calledUrl) {
+  if (typeof calledUrl !== "string") return { host: "none", path: "none" };
+  try {
+    const url = new URL(calledUrl);
+    return {
+      host: SAFE_HOST.test(url.hostname) ? url.hostname : "invalid",
+      path: SAFE_PATH.test(url.pathname) ? url.pathname : "invalid",
+    };
+  } catch {
+    return { host: "invalid", path: "invalid" };
+  }
+}
+
+/**
+ * A 401 / 503 with its reason, plus ONE log line: the reason, Supabase's status number, and
+ * (Phase 127e) the host, path and short error code of the Supabase call. `call` is
+ * { status, url, data } or null when Supabase was not called; `secrets` as in supabaseErrorCode.
+ */
+function failWithReason(res, log, code, reason, call = null, secrets = []) {
+  const status = ERRORS[code][0];
+  const { host, path } = calledUrlParts(call?.url);
+  // Only an error answer's body is looked at; a 2xx body (the user record) never is.
+  const isError = typeof call?.status === "number" && (call.status < 200 || call.status > 299);
+  const errorCode = isError ? supabaseErrorCode(call.data, secrets) : "none";
+  log.error(
+    `Polar checkout: ${status} reason=${reason} supabase_status=${call?.status ?? "none"}` +
+      ` supabase_host=${host} supabase_path=${path} supabase_code=${errorCode}`,
+  );
+  return fail(res, code, reason);
 }
 
 const nonEmpty = (value) => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -105,11 +184,13 @@ export function isPolarCheckoutUrl(value) {
   }
 }
 
+/** { token } | { reason: "no_token" | "bad_token_shape" }. */
 function bearerToken(req) {
   const header = req.headers?.authorization;
-  if (typeof header !== "string" || header.length > MAX_TOKEN_LENGTH + 7) return null;
+  if (header === undefined || header === null || header === "") return { reason: "no_token" };
+  if (typeof header !== "string" || header.length > MAX_TOKEN_LENGTH + 7) return { reason: "bad_token_shape" };
   const match = BEARER.exec(header);
-  return match ? match[1] : null;
+  return match ? { token: match[1] } : { reason: "bad_token_shape" };
 }
 
 async function readBody(req) {
@@ -161,36 +242,44 @@ async function callJson(fetchImpl, url, init) {
 }
 
 /**
- * The person behind the token: { ok: true, userId } | { ok: false, reason }.
- * reason "not_signed_in" (Supabase refused the token) or "billing_unavailable".
+ * The person behind the token: { ok: true, userId } | { ok: false, code, reason, status }.
+ * code "not_signed_in" (Supabase refused the token) or "billing_unavailable"; reason is the
+ * Phase 127d code; status is Supabase's HTTP status (null if it did not answer).
  */
 async function verifiedUser(fetchImpl, supabase, token) {
+  const url = `${supabase.url}/auth/v1/user`;
   let result;
   try {
-    result = await callJson(fetchImpl, `${supabase.url}/auth/v1/user`, {
+    result = await callJson(fetchImpl, url, {
       method: "GET",
       headers: { apikey: supabase.anonKey, Authorization: `Bearer ${token}`, Accept: "application/json" },
     });
   } catch {
-    return { ok: false, reason: "billing_unavailable", log: "login check did not answer" };
+    return { ok: false, code: "billing_unavailable", reason: "supabase_unreachable", call: { status: null, url, data: null } };
   }
-  if (result.status === 400 || result.status === 401 || result.status === 403 || result.status === 404) {
-    return { ok: false, reason: "not_signed_in" };
+  const status = result.status;
+  const call = { status, url, data: result.data };
+  if (status === 400 || status === 401 || status === 403 || status === 404) {
+    return { ok: false, code: "not_signed_in", reason: "supabase_rejected", call };
   }
-  if (!result.ok) return { ok: false, reason: "billing_unavailable", log: `login check HTTP ${result.status}` };
+  if (!result.ok) return { ok: false, code: "billing_unavailable", reason: "supabase_error", call };
   const id = result.data?.id;
-  if (typeof id !== "string" || !UUID.test(id)) return { ok: false, reason: "not_signed_in" };
+  if (typeof id !== "string" || !UUID.test(id)) {
+    return { ok: false, code: "not_signed_in", reason: "supabase_no_user", call };
+  }
   return { ok: true, userId: id.toLowerCase() };
 }
 
 /**
  * The person's own plan id from public.my_plan(), called WITH THEIR TOKEN (Phase 124: it
- * answers only for auth.uid(); service_role may not call it). null if it cannot be read.
+ * answers only for auth.uid(); service_role may not call it). { planId, status }: planId is
+ * null if it cannot be read; status is Supabase's HTTP status (null if it did not answer).
  */
 async function currentPlanId(fetchImpl, supabase, token) {
+  const url = `${supabase.url}/rest/v1/rpc/my_plan`;
   let result;
   try {
-    result = await callJson(fetchImpl, `${supabase.url}/rest/v1/rpc/my_plan`, {
+    result = await callJson(fetchImpl, url, {
       method: "POST",
       headers: {
         apikey: supabase.anonKey,
@@ -201,12 +290,13 @@ async function currentPlanId(fetchImpl, supabase, token) {
       body: "{}",
     });
   } catch {
-    return null;
+    return { planId: null, call: { status: null, url, data: null } };
   }
-  if (!result.ok) return null;
+  const call = { status: result.status, url, data: result.data };
+  if (!result.ok) return { planId: null, call };
   const row = Array.isArray(result.data) ? (result.data.length === 1 ? result.data[0] : null) : result.data;
   const planId = row && typeof row === "object" ? row.plan_id : null;
-  return typeof planId === "string" && planId !== "" ? planId : null;
+  return { planId: typeof planId === "string" && planId !== "" ? planId : null, call };
 }
 
 /** Creates the Polar checkout. Returns its URL, or null for any problem (logged by reason only). */
@@ -263,18 +353,16 @@ export async function handlePolarCheckout(req, res, deps = {}) {
   const supabaseUrl = httpsUrl(nonEmpty(env.SUPABASE_URL) ?? env.VITE_SUPABASE_URL)?.replace(/\/+$/, "");
   const anonKey = nonEmpty(env.SUPABASE_ANON_KEY) ?? nonEmpty(env.VITE_SUPABASE_ANON_KEY);
   if (!supabaseUrl || !anonKey) {
-    log.error("Polar checkout: Supabase settings missing");
-    return fail(res, "billing_not_configured");
+    return failWithReason(res, log, "billing_not_configured", "server_not_configured");
   }
   const supabase = { url: supabaseUrl, anonKey };
 
-  const token = bearerToken(req);
-  if (!token) return fail(res, "not_signed_in");
+  const bearer = bearerToken(req);
+  if (!bearer.token) return failWithReason(res, log, "not_signed_in", bearer.reason);
+  const token = bearer.token;
+  const secrets = [token, anonKey, env.POLAR_ACCESS_TOKEN, env.SUPABASE_SERVICE_ROLE_KEY];
   const user = await verifiedUser(fetchImpl, supabase, token);
-  if (!user.ok) {
-    if (user.log) log.error("Polar checkout:", user.log);
-    return fail(res, user.reason);
-  }
+  if (!user.ok) return failWithReason(res, log, user.code, user.reason, user.call, secrets);
 
   let raw;
   try {
@@ -287,16 +375,10 @@ export async function handlePolarCheckout(req, res, deps = {}) {
   if (!SELLABLE_PLANS.includes(plan)) return fail(res, "plan_not_available");
 
   const settings = polarSettings(env, plan);
-  if (!settings) {
-    log.error("Polar checkout: Polar settings missing or wrong");
-    return fail(res, "billing_not_configured");
-  }
+  if (!settings) return failWithReason(res, log, "billing_not_configured", "polar_not_configured");
 
-  const currentPlan = await currentPlanId(fetchImpl, supabase, token);
-  if (currentPlan === null) {
-    log.error("Polar checkout: could not read the current plan");
-    return fail(res, "billing_unavailable");
-  }
+  const { planId: currentPlan, call: planCall } = await currentPlanId(fetchImpl, supabase, token);
+  if (currentPlan === null) return failWithReason(res, log, "billing_unavailable", "plan_unreadable", planCall, secrets);
   if (currentPlan !== "free") return fail(res, "already_subscribed");
 
   const url = await createPolarCheckout(fetchImpl, settings, user.userId, log);
