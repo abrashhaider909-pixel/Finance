@@ -69,6 +69,6 @@ for example `Polar portal: 404 reason=no_polar_subscription upstream_status=none
 
 ## 6. Undo
 
-- **Hide it:** remove `VITE_BILLING_POLAR_ENABLED` in Vercel and deploy again. This also hides `/billing-test`.
+- **Hide it:** remove `VITE_BILLING_POLAR_ENABLED` in Vercel and deploy again. This also hides the Buy buttons.
 - **Remove it:** revert the Phase 130 commit and deploy. There is nothing to undo in the database.
-- Either way, change `POLAR_CHECKOUT_SUCCESS_URL` back, or buyers land on the Home page after paying.
+- Either way, change `POLAR_CHECKOUT_SUCCESS_URL` back, or buyers see "Page not found" after paying.

@@ -1,6 +1,5 @@
 /**
- * Phase 127: start a Polar checkout from the browser. Used by the Buy buttons (Phase 132)
- * and the hidden test page.
+ * Phase 127: start a Polar checkout from the browser. Used by the Buy buttons (Phase 132).
  *
  * Behind the flag VITE_BILLING_POLAR_ENABLED, which is OFF unless it is exactly "true".
  * While it is off, startPolarCheckout does nothing (no network call, no redirect), so the

@@ -75,9 +75,8 @@ Use an account with no plan. A sandbox message then gives that account a real pl
   applied, so the history is not lost by accident; the file explains how to undo anyway. It never
   removes rows from `public.subscriptions`.
 
-**Older verify files.** Their check "functions whose body names a Phase 120 table" now also finds the
-new function. So Phases 120, 121, 122, 123, 124, 126 and 127b each show **one more "not ok"** row than
-before. That is this phase, not a bug. Those files were not edited.
+**Older verify files.** Their check "functions whose body names a Phase 120 table" also finds the new
+function. The files of Phases 120, 121, 122, 123, 124, 126 and 127b expect it since Phase 133.
 
 ## 7. What the next phase does
 

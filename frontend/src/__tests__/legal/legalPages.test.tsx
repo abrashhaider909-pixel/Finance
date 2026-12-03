@@ -121,12 +121,10 @@ describe("legal pages are public and have their own routes", () => {
     });
   }
 
-  it("an unknown URL still shows the Home page, as before", async () => {
+  it("an unknown URL shows Page not found, not a legal page", async () => {
     openApp("/this-page-does-not-exist");
-    expect(await screen.findAllByRole("heading", { level: 1 })).toBeTruthy();
-    for (const page of PAGES) {
-      expect(screen.queryByRole("heading", { level: 1, name: page.title })).toBeNull();
-    }
+    const headings = await screen.findAllByRole("heading", { level: 1 });
+    expect(headings.map((h) => h.textContent)).toEqual(["Page not found"]);
   });
 });
 

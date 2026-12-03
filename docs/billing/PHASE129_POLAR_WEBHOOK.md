@@ -113,7 +113,7 @@ webhook exists. So everything else goes first, and the secret follows straight a
 7. **Copy the secret** straight from Polar into Vercel as `POLAR_WEBHOOK_SECRET`, **Preview only**, marked Sensitive.
    Never put it in a chat, a file or git.
 8. **Deploy again.** New settings only work after a new deploy.
-9. **Only now** make a test purchase on `/billing-test` with a fake card. Expect `result=applied` in the Vercel log.
+9. **Only now** make a test purchase with a Buy button on the Preview's Pricing page and a fake card. Expect `result=applied` in the Vercel log.
    Polar's delivery page shows what we answered.
 
 ## 9. Vercel Preview protection

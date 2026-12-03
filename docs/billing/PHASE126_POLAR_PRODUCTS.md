@@ -105,5 +105,5 @@ The sandbox (sandbox.polar.sh) has different product ids. Simplest safe rule:
 - `frontend/api/_lib/polarProducts.js` (+ `.d.ts`) and
   `frontend/src/__tests__/plans/polarProducts.test.ts`.
 
-Expected side effect: old checks that said "`plan_provider_prices` has 0 rows" (Phase 120
-`verify.sql` row 10, Phase 124 `COUNTS.sql` row 18) now show 2. That is this phase, not a bug.
+Expected side effect: Phase 124 `COUNTS.sql` row 18 ("`plan_provider_prices` has 0 rows") now shows
+the real count. That is not a bug. Phase 120 `verify.sql` expects the rows since Phase 133.

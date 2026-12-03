@@ -49,7 +49,5 @@ Unchanged from Phase 126: the server setting `POLAR_SERVER`.
 - Tests: `frontend/src/__tests__/plans/polarProducts.test.ts` (the helper must equal the rows of
   **both** migrations) and `polarCheckout.test.ts` (a sandbox checkout sends the sandbox product).
 
-Expected side effect: `supabase/phase126/verify.sql` now shows 2 "not ok" rows ("every row
-whose provider starts with polar" and "rows in public.plan_provider_prices": 4 instead of 2).
-Phase 120 `verify.sql` row 10 and Phase 124 `COUNTS.sql` row 18 show 4 instead of 0. That is
-this phase, not a bug.
+Expected side effect: Phase 124 `COUNTS.sql` row 18 shows 4 instead of 0. That is not a bug. The
+`verify.sql` files of Phases 120 and 126 expect the 4 rows since Phase 133.

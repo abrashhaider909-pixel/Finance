@@ -7,8 +7,8 @@ Never put a token or secret in a chat, a file or git. Copy it straight from Pola
 
 **Must be fixed or decided first**
 
-- [ ] **Remove the test page `/billing-test`.** The switch that shows the Buy buttons also opens this hidden page.
-      It says "no real money", but on the live site its buttons would take **real money**. This needs a small code change.
+- [x] **The test page `/billing-test` is removed** (Phase 133).
+- [x] **Polar's token is removed from the address of the "Thank you" page** as soon as it opens (Phase 133).
 - [ ] **Vercel plan.** The free Hobby plan does not allow commercial use. Move to a paid plan before selling.
 - [ ] **Render plan.** The free backend sleeps after 15 minutes and takes about a minute to wake. Pro customers pay for
       API access, so move the backend to a paid plan.
@@ -96,7 +96,7 @@ sandbox subscription (it would be refused, because the sandbox and the live site
 |---|---|
 | 1. Sign out, open Pricing, press "Buy Basic" | Login page, then back to Pricing |
 | 2. Press "Buy Basic" again | Polar's page shows Basic and about 2,499 PKR (tax may be added) |
-| 3. Pay with a real card | "Thank you" page, then the Basic plan within a minute |
+| 3. Pay with a real card | "Thank you" page with nothing after `/billing/thanks` in the address, then the Basic plan within a minute |
 | 4. Look at the Vercel log | `Polar webhook: ... result=applied` |
 | 5. Open Pricing again | "See your plan" instead of Buy |
 | 6. Open Billing, press "Manage subscription" | Polar's customer page opens |

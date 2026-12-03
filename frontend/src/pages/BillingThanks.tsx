@@ -1,6 +1,7 @@
 /**
  * Phase 130: Polar sends buyers here after payment (/billing/thanks). Arriving here proves
  * nothing: the page only waits for the plan to change in the database.
+ * Polar's token in the address is removed before the app starts (lib/billingThanksUrl.ts).
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -17,6 +18,19 @@ export default function BillingThanks() {
   const userId = user?.id ?? null;
   const [planId, setPlanId] = useState<string | null>(null);
   const [timedOut, setTimedOut] = useState(false);
+
+  // Links from this page tell other sites nothing about where the visitor came from. Removing the
+  // tag does not undo it in browsers, so the normal policy is put back first.
+  useEffect(() => {
+    const meta = document.createElement("meta");
+    meta.name = "referrer";
+    meta.content = "no-referrer";
+    document.head.append(meta);
+    return () => {
+      meta.content = "strict-origin-when-cross-origin";
+      meta.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!userId) return;

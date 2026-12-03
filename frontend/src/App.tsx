@@ -35,6 +35,7 @@ import Pricing from "./pages/Pricing";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Refunds from "./pages/Refunds";
+import NotFound from "./pages/NotFound";
 import { isPolarCheckoutEnabled } from "./lib/polarCheckout";
 
 const VaultPage = lazy(() => import("./features/phase18/pages/VaultPage"));
@@ -45,9 +46,7 @@ const ComparePage = lazy(() => import("./features/phase18/pages/ComparePage"));
 const Organizations = lazy(() => import("./pages/Organizations"));
 const OrganizationDetail = lazy(() => import("./pages/OrganizationDetail"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
-// Phase 127c: hidden Polar sandbox test page. Loaded only if its route exists (flag on).
-const BillingTest = lazy(() => import("./pages/BillingTest"));
-// Phase 130: customer billing pages, behind the same flag.
+// Phase 130: customer billing pages. Loaded only if their routes exist (flag on).
 const Billing = lazy(() => import("./pages/Billing"));
 const BillingThanks = lazy(() => import("./pages/BillingThanks"));
 
@@ -203,14 +202,11 @@ export default function App() {
               <Route path="/terms" element={<Terms />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/refunds" element={<Refunds />} />
-              {/* Phase 127c: TEST ONLY, never linked. Exists only when VITE_BILLING_POLAR_ENABLED
-                  is "true" (Preview). Otherwise /billing-test falls through to "*" like any unknown URL. */}
-              {billingPages && <Route path="/billing-test" element={<BillingTest />} />}
-              {/* Phase 130: same flag, same fall-through while it is off. */}
+              {/* Phase 130: only while VITE_BILLING_POLAR_ENABLED is "true". Otherwise these are unknown URLs. */}
               {billingPages && <Route path="/billing" element={<ProtectedRoute><RequireAal2><Billing /></RequireAal2></ProtectedRoute>} />}
               {/* Not protected: Polar sends buyers here; the page itself asks them to sign in. */}
               {billingPages && <Route path="/billing/thanks" element={<BillingThanks />} />}
-              <Route path="*" element={<Home />} />
+              <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
           </main>

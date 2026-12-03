@@ -13,8 +13,11 @@
 -- 8000-000000129001) and fake message ids (phase129-verify-...). Polar is never called.
 --
 -- Rows that can be "not ok" for a reason that is NOT this phase:
---   * section 3 "public.subscriptions: rows and md5": it compares with the value written down on
---     2026-12-03 (2 rows). Once a real or sandbox subscription is saved, it shows the new value.
+--   * section 3 "public.subscriptions ...: rows and md5": it compares with the 2 rows written down
+--     on 2026-12-03. Since Phase 133 it leaves out rows made by a recorded Polar message (an applied
+--     row in public.billing_events for the same subscription and person), so test purchases and real
+--     customers may come and go. A row nobody can explain, or a change to the 2 old rows, is still
+--     "not ok". So is a plan given or removed by hand: check it is yours.
 
 begin;
 
@@ -347,9 +350,15 @@ checks(sec, item, expected, actual) as (
 
   union all
   -- 3. What was there before.
-  select 3, 'public.subscriptions: rows and md5 (as written down on 2026-12-03)',
+  select 3, 'public.subscriptions that no recorded Polar message made: rows and md5 (as written down on 2026-12-03)',
          '2 d92e1727608a3863eedc1b82e7cb6d16',
-         (select count(*) || ' ' || coalesce(md5(string_agg(s::text, '|' order by s.id)), 'none') from public.subscriptions s)
+         (select count(*) || ' ' || coalesce(md5(string_agg(s::text, '|' order by s.id)), 'none')
+            from public.subscriptions s
+           where not exists (select 1 from public.billing_events e
+                              where e.provider = s.provider
+                                and e.provider_subscription_id = s.provider_subscription_id
+                                and e.user_id = s.user_id
+                                and e.status_applied = 'applied'))
 
   union all
   select 3, 'private.apply_billing_event (Phase 128): definer / search_path / who may call it',
