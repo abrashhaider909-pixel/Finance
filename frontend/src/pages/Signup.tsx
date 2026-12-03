@@ -6,11 +6,17 @@ import { RATE_LIMIT_COOLDOWN_MS, friendlyAuthError } from "../lib/authErrors";
 import { captchaArgs } from "../lib/turnstile";
 import { useTurnstile } from "../hooks/useTurnstile";
 import { useCooldown } from "../hooks/useCooldown";
+import ResendConfirmation from "../components/ResendConfirmation";
 import TurnstileWidget from "../components/TurnstileWidget";
 import { LEGAL_PATHS } from "../lib/legal";
 
+// Also shown when the address already has an account (Supabase then sends nothing), so it
+// must not say that an account was created or that an email was sent.
+export const SIGNUP_CHECK_EMAIL =
+  "Check your inbox and your spam folder for a confirmation link. It can take a few minutes. If it does not arrive, use the button below to send it again.";
+
 export default function Signup() {
-  const { user, loading, authError, configurationError, signUp, resendConfirmation } = useAuth();
+  const { user, loading, authError, configurationError, signUp } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const requestedNext = new URLSearchParams(location.search).get("next");
@@ -21,10 +27,8 @@ export default function Signup() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
-  const [resending, setResending] = useState(false);
   // One check serves both buttons: it resets after each attempt and solves again.
   const captcha = useTurnstile();
   const cooldown = useCooldown(RATE_LIMIT_COOLDOWN_MS);
@@ -36,7 +40,6 @@ export default function Signup() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setNotice(null);
     const ruleError = passwordError(password, confirmPassword);
     if (ruleError) {
       setError(ruleError);
@@ -50,29 +53,12 @@ export default function Signup() {
         navigate(nextPath, { replace: true });
       } else {
         setPendingEmail(email.trim());
-        setNotice("Account created. Check your email for a confirmation link before signing in.");
       }
     } catch (cause) {
       showError(cause, "Unable to create your account. Please try again.");
     } finally {
       captcha.reset();
       setSubmitting(false);
-    }
-  }
-
-  async function handleResend() {
-    if (!pendingEmail) return;
-    setError(null);
-    setNotice(null);
-    setResending(true);
-    try {
-      await resendConfirmation(pendingEmail, ...captchaArgs(captcha.token));
-      setNotice(`We sent a new confirmation link to ${pendingEmail}.`);
-    } catch (cause) {
-      showError(cause, "Unable to resend the confirmation email. Please try again.");
-    } finally {
-      captcha.reset();
-      setResending(false);
     }
   }
 
@@ -95,11 +81,17 @@ export default function Signup() {
         {configurationError ? <p className="auth-config-notice" role="status">{configurationError}</p> : null}
         {authError ? <p className="auth-error" role="alert">{authError}</p> : null}
         {error ? <p className="auth-error" role="alert">{error}</p> : null}
-        {notice ? <p className="auth-success" role="status">{notice}</p> : null}
         {pendingEmail ? (
-          <button className="button-secondary auth-submit" type="button" onClick={handleResend} disabled={resending || blocked}>
-            {resending ? "Sending…" : "Resend confirmation email"}
-          </button>
+          <>
+            <p className="auth-success" role="status">{SIGNUP_CHECK_EMAIL}</p>
+            <ResendConfirmation
+              key={pendingEmail}
+              email={pendingEmail}
+              captcha={captcha}
+              blocked={submitting || blocked}
+              onRateLimit={cooldown.start}
+            />
+          </>
         ) : null}
         <form className="auth-form" onSubmit={handleSubmit}>
           <label>

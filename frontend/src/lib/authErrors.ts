@@ -29,6 +29,11 @@ export function authErrorKind(cause: unknown): AuthErrorKind | null {
   return null;
 }
 
+/** Sign-in with the right password, but the confirmation link was never opened. */
+export function isEmailNotConfirmed(cause: unknown): boolean {
+  return field(cause, "code") === "email_not_confirmed" || /email not confirmed/i.test(String(field(cause, "message") ?? ""));
+}
+
 /** The message a page shows for an auth error, and whether to start the cooldown. */
 export function friendlyAuthError(cause: unknown, fallback: string): { message: string; cooldown: boolean } {
   const kind = authErrorKind(cause);

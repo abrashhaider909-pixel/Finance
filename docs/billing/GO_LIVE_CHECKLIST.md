@@ -14,6 +14,7 @@ Never put a token or secret in a chat, a file or git. Copy it straight from Pola
       API access, so move the backend to a paid plan.
 - [ ] **Lawyer review** of Terms, Privacy and Refunds. They are drafts, and so is the new Privacy text of Phase 134. The Refunds and
       Privacy pages also say "Online payment is not switched on yet"; remove that sentence from both on go-live day.
+- [ ] **Sign-up emails work for strangers.** Do part 7. Without it, real customers cannot confirm their email or sign in.
 - [ ] **Polar account review** is finished, and the payout account accepts you as a person in Pakistan.
 - [ ] **Polar's acceptable-use rules.** They restrict financial advice and "insights platforms" (item 19). Ask Polar support
       in writing whether NoorFinance's calculators are allowed, and keep the answer. Polar could otherwise close the account.
@@ -121,3 +122,45 @@ Vercel > Logs. Check daily in the first week. Also look at the webhook's deliver
 | `Polar checkout: 409 reason=already_subscribed` | A second purchase was stopped | Nothing, unless the person writes to you |
 | `Polar checkout: refused with HTTP` | Polar refused to open a payment page | 401 or 403: check the token. Otherwise check the product in Polar. |
 | `server_not_configured`, `polar_not_configured` or `polar_token_scope` | A setting or a token permission is missing | Check parts 2 and 3, then redeploy |
+
+## 7. Sign-up emails (do this before real customers)
+
+Supabase's built-in email sender is only for testing. It sends **only to members of your Supabase organization**, about
+2 emails an hour for the whole project. Everyone else gets no confirmation email and cannot sign in.
+These are Supabase's documented limits, read in December 2026. Trust the numbers in your own dashboard.
+
+**Set up your own sender (custom SMTP)**
+
+- [ ] You own a domain, and it is verified at an email service (for example Resend). Add the SPF, DKIM and DMARC records it
+      gives you, or the emails land in spam. The test sender `onboarding@resend.dev` only reaches you, so it is not enough.
+- [ ] Supabase > Authentication > email settings > SMTP: switch on custom SMTP and fill in the sender address, sender name,
+      host, port, user and password. Type the password only there: never in a chat, a file or git.
+- [ ] "Confirm email" is **on**.
+- [ ] URL Configuration: the Site URL is the live site, and `https://noorfinance.vercel.app/auth/confirmed` and
+      `https://noorfinance.vercel.app/reset-password` are allowed redirect URLs. If you have your own domain, use that.
+
+**Test with a brand new outside address**
+
+Use an address that never had an account here and is **not** a member of your Supabase organization (ask a friend, or make a
+new Gmail or Outlook address).
+
+| Step | What should happen |
+|---|---|
+| 1. Sign up on the live site | "Check your inbox and your spam folder..." |
+| 2. Sign in before opening the link | "Your email address is not confirmed yet", with a resend button |
+| 3. Press "Resend confirmation email" a minute after signing up | A second email arrives. The button then waits 60 seconds. |
+| 4. Look at the email | In the inbox, not spam, from your own sender name |
+| 5. Open the newest link | "Your email address is confirmed", and you can sign in |
+| 6. Use "Forgot password?" | That email arrives too |
+
+If nothing arrives, look at Supabase > Logs > Auth, then at the email service's own log.
+
+**Rate limits to review:** Supabase > Authentication > Rate Limits
+
+- [ ] **Emails sent per hour.** With custom SMTP it starts low (about 30). Every sign-up, resend and password reset counts.
+      Raise it before you advertise, but not above what your email service allows.
+- [ ] **Time between two emails to the same person.** Keep it at 60 seconds. If you change it, also change
+      `RESEND_COOLDOWN_MS` in `frontend/src/components/ResendConfirmation.tsx`.
+- [ ] **Sign-ups and sign-ins per IP address.** People in one office share an address, so do not set it very low.
+- [ ] **Token verifications per IP address** (opening confirmation links). The same advice.
+- [ ] The **security check** (Turnstile) is on, in Supabase and in Vercel. It stops robots from using up your emails.

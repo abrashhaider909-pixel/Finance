@@ -4,14 +4,18 @@ import { getRememberSession } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { verifyPathFor } from "../lib/mfa";
 import { IDLE_LIMIT_MS, idleSignedOutMessage } from "../lib/idle";
-import { RATE_LIMIT_COOLDOWN_MS, friendlyAuthError } from "../lib/authErrors";
+import { RATE_LIMIT_COOLDOWN_MS, friendlyAuthError, isEmailNotConfirmed } from "../lib/authErrors";
 import { captchaArgs } from "../lib/turnstile";
 import { useTurnstile } from "../hooks/useTurnstile";
 import { useCooldown } from "../hooks/useCooldown";
+import ResendConfirmation from "../components/ResendConfirmation";
 import TurnstileWidget from "../components/TurnstileWidget";
 
 export const SIGN_OUT_INCOMPLETE =
   "You are signed out on this device, but we could not confirm that your other devices were signed out. Sign in and try again from Account security.";
+
+export const EMAIL_NOT_CONFIRMED =
+  "Your email address is not confirmed yet. Open the link in the email we sent you (check your spam folder too), or ask for a new one below.";
 
 type LoginLocationState = { from?: { pathname?: string } };
 
@@ -31,8 +35,11 @@ export default function Login() {
   const [rememberMe, setRememberMe] = useState(getRememberSession());
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // The address that just signed in with the right password but is not confirmed.
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const captcha = useTurnstile();
   const cooldown = useCooldown(RATE_LIMIT_COOLDOWN_MS);
+  const blocked = submitting || Boolean(configurationError) || !captcha.ready || cooldown.coolingDown;
 
   if (loading || (user && aalChecking)) return <div className="auth-loading" role="status">Checking your session…</div>;
   // A person with an authenticator app enters a code before going on; everyone else goes straight on.
@@ -48,8 +55,10 @@ export default function Login() {
       localStorage.setItem("email", email.trim());
       // signIn sets the user, and the redirect above then runs once the level is known.
     } catch (cause) {
+      const unconfirmed = isEmailNotConfirmed(cause);
       const friendly = friendlyAuthError(cause, "Unable to sign in. Please try again.");
-      setError(friendly.message);
+      setError(unconfirmed ? EMAIL_NOT_CONFIRMED : friendly.message);
+      setUnconfirmedEmail(unconfirmed ? email.trim() : null);
       if (friendly.cooldown) cooldown.start();
     } finally {
       // A token works once, so every attempt (success or failure) needs a fresh one.
@@ -73,6 +82,16 @@ export default function Login() {
         {configurationError ? <p className="auth-config-notice" role="status">{configurationError}</p> : null}
         {authError ? <p className="auth-error" role="alert">{authError}</p> : null}
         {error ? <p className="auth-error" role="alert">{error}</p> : null}
+        {unconfirmedEmail ? (
+          <ResendConfirmation
+            key={unconfirmedEmail}
+            email={unconfirmedEmail}
+            captcha={captcha}
+            blocked={blocked}
+            passwordProven
+            onRateLimit={cooldown.start}
+          />
+        ) : null}
         <form className="auth-form" onSubmit={handleSubmit}>
           <label>
             Email
@@ -88,7 +107,7 @@ export default function Login() {
           </label>
           <Link className="auth-field-hint" to="/forgot-password">Forgot password?</Link>
           <TurnstileWidget ref={captcha.ref} onToken={captcha.setToken} />
-          <button className="button-primary auth-submit" type="submit" disabled={submitting || Boolean(configurationError) || !captcha.ready || cooldown.coolingDown}>
+          <button className="button-primary auth-submit" type="submit" disabled={blocked}>
             {submitting ? "Signing in…" : "Sign In"}
           </button>
         </form>

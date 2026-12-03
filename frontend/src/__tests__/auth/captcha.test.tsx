@@ -309,14 +309,22 @@ describe("rate limits", () => {
 
   it("pauses both sign-up buttons after a rate-limited resend", async () => {
     vi.useFakeTimers();
-    fresh({ resendConfirmation: rejectWith(EMAIL_LIMIT) });
+    fresh({ resendConfirmation: rejectWith(IP_LIMIT) });
     show(<Signup />);
     fillSignup();
     await click("Create Account");
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
     await click("Resend confirmation email");
     expect(page().getByRole("alert").textContent).toBe(TOO_MANY_ATTEMPTS);
     expect(button("Resend confirmation email").disabled).toBe(true);
     expect(button("Create Account").disabled).toBe(true);
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(button("Create Account").disabled).toBe(false);
+    expect(button("Resend confirmation email").disabled).toBe(true);
     await act(async () => {
       vi.advanceTimersByTime(30_000);
     });
@@ -326,6 +334,7 @@ describe("rate limits", () => {
 
 describe("Signup with a site key", () => {
   it("sends a fresh token for sign-up and for resend, resetting after each", async () => {
+    vi.useFakeTimers();
     const fake = enableCaptcha();
     show(<Signup />);
     await settle();
@@ -336,6 +345,10 @@ describe("Signup with a site key", () => {
     expect(fake.resets).toBe(1);
     expect(button("Resend confirmation email").disabled).toBe(true);
     await solve(fake, "token-2");
+    // Phase 135: the first resend waits 60 seconds after sign-up.
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
     await click("Resend confirmation email");
     expect(fake.resets).toBe(2);
     expect(auth.calls).toEqual([
