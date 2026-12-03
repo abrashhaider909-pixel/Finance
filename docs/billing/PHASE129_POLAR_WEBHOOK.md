@@ -39,7 +39,7 @@ A secret you create now should use the first way. The sandbox test will confirm 
 |---|---|---|
 | `trialing` | `trialing` | |
 | `active` | `active` | Also while a cancellation waits for the end of the period. |
-| `past_due` | `past_due` | A payment failed; Polar is still trying. |
+| `past_due` | `past_due` | A payment failed; Polar is still trying. Since Phase 131 we store `past_due_at` as the end date, so the 7 days of grace start there. |
 | `paused` | `paused` | |
 | `canceled` | `canceled` | The subscription has ended. |
 | `unpaid` | `canceled` | All payment attempts failed, so access has ended. If we ignored it, the person would keep the plan without paying and could not buy again later. If they do pay, a newer `active` message gives the plan back. |

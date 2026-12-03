@@ -111,7 +111,7 @@ export default function Billing() {
         {subscription && isPolar && !isFree ? (
           <dl className="saved-results-preview">
             <div><dt>Status</dt><dd>{STATUS_WORDS[subscription.status] ?? "Ended"}</dd></div>
-            {subscription.current_period_end && subscription.cancel_at_period_end ? (
+            {subscription.current_period_end && subscription.cancel_at_period_end && running ? (
               <div><dt>Cancellation</dt><dd>Cancels on {formatDate(subscription.current_period_end)}</dd></div>
             ) : subscription.current_period_end && running ? (
               <div><dt>Renewal</dt><dd>Renews on {formatDate(subscription.current_period_end)}</dd></div>

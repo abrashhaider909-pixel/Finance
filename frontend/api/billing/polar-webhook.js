@@ -172,7 +172,10 @@ export function translateEvent(payload, { provider, eventId, timestamp }) {
       p_user_id: userId.toLowerCase(),
       p_polar_product_id: nonEmpty(data.product_id) ?? nonEmpty(data.product?.id),
       p_status: STATUS_MAP[data.status],
-      p_current_period_end: isoTime(data.current_period_end),
+      // Phase 131: at a renewal Polar moves current_period_end a whole period ahead BEFORE the
+      // payment succeeds. The database's 7 days of grace must count from the failed payment.
+      p_current_period_end:
+        (data.status === "past_due" ? isoTime(data.past_due_at) : null) ?? isoTime(data.current_period_end),
       p_cancel_at_period_end: typeof data.cancel_at_period_end === "boolean" ? data.cancel_at_period_end : null,
     },
   };

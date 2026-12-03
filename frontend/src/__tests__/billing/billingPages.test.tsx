@@ -178,6 +178,12 @@ describe("/billing: each plan state", () => {
     expect(manageButton()).toBeTruthy();
   });
 
+  it("past_due and canceling: no date (the stored date is when the payment failed)", async () => {
+    const text = await showBilling("pro", [row({ status: "past_due", cancel_at_period_end: true })]);
+    expect(text).toContain("Payment problem");
+    expect(text).not.toContain("Cancels on");
+  });
+
   it("past_due after the grace time (the database says Free)", async () => {
     const text = await showBilling("free", [row({ status: "past_due" })]);
     expect(text).toContain("your Pro plan has stopped");
