@@ -499,7 +499,9 @@ checks(sec, item, expected, actual) as (
   union all
   -- 5. Who reads plans now (the older checks were edited to allow my_plan).
   select 5, 'functions (besides user_plan / org_plan) whose body names a Phase 120 table or function',
-         'private.org_seat_limit(uuid), private.share_limits(uuid, uuid), private.vault_limits(uuid, uuid), '
+         -- Since Phase 128 (updated in Phase 133) private.apply_billing_event is expected here too.
+         'private.apply_billing_event(text, text, text, timestamp with time zone, text, uuid, text, text, timestamp with time zone, boolean), '
+         || 'private.org_seat_limit(uuid), private.share_limits(uuid, uuid), private.vault_limits(uuid, uuid), '
          || 'public.check_api_key(text), public.create_api_key(text, integer), public.my_plan()',
          coalesce((select string_agg(a.sig, ', ' order by a.sig collate "C")
                      from allfn a

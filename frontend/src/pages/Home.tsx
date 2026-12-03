@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 const features = [
   {
@@ -19,8 +19,13 @@ const features = [
 ];
 
 export default function Home() {
+  // Set by the Account page after someone deletes their account (Phase 134).
+  const { state } = useLocation();
   return (
     <div className="home-page">
+      {state?.accountDeleted ? (
+        <p className="auth-success" role="status">Your account has been deleted. Thank you for using NoorFinance. Goodbye!</p>
+      ) : null}
       <section className="hero">
         <div className="hero-copy">
           <p className="eyebrow">FINANCE, WITH PURPOSE</p>

@@ -1,10 +1,13 @@
 import { Link } from "react-router-dom";
 import LegalPage, { ContactEmail, LegalSection } from "../components/LegalPage";
+import { ACCOUNT_PATH } from "../lib/deleteAccount";
 import { LEGAL, LEGAL_PATHS } from "../lib/legal";
 
 /**
  * Privacy Policy (Phase 133). Every statement here matches what the code and the
  * database migrations actually do. Update this page whenever that changes.
+ *
+ * !!! NOT REVIEWED BY A LAWYER !!! This is a draft. A lawyer must check it before you sell anything.
  */
 export default function Privacy() {
   const name = LEGAL.businessName;
@@ -63,9 +66,14 @@ export default function Privacy() {
           <li><strong>Cloudflare Turnstile</strong> may show a short "are you a human?" check on the sign-up, sign-in and password pages.</li>
           <li><strong>Google Fonts</strong> provides the fonts, so your browser asks Google for them.</li>
           <li>
-            <strong>A payment provider</strong>, when payments are switched on, will take payments as the "merchant of
-            record". It will handle your card and billing details. We never see or store your card number. Online
-            payment is not switched on yet.
+            <strong>Polar</strong> is our payment processor and the "merchant of record" (the seller on your receipt).
+            It handles your card and billing details. We never see or store your card number. When you buy, we send
+            Polar your account's id, and Polar keeps its own payment records. Online payment is not switched on yet.
+          </li>
+          <li>
+            <strong>WhatsApp</strong> (Meta) is used for the priority support that comes with the Pro plan. It is
+            optional. If you write to us there, WhatsApp handles your messages and we see your phone number, your
+            WhatsApp name and what you write.
           </li>
           <li>
             Some older purchases from an earlier payment system have a record (the buyer's email and a licence key)
@@ -109,20 +117,42 @@ export default function Privacy() {
           <li>Your account data is kept while your account exists.</li>
           <li>Share links last 1, 7 or 30 days. Organization invitations expire after 7 days.</li>
           <li>API keys last 30, 90 or 365 days, but their record stays until your account is deleted.</li>
-          <li>When your account is deleted, your profile, personal Vault deals, their share links, your API keys, your memberships and your plan records are deleted too.</li>
-          <li>Deals you saved inside an organization belong to the organization and stay there.</li>
+          <li>What happens when you delete your account is explained in section 8.</li>
         </ul>
       </LegalSection>
 
-      <LegalSection title="8. Your rights">
+      <LegalSection title="8. Deleting your account">
+        <p>
+          <strong>How:</strong> sign in, open the <Link to={ACCOUNT_PATH}>Account page</Link> from your Dashboard, type
+          your email address and press "Delete my account". It happens at once and cannot be undone. You must first end
+          any plan you have. If you are the only owner of an organization, first make someone else an owner or delete
+          the organization. You can also email <ContactEmail /> and ask us to do it.
+        </p>
+        <p>
+          <strong>What is deleted:</strong> your login, your profile, your personal Vault deals and their share links,
+          your API keys, your organization memberships and your plan records.
+        </p>
+        <p><strong>What is kept, why, and for how long:</strong></p>
+        <ul>
+          <li>Deals you saved inside an organization, and links to them, belong to the organization. They stay, without your name, until the organization deletes them.</li>
+          <li>Invitations an organization sent you stay in its history, but your email address is removed from them.</li>
+          <li>A short log of payment messages (the type, the date and the subscription's reference number), so payments can be checked. It no longer points to your account. It has no fixed end date.</li>
+          <li>Purchases from the earlier payment system (the buyer's email, a licence key and the old account id), as a record of the sale. They have no fixed end date.</li>
+          <li>Polar keeps its own payment records for as long as its rules and the law require.</li>
+          <li>WhatsApp messages and emails you sent us stay in those apps until we delete them.</li>
+          <li>Our providers' backups and security logs may hold some of your data until they expire.</li>
+        </ul>
+        <p>You can email us about anything that was kept.</p>
+      </LegalSection>
+
+      <LegalSection title="9. Your rights">
         <p>
           You can ask to see, correct or delete your data. Email <ContactEmail /> from the address on your account.
-          You can change your email on your Dashboard. There is no delete button in the app yet, so account deletion
-          is done by us after you ask by email.
+          You can change your email on your Dashboard.
         </p>
       </LegalSection>
 
-      <LegalSection title="9. Keeping it safe">
+      <LegalSection title="10. Keeping it safe">
         <p>
           Passwords, API keys and share link codes are stored only in scrambled form. The database only lets each
           person read their own data, or their organization's data if they are a member. You can turn on two-step sign-in with an authenticator app, and you are signed
@@ -130,21 +160,21 @@ export default function Privacy() {
         </p>
       </LegalSection>
 
-      <LegalSection title="10. Children">
+      <LegalSection title="11. Children">
         <p>
           {name} is not for anyone under {LEGAL.minimumAge}. If you think a child has made an account, email us and
           we will delete it.
         </p>
       </LegalSection>
 
-      <LegalSection title="11. Changes to this policy">
+      <LegalSection title="12. Changes to this policy">
         <p>
           We will update this page when what we collect changes. The date at the top shows the latest version. Please
           also read our <Link to={LEGAL_PATHS.terms}>Terms of Service</Link>.
         </p>
       </LegalSection>
 
-      <LegalSection title="12. Contact">
+      <LegalSection title="13. Contact">
         <p>Privacy questions or requests: <ContactEmail />.</p>
       </LegalSection>
     </LegalPage>

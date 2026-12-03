@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import BuyPlanButton, { isBuyingOpen } from "../components/BuyPlanButton";
 import { useAuth } from "../context/AuthContext";
+import { LEGAL } from "../lib/legal";
 
-// Online payment returns in a later phase. Until then Basic, Pro and Enterprise cannot be
-// bought here, and this page links to no payment provider. Team is not sold yet, so it has
-// no card.
+// Basic and Pro can be bought only while buying is open (BuyPlanButton); this page itself
+// never talks to a payment provider. Enterprise is arranged by hand. Team is not sold yet,
+// so it has no card.
 type PlanCard = {
   name: string;
   price: string;
@@ -12,6 +15,8 @@ type PlanCard = {
   features: string[];
   popular: boolean;
   free: boolean;
+  /** Set only for plans that can be bought online. */
+  buy?: "basic" | "pro";
 };
 
 const plans: PlanCard[] = [
@@ -42,6 +47,7 @@ const plans: PlanCard[] = [
     ],
     popular: false,
     free: false,
+    buy: "basic",
   },
   {
     name: "Pro",
@@ -56,6 +62,7 @@ const plans: PlanCard[] = [
     ],
     popular: true,
     free: false,
+    buy: "pro",
   },
   {
     name: "Enterprise",
@@ -76,6 +83,8 @@ const plans: PlanCard[] = [
 export default function Pricing() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [opening, setOpening] = useState(false);
+  const buyingOpen = isBuyingOpen();
 
   return (
     <div className="standard-page">
@@ -117,6 +126,15 @@ export default function Pricing() {
                   Sign up free
                 </button>
               )
+            ) : buyingOpen && plan.buy ? (
+              <BuyPlanButton
+                plan={plan.buy}
+                className={plan.popular ? "button-primary pricing-action" : "button-secondary pricing-action"}
+                opening={opening}
+                setOpening={setOpening}
+              />
+            ) : buyingOpen ? (
+              <a className="button-secondary pricing-action" href={`mailto:${LEGAL.contactEmail}`}>Contact us</a>
             ) : (
               <button
                 className={plan.popular ? "button-primary pricing-action" : "button-secondary pricing-action"}
@@ -130,7 +148,9 @@ export default function Pricing() {
         ))}
       </div>
       <p className="pricing-note">
-        Online payment is coming soon. Until then, Basic, Pro and Enterprise cannot be bought on this page.
+        {buyingOpen
+          ? "Basic and Pro renew every month until you cancel. For Enterprise, please contact us."
+          : "Online payment is coming soon. Until then, Basic, Pro and Enterprise cannot be bought on this page."}
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import LegalPage, { ContactEmail, LegalSection } from "../components/LegalPage";
+import { ACCOUNT_PATH } from "../lib/deleteAccount";
 import { LEGAL, LEGAL_PATHS } from "../lib/legal";
 
 export default function Terms() {
@@ -85,7 +86,8 @@ export default function Terms() {
 
       <LegalSection title="8. Ending your account">
         <p>
-          You can stop using {name} at any time. To have your account deleted, email <ContactEmail />. We may close
+          You can stop using {name} at any time. You can delete your account on
+          the <Link to={ACCOUNT_PATH}>Account page</Link>, or email <ContactEmail />. We may close
           or pause an account that breaks these Terms. What happens to your data is explained in the{" "}
           <Link to={LEGAL_PATHS.privacy}>Privacy Policy</Link>.
         </p>

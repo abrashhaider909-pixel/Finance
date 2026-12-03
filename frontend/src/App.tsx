@@ -24,6 +24,7 @@ import ResetPassword from "./pages/ResetPassword";
 import AuthConfirmed from "./pages/AuthConfirmed";
 import MfaVerify from "./pages/MfaVerify";
 import MfaEnroll from "./pages/MfaEnroll";
+import Account from "./pages/Account";
 import AccountSecurity from "./pages/AccountSecurity";
 import RequireAal2 from "./components/RequireAal2";
 import IdleSessionGuard from "./components/IdleSessionGuard";
@@ -35,6 +36,7 @@ import Pricing from "./pages/Pricing";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Refunds from "./pages/Refunds";
+import NotFound from "./pages/NotFound";
 import { isPolarCheckoutEnabled } from "./lib/polarCheckout";
 
 const VaultPage = lazy(() => import("./features/phase18/pages/VaultPage"));
@@ -45,12 +47,13 @@ const ComparePage = lazy(() => import("./features/phase18/pages/ComparePage"));
 const Organizations = lazy(() => import("./pages/Organizations"));
 const OrganizationDetail = lazy(() => import("./pages/OrganizationDetail"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
-// Phase 127c: hidden Polar sandbox test page. Loaded only if its route exists (flag on).
-const BillingTest = lazy(() => import("./pages/BillingTest"));
+// Phase 130: customer billing pages. Loaded only if their routes exist (flag on).
+const Billing = lazy(() => import("./pages/Billing"));
+const BillingThanks = lazy(() => import("./pages/BillingThanks"));
 
 export default function App() {
   // Read on every render so tests can switch it; in a build it is a fixed value.
-  const polarTestPage = isPolarCheckoutEnabled();
+  const billingPages = isPolarCheckoutEnabled();
   return (
     <BrowserRouter>
       <AuthProvider>
@@ -174,6 +177,7 @@ export default function App() {
               <Route path="/reset-password" element={<RequireAal2><ResetPassword /></RequireAal2>} />
               <Route path="/auth/confirmed" element={<AuthConfirmed />} />
               <Route path="/mfa/verify" element={<ProtectedRoute><MfaVerify /></ProtectedRoute>} />
+              <Route path="/account" element={<ProtectedRoute><RequireAal2><Account /></RequireAal2></ProtectedRoute>} />
               <Route path="/account/security" element={<ProtectedRoute><RequireAal2><AccountSecurity /></RequireAal2></ProtectedRoute>} />
               <Route path="/account/security/enroll" element={<ProtectedRoute><RequireAal2><MfaEnroll /></RequireAal2></ProtectedRoute>} />
               <Route
@@ -200,10 +204,11 @@ export default function App() {
               <Route path="/terms" element={<Terms />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/refunds" element={<Refunds />} />
-              {/* Phase 127c: TEST ONLY, never linked. Exists only when VITE_BILLING_POLAR_ENABLED
-                  is "true" (Preview). Otherwise /billing-test falls through to "*" like any unknown URL. */}
-              {polarTestPage && <Route path="/billing-test" element={<BillingTest />} />}
-              <Route path="*" element={<Home />} />
+              {/* Phase 130: only while VITE_BILLING_POLAR_ENABLED is "true". Otherwise these are unknown URLs. */}
+              {billingPages && <Route path="/billing" element={<ProtectedRoute><RequireAal2><Billing /></RequireAal2></ProtectedRoute>} />}
+              {/* Not protected: Polar sends buyers here; the page itself asks them to sign in. */}
+              {billingPages && <Route path="/billing/thanks" element={<BillingThanks />} />}
+              <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
           </main>

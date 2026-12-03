@@ -110,7 +110,7 @@ describe("startPolarCheckout (flag on)", () => {
   });
 });
 
-describe("no page uses it yet, and no secret reaches the browser", () => {
+describe("only known files use it, and no secret reaches the browser", () => {
   const SRC = resolve(process.cwd(), "src");
   const files: string[] = [];
   const walk = (dir: string) => {
@@ -123,15 +123,21 @@ describe("no page uses it yet, and no secret reaches the browser", () => {
   };
   walk(SRC);
 
-  // Phase 127c widened this from the helper alone to exactly these three files: the hidden
-  // flag-gated test page and App.tsx, which only reads the flag to add that page's route.
-  it("only the helper, the hidden test page and App.tsx mention it (Pricing is switched over later)", () => {
+  // App.tsx only reads the flag to add the billing routes. Phase 130 added lib/billing.ts, which uses the flag, the link check and the login token.
+  // Phase 132 added the Buy button. Phase 133 removed the test page.
+  // Pricing.tsx itself is still not allowed here.
+  it("only the helper, the Buy button, App.tsx and lib/billing.ts mention it", () => {
     const users = files.filter((f) => /polarCheckout|startPolarCheckout/.test(readFileSync(f, "utf8")));
     expect(users.map((f) => f.replace(/\\/g, "/").replace(/^.*\/src\//, "src/")).sort()).toEqual([
       "src/App.tsx",
+      "src/components/BuyPlanButton.tsx",
+      "src/lib/billing.ts",
       "src/lib/polarCheckout.ts",
-      "src/pages/BillingTest.tsx",
     ]);
+  });
+
+  it("lib/billing.ts never starts a checkout", () => {
+    expect(readFileSync(join(SRC, "lib/billing.ts"), "utf8")).not.toMatch(/startPolarCheckout/);
   });
 
   it("App.tsx uses only the flag, never starts a checkout itself", () => {

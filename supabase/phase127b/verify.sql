@@ -22,10 +22,10 @@
 --   * section 2 (the 2 production rows): Phase 126 was not run yet, or someone edited them.
 --   * section 3 "plans in the catalogue" / "switches in each plan": an admin changed the
 --     Phase 119 catalogue by hand (run 1 would show the same).
--- Expected side effect elsewhere: supabase/phase126/verify.sql rows "every row whose provider
--- starts with polar" and "rows in public.plan_provider_prices" now show 4 rows instead of 2
--- (its summary becomes "18 ok, 2 not ok"). Phase 120 verify.sql row 10 and Phase 124
--- COUNTS.sql row 18 show 4 instead of 0.
+-- Expected side effect elsewhere: Phase 124 COUNTS.sql row 18 shows 4 instead of 0. The Phase 120
+-- and 126 verify.sql files expect the 4 rows since Phase 133.
+--
+-- Since Phase 133 one row of section 4 expects private.apply_billing_event (Phase 128).
 --
 -- If it stops with "relation public.plan_provider_prices does not exist", Phase 120 was not run.
 
@@ -360,7 +360,8 @@ checks(sec, item, expected, actual) as (
                     where tr.tgrelid = to_regclass('public.plan_provider_prices') and not tr.tgisinternal), 'none')
 
   union all
-  select 4, 'functions whose body names plan_provider_prices (none: checkout uses the server helper, not SQL)', '(none)',
+  select 4, 'functions whose body names plan_provider_prices (only the Phase 128 billing function)',
+         'private.apply_billing_event(text, text, text, timestamp with time zone, text, uuid, text, text, timestamp with time zone, boolean)',
          coalesce((select string_agg(a.sig, ', ' order by a.sig collate "C")
                      from allfn a
                     where not a.from_ext

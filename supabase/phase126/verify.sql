@@ -19,8 +19,11 @@
 -- Rows that can be "not ok" for a reason that is NOT this phase:
 --   * 2 "plans in the catalogue" / "switches in each plan": an admin changed the Phase 119
 --     catalogue by hand (run 1 would show the same).
--- Expected side effect elsewhere: supabase/phase120/verify.sql row 10 and
--- supabase/phase124/COUNTS.sql row 18 ("plan_provider_prices has 0 rows") now show 2.
+-- Expected side effect elsewhere: supabase/phase124/COUNTS.sql row 18
+-- ("plan_provider_prices has 0 rows") now shows the real count.
+--
+-- Since Phase 133 three rows expect today's database, with Phases 127b and 128 installed: 4 Polar
+-- products instead of 2, and private.apply_billing_event reads the table.
 --
 -- If it stops with "relation public.plan_provider_prices does not exist", Phase 120 was not run.
 
@@ -242,14 +245,15 @@ checks(sec, item, expected, actual) as (
               on pp.provider = w.provider and pp.provider_price_id = w.product_id)
 
   union all
-  select 1, 'every row whose provider starts with polar (no extra rows; sandbox has none yet)',
-         'polar:91975944-394a-4261-b617-ff04996532ee:basic, polar:fcd758c4-4c64-4197-9de2-db35404aa72f:pro',
+  select 1, 'every row whose provider starts with polar (2 production + 2 sandbox of Phase 127b, no extra rows)',
+         'polar:91975944-394a-4261-b617-ff04996532ee:basic, polar:fcd758c4-4c64-4197-9de2-db35404aa72f:pro, '
+         || 'polar_sandbox:62b21d7d-19aa-4660-8ef1-28c9767558c9:basic, polar_sandbox:c31919a0-0c12-47ae-8cae-224dfe20bf33:pro',
          coalesce((select string_agg(pp.provider || ':' || pp.provider_price_id || ':' || pp.plan_id, ', '
                                      order by pp.provider collate "C", pp.provider_price_id collate "C")
                      from public.plan_provider_prices pp where pp.provider like 'polar%'), '(none)')
 
   union all
-  select 1, 'rows in public.plan_provider_prices (0 after Phase 120; Phase 126 adds 2)', '2',
+  select 1, 'rows in public.plan_provider_prices (Phase 126 adds 2, Phase 127b adds 2)', '4',
          (select count(*)::text from public.plan_provider_prices)
 
   union all
@@ -319,7 +323,8 @@ checks(sec, item, expected, actual) as (
                     where tr.tgrelid = to_regclass('public.plan_provider_prices') and not tr.tgisinternal), 'none')
 
   union all
-  select 3, 'functions whose body names plan_provider_prices (none yet; Phase 127 adds the first)', '(none)',
+  select 3, 'functions whose body names plan_provider_prices (only the Phase 128 billing function)',
+         'private.apply_billing_event(text, text, text, timestamp with time zone, text, uuid, text, text, timestamp with time zone, boolean)',
          coalesce((select string_agg(a.sig, ', ' order by a.sig collate "C")
                      from allfn a
                     where not a.from_ext

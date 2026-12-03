@@ -13,8 +13,11 @@
 -- a time, so they are compared exactly, in order.
 --
 -- Rows that can be "not ok" for a reason that is NOT a bug in this migration:
---   * 10 "rows in public.subscriptions" / "rows in public.plan_provider_prices": 0 right
---     after RUN_1. Once a later phase (or an admin) adds real rows they show the count.
+--   * 10 "rows in public.subscriptions ...": 2 since 2026-12-03 (it was 0 right after RUN_1).
+--     Rows made by a recorded Polar message (test purchases, real customers) are not counted, so
+--     they may come and go. A plan given or removed by hand changes the number: check it is yours.
+--   * 10 "rows in public.plan_provider_prices": 4 since Phase 127b (it was 0 right after RUN_1).
+-- Since Phase 133 this file needs the Phase 128 table public.billing_events.
 --   * 12 "plans ..." / "rows in public.plan_entitlements": if an admin has changed the
 --     Phase 119 catalogue since Phase 119's RUN_1.
 --   * 13 "protected functions whose body is not the repo's latest text": if BEFORE.sql
@@ -629,11 +632,18 @@ checks(sec, item, expected, actual) as (
 
   union all
   -- 10. Data.
-  select 10, 'rows in public.subscriptions (0 right after RUN_1)', '0',
-         (select count(*)::text from public.subscriptions)
+  -- A row counts as made by Polar only if public.billing_events has an applied message for the
+  -- same subscription AND the same person. A row nobody can explain is still counted.
+  select 10, 'rows in public.subscriptions that no recorded Polar message made', '2',
+         (select count(*)::text from public.subscriptions s
+           where not exists (select 1 from public.billing_events e
+                              where e.provider = s.provider
+                                and e.provider_subscription_id = s.provider_subscription_id
+                                and e.user_id = s.user_id
+                                and e.status_applied = 'applied'))
 
   union all
-  select 10, 'rows in public.plan_provider_prices (seeded empty, D15)', '0',
+  select 10, 'rows in public.plan_provider_prices (2 of Phase 126 + 2 of Phase 127b)', '4',
          (select count(*)::text from public.plan_provider_prices)
 
   union all
@@ -753,7 +763,9 @@ checks(sec, item, expected, actual) as (
                                         'subscription_grants_plan', 'user_plan', 'org_plan')), '(none)')
 
   union all
-  select 15, 'other functions whose body names a Phase 120 table or function (besides the 3 Phase 121 limit functions, Phase 122 public.create_api_key, Phase 123 public.check_api_key and Phase 124 public.my_plan)', '(none)',
+  -- Since Phase 128 (updated in Phase 133) private.apply_billing_event is expected here too.
+  select 15, 'other functions whose body names a Phase 120 table or function (besides the 3 Phase 121 limit functions, Phase 122 public.create_api_key, Phase 123 public.check_api_key and Phase 124 public.my_plan)',
+         'private.apply_billing_event(text, text, text, timestamp with time zone, text, uuid, text, text, timestamp with time zone, boolean)',
          coalesce((select string_agg(a.sig, ', ' order by a.sig collate "C")
                      from allfn a
                     where not a.from_ext

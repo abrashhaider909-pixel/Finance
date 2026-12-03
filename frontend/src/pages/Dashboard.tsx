@@ -4,9 +4,12 @@ import { useAccount } from "../hooks/useAccount";
 import { usePlan } from "../hooks/usePlan";
 import { useVault, type VaultDeal } from "../features/phase18/hooks/useVault";
 import { keyToLabel } from "../lib/glossary";
+import { isBillingEnabled } from "../lib/billing";
+import { planName } from "../lib/plan";
 import ChangeEmailCard from "../components/ChangeEmailCard";
 import RequireAal2 from "../components/RequireAal2";
 import OrganizationsCard from "../components/OrganizationsCard";
+import { ACCOUNT_PATH } from "../lib/deleteAccount";
 import { MFA_SECURITY_PATH } from "../lib/mfa";
 
 function formatPreview(value: unknown): string {
@@ -81,7 +84,7 @@ export default function Dashboard() {
   // The saved list and the stats both come from the Vault (Phase 117), one load.
   const { deals, error: vaultError, loading, deleteDeal, canEdit, mode, scope, scopeLabel } = useVault();
   // The plan comes from the account (public.my_plan), never from the browser.
-  const proStatus = calculatorsPro ? "Pro active" : `Not Pro · ${planId}`;
+  const proStatus = calculatorsPro ? "Pro active" : `Plan: ${planName(planId)}`;
   const calculatorAllowance = !calculatorsBasic
     ? "1 free calculation"
     : !calculatorsPro
@@ -181,16 +184,22 @@ export default function Dashboard() {
         <p>Optional. Add a code from an authenticator app to your sign-in.</p>
         <Link to={MFA_SECURITY_PATH}>Manage account security</Link>
       </section>
+      <section className="saved-calculation-card" aria-labelledby="account-title" style={{ marginBottom: 20 }}>
+        <h2 id="account-title">Your account</h2>
+        <p>Delete your account and your data.</p>
+        <Link to={ACCOUNT_PATH}>Account deletion</Link>
+      </section>
       <OrganizationsCard />
       <section className="subscription-summary" aria-label="Subscription summary">
         <div>
           <p className="eyebrow">CURRENT PLAN</p>
           <h2>
             <span className={`subscription-plan-badge subscription-plan-${planId}`}>
-              {subscriptionLoading ? "Checking…" : planId[0].toUpperCase() + planId.slice(1)}
+              {subscriptionLoading ? "Checking…" : planName(planId)}
             </span>
           </h2>
           <p>{calculatorAllowance}</p>
+          {isBillingEnabled() ? <Link to="/billing">Billing</Link> : null}
         </div>
         <div>
           {!subscriptionLoading && !calculatorsPro ? (

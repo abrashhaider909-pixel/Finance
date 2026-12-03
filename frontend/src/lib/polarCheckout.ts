@@ -1,9 +1,9 @@
 /**
- * Phase 127: start a Polar checkout from the browser. NOT used by any page yet.
+ * Phase 127: start a Polar checkout from the browser. Used by the Buy buttons (Phase 132).
  *
  * Behind the flag VITE_BILLING_POLAR_ENABLED, which is OFF unless it is exactly "true".
  * While it is off, startPolarCheckout does nothing (no network call, no redirect), so the
- * live site behaves exactly as before. The Pricing page is switched over in a later phase.
+ * live site behaves exactly as before.
  *
  * The browser only says WHICH plan. Our server (/api/billing/polar-checkout) reads the
  * person from their login token and decides the Polar product, price, currency and success
@@ -46,7 +46,7 @@ export function isPolarCheckoutUrl(value: unknown): value is string {
   }
 }
 
-async function sessionAccessToken(): Promise<string | null> {
+export async function sessionAccessToken(): Promise<string | null> {
   if (!supabase) return null;
   const { data } = await supabase.auth.getSession();
   return data.session?.access_token ?? null;

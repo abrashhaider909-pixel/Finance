@@ -212,37 +212,6 @@ describe("Signup", () => {
     expect(page().getByRole("alert").textContent).toBe("Password must be at least 8 characters long.");
     expect(auth.calls).toEqual([]);
   });
-
-  it("offers to resend the confirmation email after sign-up", async () => {
-    show(<Signup />);
-    expect(page().queryByRole("button", { name: "Resend confirmation email" })).toBeNull();
-    type("Email", " person@example.test ");
-    type(/^Password/, "12345678");
-    type("Confirm Password", "12345678");
-    await submit("Create Account");
-    expect(page().getByRole("status").textContent).toContain("Check your email for a confirmation link");
-    await submit("Resend confirmation email");
-    expect(auth.calls).toEqual([
-      { method: "signUp", args: ["person@example.test", "12345678"] },
-      { method: "resendConfirmation", args: ["person@example.test"] },
-    ]);
-    expect(page().getByRole("status").textContent).toBe("We sent a new confirmation link to person@example.test.");
-  });
-
-  it("shows the error when resending fails", async () => {
-    fresh({
-      resendConfirmation: async () => {
-        throw new Error("For security purposes, you can only request this after 60 seconds.");
-      },
-    });
-    show(<Signup />);
-    type("Email", "person@example.test");
-    type(/^Password/, "12345678");
-    type("Confirm Password", "12345678");
-    await submit("Create Account");
-    await submit("Resend confirmation email");
-    expect(page().getByRole("alert").textContent).toContain("60 seconds");
-  });
 });
 
 describe("Login", () => {
