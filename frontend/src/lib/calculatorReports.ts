@@ -242,6 +242,11 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
     if (inputs.zakatMode !== undefined) {
       choices.push({ label: exportLabel(ZAKAT.fields.zakatMode), value: "Business" });
     }
+    if (inputs.metalRateSource !== undefined) {
+      choices.push({
+        label: exportLabel(ZAKAT.fields.metalRateSource), value: `${inputs.metalRateSource}, ${inputs.metalRateDate}`,
+      });
+    }
     if (inputs.silverPricePerGram !== undefined) {
       choices.push({ label: exportLabel(ZAKAT.fields.silverPricePerGram), value: inputs.silverPricePerGram, format: "money", decimals: 4 });
     }

@@ -11,7 +11,7 @@ export const LEGAL = {
   contactEmail: "pakistanumair123@gmail.com",
   governingLaw: "the laws of Pakistan",
   /** Shown as "Last updated" on all three pages. Change it whenever you edit a page. */
-  lastUpdated: "3 December 2026",
+  lastUpdated: "4 December 2026",
   /** The youngest age allowed to use the service. */
   minimumAge: 18,
   refunds: {

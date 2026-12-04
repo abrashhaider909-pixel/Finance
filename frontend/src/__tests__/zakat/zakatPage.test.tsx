@@ -528,6 +528,30 @@ describe("Saved deals", () => {
     expect(pdf.results.map(({ value }) => value)).toEqual([8500, 95600, true, 2390, 1890]);
   });
 
+  it("a Phase 139A deal exports the rows it was saved with: no live price row", async () => {
+    const inputs = {
+      ...OLD_DEAL.inputs, nisabStandard: "gold", nisabUnits: "international", currency: "PKR",
+      silverPricePerGram: 1.2, zakatMode: "business", businessReceivables: 15000,
+    };
+    renderVault([{ ...OLD_DEAL, inputs }]);
+    const { pdf } = await clickVaultExports(OLD_DEAL.title);
+    expect(page().queryByRole("alert")).toBeNull();
+    expect(pdf.inputs.map(({ label, value }) => [label, value])).toEqual([
+      ["Currency", "PKR"],
+      ["Nisab standard", "Gold, International"],
+      ["Zakat mode", "Business"],
+      ["Silver price per gram", 1.2],
+      ["Gold price per gram", 100],
+      ["Gold value", 32892],
+      ["Silver value", 9328],
+      ["Cash savings", 32942],
+      ["Business inventory", 32438],
+      ["Debts owed to you", 0],
+      ["Business receivables", 15000],
+      ["Debts due within the next 12 months", 20000],
+    ]);
+  });
+
   it.each(["Save to Vault", "Save to Dashboard"])("%s saves money rounded to 2 decimals; the page shows the same", async (button) => {
     await runCalculator(zakat, { ...DEFAULTS, silver: "0", cash: "65374", inventory: "0" }, { submit: true });
     type(/^How to enter gold/, "weight");
