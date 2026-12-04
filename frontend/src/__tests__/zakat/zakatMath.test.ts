@@ -129,6 +129,20 @@ describe("Part 9: bank deduction", () => {
   });
 });
 
+describe("Business mode", () => {
+  const business = { zakatMode: "business", businessReceivables: 15000 } as const;
+  it.each([
+    ["receivables 15,000", business, 122600, 3065],
+    ["receivables 15,000, solar", { ...business, yearType: "solar" }, 122600, 3159.4],
+    ["receivables 15,000, debts due 20,000", { ...business, debtsOwed: 20000 }, 102600, 2565],
+  ] as const)("%s", (_, changes, wealth, zakat) => {
+    const result = calculateZakat({ ...DEFAULTS, ...changes });
+    expect(result.nisab).toBe(8500);
+    expect(result.zakatableWealth).toBe(wealth);
+    expect(roundMoney(result.zakatPayable)).toBe(zakat);
+  });
+});
+
 it("saved money is rounded to 2 decimals", () => {
   expect([1657.2666666666664, 66290.66666666666, 8500, 0].map(roundMoney)).toEqual([1657.27, 66290.67, 8500, 0]);
 });

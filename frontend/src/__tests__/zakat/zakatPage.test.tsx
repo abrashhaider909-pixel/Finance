@@ -335,6 +335,56 @@ describe("Part 9: bank deduction", () => {
   });
 });
 
+describe("Business mode", () => {
+  it("Personal by default; Business adds one field and the fixed assets note", async () => {
+    await runCalculator(zakat, DEFAULTS);
+    expect((page().getByLabelText(/^Zakat mode/) as HTMLSelectElement).value).toBe("personal");
+    expect(page().queryByLabelText(/^Business receivables/)).toBeNull();
+    const fields = document.querySelectorAll(".zakat-field").length;
+    type(/^Zakat mode/, "business");
+    expect(document.querySelectorAll(".zakat-field")).toHaveLength(fields + 1);
+    expect(document.body.textContent).toContain("Enter each amount only once, not in both Debts owed to you and Business receivables.");
+    expect(document.body.textContent).toContain("a qualified scholar should confirm it for your case");
+    expect(screenMetric("Zakat payable")).toBe("2,690.00");
+  });
+
+  it("receivables are counted, saved and exported, with no new result", async () => {
+    await runCalculator(zakat, DEFAULTS, { submit: true });
+    type(/^Zakat mode/, "business");
+    type(/^Business receivables/, "15000");
+    expect(screenMetric("Total zakatable wealth")).toBe("122,600.00");
+    expect(screenMetric("Zakat payable")).toBe("3,065.00");
+    expect(document.querySelectorAll(".zakat-metric")).toHaveLength(4);
+    const { deal, pdf } = await saveAndExport();
+    expect(deal.inputs).toMatchObject({ zakatMode: "business", businessReceivables: 15000 });
+    expect(Object.keys(deal.results).sort()).toEqual(["eligible", "nisab", "totalProfit", "zakatPayable", "zakatableWealth"]);
+    expect(pdfValueAfterLabel(pdf, "Zakat mode")).toBe("Business");
+    expect(pdfValueAfterLabel(pdf, "Business receivables")).toBe("15,000.00");
+  });
+
+  it("receivables can bring wealth exactly to Nisab; Personal ignores them", async () => {
+    await runCalculator(zakat, { ...DEFAULTS, gold: "0", silver: "0", cash: "8000", inventory: "0" });
+    type(/^Zakat mode/, "business");
+    type(/^Business receivables/, "500");
+    expect(screenMetric("Zakat payable")).toBe("212.50");
+    type(/^Zakat mode/, "personal");
+    expect(screenMetric("Total zakatable wealth")).toBe("8,000.00");
+    expect(banner()).toContain("NO ZAKAT DUE");
+  });
+
+  it("a negative amount shows an error and blocks exports; hidden in Personal, it does neither", async () => {
+    await runCalculator(zakat, DEFAULTS);
+    type(/^Zakat mode/, "business");
+    type(/^Business receivables/, "-5");
+    expect(document.querySelectorAll(".zakat-field-error")).toHaveLength(1);
+    expect(exportsEnabled()).toBe(false);
+    type(/^Zakat mode/, "personal");
+    expect(exportsEnabled()).toBe(true);
+    expect(screenMetric("Zakat payable")).toBe("2,690.00");
+    expect((await clickExports()).pdf.inputs.map(({ label }) => label).join()).not.toMatch(/mode|receivables/i);
+  });
+});
+
 // Exactly what the page saved before Phase 137.
 const OLD_DEAL: VaultDeal = {
   id: "old-zakat",
@@ -446,6 +496,36 @@ describe("Saved deals", () => {
       "Nisab threshold (85 g gold)", "Total zakatable wealth (assets less debts you owe)", "Wealth meets nisab?",
       "Zakat payable (2.5% when eligible)",
     ]);
+  });
+
+  it("a Phase 138B deal exports the rows it was saved with: no business rows", async () => {
+    const inputs = {
+      ...OLD_DEAL.inputs, nisabStandard: "gold", nisabUnits: "international", currency: "PKR",
+      shares: 10000, foreignCurrency: 5000, crypto: 3000, rentalIncome: 2000, school: "shafii", jewellery: 12000, bankDeduction: 500,
+    };
+    const results = { nisab: 8500, zakatableWealth: 95600, zakatPayable: 2390, eligible: true, remainingZakatToPay: 1890, totalProfit: 2390 };
+    renderVault([{ ...OLD_DEAL, inputs, results }]);
+    const { pdf } = await clickVaultExports(OLD_DEAL.title);
+    expect(page().queryByRole("alert")).toBeNull();
+    expect(pdf.inputs.map(({ label, value }) => [label, value])).toEqual([
+      ["Currency", "PKR"],
+      ["Nisab standard", "Gold, International"],
+      ["School of thought", "Shafi'i"],
+      ["Gold price per gram", 100],
+      ["Gold value", 32892],
+      ["Silver value", 9328],
+      ["Cash savings", 32942],
+      ["Business inventory", 32438],
+      ["Debts owed to you", 0],
+      ["Shares and investments", 10000],
+      ["Foreign currency", 5000],
+      ["Crypto", 3000],
+      ["Saved rental income", 2000],
+      ["Personal jewellery worn regularly (not counted)", 12000],
+      ["Debts due within the next 12 months", 20000],
+      ["Zakat already deducted by your bank this year", 500],
+    ]);
+    expect(pdf.results.map(({ value }) => value)).toEqual([8500, 95600, true, 2390, 1890]);
   });
 
   it.each(["Save to Vault", "Save to Dashboard"])("%s saves money rounded to 2 decimals; the page shows the same", async (button) => {

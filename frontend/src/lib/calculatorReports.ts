@@ -239,6 +239,9 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
     const units = basis.units === "pakistan" ? "Pakistan / tola" : "International";
     choices.push({ label: exportLabel(ZAKAT.fields.currency), value: inputs.currency });
     choices.push({ label: exportLabel(ZAKAT.fields.nisabStandard), value: `${metal}, ${units}` });
+    if (inputs.zakatMode !== undefined) {
+      choices.push({ label: exportLabel(ZAKAT.fields.zakatMode), value: "Business" });
+    }
     if (inputs.silverPricePerGram !== undefined) {
       choices.push({ label: exportLabel(ZAKAT.fields.silverPricePerGram), value: inputs.silverPricePerGram, format: "money", decimals: 4 });
     }
