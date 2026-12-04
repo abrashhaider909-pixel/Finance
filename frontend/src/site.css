@@ -1826,14 +1826,30 @@ a {
   padding: 22px;
 }
 
-.gold-price-field {
-  max-width: 380px;
-}
-
 .zakat-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+.zakat-field {
+  min-width: 0;
+}
+
+.zakat-help,
+.zakat-field-error {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.zakat-help {
+  color: var(--site-muted);
+}
+
+.zakat-field-error {
+  color: #9b1c1c;
+  font-weight: 600;
 }
 
 .zakat-inputs .go {
@@ -1844,18 +1860,49 @@ a {
   grid-column: 1 / -1;
 }
 
+/* Cards move to the next row when a number needs more room, so numbers never wrap. */
 .zakat-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
 .zakat-metric {
-  min-width: 0;
+  flex: 1 1 calc(25% - 12px);
+  max-width: 100%;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+/* The symbol is its own element after the number; the grid shows it in front. */
+.zakat-amount {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  align-items: baseline;
+  column-gap: 6px;
+}
+
+.zakat-amount > span,
+.zakat-amount > small {
+  grid-column: 1 / -1;
+}
+
+.zakat-amount > strong {
+  grid-area: 2 / 2;
+  white-space: nowrap;
+}
+
+.zakat-amount > .zakat-currency {
+  grid-area: 2 / 1;
+  color: var(--site-green);
+  font-weight: 700;
+}
+
+.zakat-currency {
+  font-style: normal;
 }
 
 .zakat-metric > span {
@@ -1957,9 +2004,9 @@ a {
   color: #781515;
 }
 
-@media (max-width: 850px) {
-  .zakat-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1100px) {
+  .zakat-metric {
+    flex-basis: calc(50% - 12px);
   }
 }
 

@@ -214,7 +214,7 @@ export const CALCULATORS: CalcSpec[] = [
       cash: /^Cash savings/,
       inventory: /^Business inventory/,
       receivables: /^Debts owed to you/,
-      debts: /^Debts you owe/,
+      debts: /^Debts due within the next 12 months/,
     },
     submit: /^Save Calculation$/,
     submitRequired: false,
