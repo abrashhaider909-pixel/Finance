@@ -252,6 +252,8 @@ export const ZAKAT = {
     cashSavings: { label: "Cash savings" },
     inventory: { label: "Business inventory" },
     receivables: { label: "Debts owed to you" },
+    zakatMode: { label: "Zakat mode" },
+    businessReceivables: { label: "Business receivables" },
     shares: { label: "Shares and investments" },
     foreignCurrency: { label: "Foreign currency" },
     crypto: { label: "Crypto" },

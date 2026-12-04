@@ -46,6 +46,7 @@ type Amounts = {
   cashSavings: string;
   inventory: string;
   receivables: string;
+  businessReceivables: string;
   shares: string;
   foreignCurrency: string;
   crypto: string;
@@ -70,6 +71,7 @@ const initialInputs: Amounts = {
   cashSavings: "0",
   inventory: "0",
   receivables: "0",
+  businessReceivables: "0",
   shares: "0",
   foreignCurrency: "0",
   crypto: "0",
@@ -91,6 +93,11 @@ const assetFields: { key: keyof Amounts; label: string; help?: string }[] = [
     help: "Value business inventory at its current selling (market) price.",
   },
   { key: "receivables", label: formLabel(ZAKAT.fields.receivables) },
+  {
+    key: "businessReceivables",
+    label: formLabel(ZAKAT.fields.businessReceivables),
+    help: "Money customers owe the business that you expect to be paid. Enter each amount only once, not in both Debts owed to you and Business receivables.",
+  },
   { key: "shares", label: formLabel(ZAKAT.fields.shares), help: "Their market value today." },
   {
     key: "foreignCurrency",
@@ -191,6 +198,7 @@ export default function ZakatCalculator() {
   const [entry, setEntry] = useState<Record<Metal, Entry>>({ gold: "value", silver: "value" });
   const [weightUnit, setWeightUnit] = useState<WeightUnit>("gram");
   const [goldKarat, setGoldKarat] = useState("24");
+  const [isBusiness, setIsBusiness] = useState(false);
   const [school, setSchool] = useState<School>("hanafi");
   const [yearType, setYearType] = useState<YearType>("lunar");
   const [hawlStart, setHawlStart] = useState("");
@@ -206,6 +214,10 @@ export default function ZakatCalculator() {
     gold: metalValue(values.goldWeight, weightUnit, values.goldPricePerGram, Number(goldKarat)),
     silver: metalValue(values.silverWeight, weightUnit, values.silverPricePerGram),
   };
+  // A field that is not on screen must not block or change the result.
+  const hidden: string[] = METALS.map((metal) => (entry[metal] === "weight" ? `${metal}Value` : `${metal}Weight`));
+  if (school === "hanafi") hidden.push("jewellery");
+  if (!isBusiness) hidden.push("businessReceivables");
   const today = localToday();
   const hawlError = hawlStartError(hawlStart, today);
   // Null when no Hawl start date was entered: Zakat is then due as soon as wealth reaches Nisab.
@@ -219,7 +231,10 @@ export default function ZakatCalculator() {
     inventory: values.inventory,
     receivables: values.receivables,
     debtsOwed: values.debtsOwed,
-    ...Object.fromEntries(OTHER_ASSETS.filter((asset) => values[asset] > 0).map((asset) => [asset, values[asset]])),
+    ...Object.fromEntries(
+      OTHER_ASSETS.filter((asset) => values[asset] > 0 && !hidden.includes(asset)).map((asset) => [asset, values[asset]])
+    ),
+    ...(isBusiness ? { zakatMode: "business" } : {}),
     ...(values.goldPricePerGram > 0 ? { goldPricePerGram: values.goldPricePerGram } : {}),
     ...(values.silverPricePerGram > 0 ? { silverPricePerGram: values.silverPricePerGram } : {}),
     nisabStandard,
@@ -277,9 +292,6 @@ export default function ZakatCalculator() {
     school === "hanafi" ? null : jewelleryError(values.jewellery, dealInputs.goldValue, dealInputs.silverValue);
   const wealth = dealInputs.jewellery ? ZAKAT.fields.wealthWithoutJewellery : ZAKAT.fields.zakatableWealth;
   const pricesNeeded = METALS.filter((metal) => metal === nisabStandard || byWeight.includes(metal));
-  // A field that is not on screen must not block the result.
-  const hidden: string[] = METALS.map((metal) => (entry[metal] === "weight" ? `${metal}Value` : `${metal}Weight`));
-  if (school === "hanafi") hidden.push("jewellery");
   const amountsValid =
     Object.entries(inputs).every(([key, value]) => hidden.includes(key) || amountError(value) === null) &&
     pricesNeeded.every((metal) => (metal === "gold" ? values.goldPricePerGram : values.silverPricePerGram) > 0);
@@ -354,6 +366,18 @@ export default function ZakatCalculator() {
             disabled={freeLimitReached}
             onChange={(value) => setCurrency(value as Currency)}
             help="Changing the currency does not convert the amounts you typed."
+          />
+          <ChoiceField
+            label={formLabel(ZAKAT.fields.zakatMode)}
+            value={isBusiness ? "business" : "personal"}
+            options={[["personal", "Personal"], ["business", "Business"]]}
+            disabled={freeLimitReached}
+            onChange={(value) => setIsBusiness(value === "business")}
+            help={
+              isBusiness
+                ? "Fixed assets such as shop fittings and buildings are not counted here. This is a common approach; a qualified scholar should confirm it for your case."
+                : undefined
+            }
           />
         </div>
         <div className="zakat-fields">
@@ -438,7 +462,7 @@ export default function ZakatCalculator() {
           </div>
         ) : null}
         <div className="zakat-fields">
-          {assetFields.map(({ key, label, help }) => (
+          {assetFields.filter(({ key }) => !hidden.includes(key)).map(({ key, label, help }) => (
             <AmountField
               key={key}
               label={money(label)}

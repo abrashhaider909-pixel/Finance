@@ -28,8 +28,8 @@ export type YearType = keyof typeof ZAKAT_RATES;
 export const SCHOOLS = { hanafi: "Hanafi", shafii: "Shafi'i", maliki: "Maliki", hanbali: "Hanbali" } as const;
 export type School = keyof typeof SCHOOLS;
 
-/** Assets added in Phase 138B. Each is only saved when it is more than 0. */
-export const OTHER_ASSETS = ["shares", "foreignCurrency", "crypto", "rentalIncome"] as const;
+/** Assets added from Phase 138B on. Each is only saved when it is more than 0; businessReceivables only in business mode. */
+export const OTHER_ASSETS = ["businessReceivables", "shares", "foreignCurrency", "crypto", "rentalIncome"] as const;
 
 export type ZakatInputs = Partial<Record<(typeof OTHER_ASSETS)[number], number>> & {
   goldValue: number;
@@ -61,6 +61,8 @@ export type ZakatInputs = Partial<Record<(typeof OTHER_ASSETS)[number], number>>
   jewellery?: number;
   /** Zakat the bank already took this year. Only saved when it is more than 0. */
   bankDeduction?: number;
+  /** Added in Phase 139A. Missing means personal. */
+  zakatMode?: "business";
 };
 
 export type ZakatResults = {
