@@ -63,6 +63,9 @@ export type ZakatInputs = Partial<Record<(typeof OTHER_ASSETS)[number], number>>
   bankDeduction?: number;
   /** Added in Phase 139A. Missing means personal. */
   zakatMode?: "business";
+  /** Added in Phase 139B, as ready-made text. Only saved when live prices were used. */
+  metalRateSource?: string;
+  metalRateDate?: string;
 };
 
 export type ZakatResults = {

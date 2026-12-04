@@ -66,6 +66,10 @@ export default function Privacy() {
           <li><strong>Cloudflare Turnstile</strong> may show a short "are you a human?" check on the sign-up, sign-in and password pages.</li>
           <li><strong>Google Fonts</strong> provides the fonts, so your browser asks Google for them.</li>
           <li>
+            If you turn on live prices in the Zakat calculator, your browser contacts <strong>gold-api.com</strong> and{" "}
+            <strong>Frankfurter</strong>, which can see your internet (IP) address. The last prices are kept in your browser.
+          </li>
+          <li>
             <strong>Polar</strong> is our payment processor and the "merchant of record" (the seller on your receipt).
             It handles your card and billing details. We never see or store your card number. When you buy, we send
             Polar your account's id, and Polar keeps its own payment records. Online payment is not switched on yet.

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { saveCalculation } from "./history";
 import SaveCalculationButton from "../components/SaveCalculationButton";
 import { useCalculatorAccess } from "../hooks/useCalculatorAccess";
@@ -37,6 +37,7 @@ import {
   nextSolarYear,
   type LocalHijriDate,
 } from "../lib/hijri";
+import { loadMetalQuote, pricesPerGram, quoteSource, type MetalQuote } from "../lib/metalPrices";
 import { ZAKAT, formLabel } from "../lib/glossary";
 
 /** What is typed in the number fields. */
@@ -204,6 +205,10 @@ export default function ZakatCalculator() {
   const [hawlStart, setHawlStart] = useState("");
   const [localHijriDate, setLocalHijriDate] = useState<LocalHijriDate>("same");
   const hawlHelpId = useId();
+  // Live prices: a quote while the two price fields hold them.
+  const [live, setLive] = useState<"off" | "loading" | "failed" | MetalQuote>("off");
+  // Goes up whenever a running price request is no longer wanted, so its late reply is ignored.
+  const liveRequest = useRef(0);
   const [error, setError] = useState<string | null>(null);
 
   const values = Object.fromEntries(
@@ -223,6 +228,7 @@ export default function ZakatCalculator() {
   // Null when no Hawl start date was entered: Zakat is then due as soon as wealth reaches Nisab.
   const hawlDue =
     !hawlStart || hawlError ? null : yearType === "solar" ? nextSolarYear(hawlStart) : nextHijriYear(hawlStart, localHijriDate);
+  const liveSource = typeof live === "object" ? quoteSource(live, currency) : null;
   // What is calculated. Exports and the Vault get `deal`, the same with money rounded.
   const dealInputs: ZakatInputs = {
     goldValue: entry.gold === "weight" ? weighedValue.gold : values.goldValue,
@@ -249,6 +255,10 @@ export default function ZakatCalculator() {
     ...(hawlDue || yearType === "solar" ? { yearType } : {}),
     ...(hawlDue ? { hawlStartDate: hawlStart, hawlDueDate: hawlDue, localHijriDate } : {}),
   };
+  if (liveSource) {
+    dealInputs.metalRateSource = liveSource.source;
+    dealInputs.metalRateDate = liveSource.date;
+  }
   const symbol = CURRENCY_SYMBOLS[currency];
   const money = (label: string) => `${label} (${currency})`;
   const basis = nisabBasis(dealInputs);
@@ -320,6 +330,44 @@ export default function ZakatCalculator() {
     await downloadReport(data);
   }
 
+  function stopLivePrices() {
+    liveRequest.current += 1;
+    setLive("off");
+  }
+
+  function showLivePrices(quote: MetalQuote | null, code: Currency) {
+    const prices = quote && pricesPerGram(quote, code);
+    setLive(prices ? quote : "failed");
+    if (!prices) return false;
+    setInputs((previous) => ({
+      ...previous, goldPricePerGram: String(prices.gold), silverPricePerGram: String(prices.silver),
+    }));
+    setError(null);
+    return true;
+  }
+
+  async function startLivePrices(code: Currency) {
+    const request = (liveRequest.current += 1);
+    setLive("loading");
+    const quote = await loadMetalQuote(code);
+    if (request === liveRequest.current) showLivePrices(quote, code);
+  }
+
+  function changeCurrency(code: Currency) {
+    setCurrency(code);
+    if (live === "loading") void startLivePrices(code);
+    // A live price in the old currency must not stay under the new one.
+    if (typeof live === "object" && !showLivePrices(live, code)) {
+      setInputs((previous) => ({ ...previous, goldPricePerGram: "0", silverPricePerGram: "0" }));
+    }
+  }
+
+  /** Typing a price by hand turns live prices off. */
+  function typePrice(key: "goldPricePerGram" | "silverPricePerGram", value: string) {
+    stopLivePrices();
+    updateInput(key, value);
+  }
+
   function updateInput(key: keyof Amounts, value: string) {
     setInputs((previous) => ({ ...previous, [key]: value }));
     setError(null);
@@ -364,7 +412,7 @@ export default function ZakatCalculator() {
             value={currency}
             options={Object.keys(CURRENCY_SYMBOLS).map((code) => [code, code])}
             disabled={freeLimitReached}
-            onChange={(value) => setCurrency(value as Currency)}
+            onChange={(value) => changeCurrency(value as Currency)}
             help="Changing the currency does not convert the amounts you typed."
           />
           <ChoiceField
@@ -401,17 +449,37 @@ export default function ZakatCalculator() {
             disabled={freeLimitReached}
             onChange={(value) => setNisabUnits(value as NisabUnits)}
           />
+          <ChoiceField
+            label={formLabel(ZAKAT.fields.livePrices)}
+            value={live === "loading" || liveSource ? "on" : "off"}
+            options={[["off", "Off"], ["on", "On"]]}
+            disabled={freeLimitReached}
+            onChange={(value) => (value === "on" ? void startLivePrices(currency) : stopLivePrices())}
+            help="Fills in the gold and silver prices for you. If you type a price yourself, you are responsible for it."
+          />
+          <p className="zakat-help" role="status">
+            {live === "loading" ? "Getting live prices..." : null}
+            {live === "failed" ? "Live prices are not available now. Please type the price." : null}
+            {liveSource ? (
+              <>
+                {typeof live === "object" && live.lastSaved
+                  ? "Live prices are not available now. These are the last saved prices. "
+                  : null}
+                Source: {liveSource.source}, {liveSource.date}. World prices can differ from your local jeweller's price.
+              </>
+            ) : null}
+          </p>
           <AmountField
             label={money(formLabel(ZAKAT.fields.goldPricePerGram))}
             value={inputs.goldPricePerGram}
             disabled={freeLimitReached}
-            onChange={(value) => updateInput("goldPricePerGram", value)}
+            onChange={(value) => typePrice("goldPricePerGram", value)}
           />
           <AmountField
             label={money(formLabel(ZAKAT.fields.silverPricePerGram))}
             value={inputs.silverPricePerGram}
             disabled={freeLimitReached}
-            onChange={(value) => updateInput("silverPricePerGram", value)}
+            onChange={(value) => typePrice("silverPricePerGram", value)}
           />
         </div>
         {METALS.map((metal) => (

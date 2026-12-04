@@ -116,6 +116,13 @@ describe("legal pages", () => {
     expect(text()).toContain("we see your phone number");
   });
 
+  it("Privacy says which services live Zakat prices contact, and what they can see", () => {
+    render(<MemoryRouter><Privacy /></MemoryRouter>);
+    expect(text()).toContain(
+      "your browser contacts gold-api.com and Frankfurter, which can see your internet (IP) address. The last prices are kept in your browser.",
+    );
+  });
+
   it("Privacy says how to delete an account, what is deleted, and what is kept, why and how long", () => {
     render(<MemoryRouter><Privacy /></MemoryRouter>);
     const section = within(screen.getByRole("heading", { name: "8. Deleting your account" }).parentElement!);

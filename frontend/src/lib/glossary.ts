@@ -241,6 +241,8 @@ export const ZAKAT = {
     nisabUnits: { label: "Nisab weights" },
     goldPricePerGram: { label: "Gold price per gram" },
     silverPricePerGram: { label: "Silver price per gram" },
+    livePrices: { label: "Use live prices" },
+    metalRateSource: { label: "Live gold and silver prices from" },
     goldEntry: { label: "How to enter gold" },
     goldValue: { label: "Gold value" },
     goldWeight: { label: "Gold weight" },
