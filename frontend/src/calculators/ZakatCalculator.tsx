@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { saveCalculation } from "./history";
 import SaveCalculationButton from "../components/SaveCalculationButton";
 import { useCalculatorAccess } from "../hooks/useCalculatorAccess";
@@ -8,9 +8,22 @@ import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { zakatReport } from "../lib/calculatorReports";
+import {
+  CURRENCY_SYMBOLS,
+  amountError,
+  calculateZakat,
+  metalValue,
+  nisabBasis,
+  type Currency,
+  type Metal,
+  type NisabUnits,
+  type WeightUnit,
+  type ZakatInputs,
+} from "../lib/zakat";
 import { ZAKAT, formLabel } from "../lib/glossary";
 
-type ZakatInputs = {
+/** What is typed in the number fields. */
+type Amounts = {
   goldValue: string;
   silverValue: string;
   cashSavings: string;
@@ -18,11 +31,17 @@ type ZakatInputs = {
   receivables: string;
   debtsOwed: string;
   goldPricePerGram: string;
+  silverPricePerGram: string;
+  goldWeight: string;
+  silverWeight: string;
 };
+
+type Entry = "value" | "weight";
+const METALS: Metal[] = ["gold", "silver"];
 
 const amountFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const initialInputs: ZakatInputs = {
+const initialInputs: Amounts = {
   goldValue: "0",
   silverValue: "0",
   cashSavings: "0",
@@ -30,45 +49,142 @@ const initialInputs: ZakatInputs = {
   receivables: "0",
   debtsOwed: "0",
   goldPricePerGram: "0",
+  silverPricePerGram: "0",
+  goldWeight: "0",
+  silverWeight: "0",
 };
 
-const assetFields: { key: keyof ZakatInputs; label: string }[] = [
-  { key: "goldValue", label: formLabel(ZAKAT.fields.goldValue) },
-  { key: "silverValue", label: formLabel(ZAKAT.fields.silverValue) },
+const assetFields: { key: keyof Amounts; label: string; help?: string }[] = [
   { key: "cashSavings", label: formLabel(ZAKAT.fields.cashSavings) },
   { key: "inventory", label: formLabel(ZAKAT.fields.inventory) },
   { key: "receivables", label: formLabel(ZAKAT.fields.receivables) },
-  { key: "debtsOwed", label: formLabel(ZAKAT.fields.debtsOwed) },
+  {
+    key: "debtsOwed",
+    label: formLabel(ZAKAT.fields.debtsDueSoon),
+    help: "For long-term loans (home or car finance), enter only the next 12 months of instalments, not the full loan.",
+  },
 ];
+
+type AmountFieldProps = {
+  label: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+  help?: string;
+};
+
+/** A number field with its help text and its own error message underneath. */
+function AmountField({ label, value, disabled, onChange, help }: AmountFieldProps) {
+  const id = useId();
+  const error = amountError(value);
+  return (
+    <div className="zakat-field">
+      <label>
+        {label}
+        <input
+          type="number"
+          min="0"
+          step="any"
+          value={value}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || help ? id : undefined}
+          onChange={(event) => onChange(event.target.value)}
+          required
+        />
+      </label>
+      {error || help ? (
+        <div id={id}>
+          {error ? <p className="zakat-field-error">{error}</p> : null}
+          {help ? <p className="zakat-help">{help}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type ChoiceFieldProps = {
+  label: string;
+  value: string;
+  options: [value: string, text: string][];
+  disabled: boolean;
+  onChange: (value: string) => void;
+  help?: ReactNode;
+};
+
+function ChoiceField({ label, value, options, disabled, onChange, help }: ChoiceFieldProps) {
+  const id = useId();
+  return (
+    <div className="zakat-field">
+      <label>
+        {label}
+        <select
+          value={value}
+          disabled={disabled}
+          aria-describedby={help ? id : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {options.map(([option, text]) => <option key={option} value={option}>{text}</option>)}
+        </select>
+      </label>
+      {help ? <p className="zakat-help" id={id}>{help}</p> : null}
+    </div>
+  );
+}
 
 export default function ZakatCalculator() {
   const { consumeFreeCalculation, freeCalculationsUsed, isFree } = useCalculatorAccess();
   const { deals: vaultDeals } = useVault();
   const freeLimitReached = isFree && freeCalculationsUsed >= 1;
   const [hasCalculated, setHasCalculated] = useState(false);
-  const [inputs, setInputs] = useState<ZakatInputs>(initialInputs);
+  const [inputs, setInputs] = useState<Amounts>(initialInputs);
+  const [currency, setCurrency] = useState<Currency>("PKR");
+  const [nisabStandard, setNisabStandard] = useState<Metal>("gold");
+  const [nisabUnits, setNisabUnits] = useState<NisabUnits>("international");
+  const [entry, setEntry] = useState<Record<Metal, Entry>>({ gold: "value", silver: "value" });
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>("gram");
+  const [goldKarat, setGoldKarat] = useState("24");
   const [error, setError] = useState<string | null>(null);
 
   const values = Object.fromEntries(
     Object.entries(inputs).map(([key, value]) => [key, Number(value)])
-  ) as Record<keyof ZakatInputs, number>;
-  const nisab = 85 * values.goldPricePerGram;
-  const totalAssets =
-    values.goldValue +
-    values.silverValue +
-    values.cashSavings +
-    values.inventory +
-    values.receivables;
-  const zakatableWealth = Math.max(0, totalAssets - values.debtsOwed);
-  const isEligible = zakatableWealth >= nisab;
-  const zakatPayable = isEligible ? zakatableWealth * 0.025 : 0;
+  ) as Record<keyof Amounts, number>;
+  const byWeight = METALS.filter((metal) => entry[metal] === "weight");
+  const weighedValue: Record<Metal, number> = {
+    gold: metalValue(values.goldWeight, weightUnit, values.goldPricePerGram, Number(goldKarat)),
+    silver: metalValue(values.silverWeight, weightUnit, values.silverPricePerGram),
+  };
+  // What is calculated, exported and saved to the Vault.
+  const dealInputs: ZakatInputs = {
+    goldValue: entry.gold === "weight" ? weighedValue.gold : values.goldValue,
+    silverValue: entry.silver === "weight" ? weighedValue.silver : values.silverValue,
+    cashSavings: values.cashSavings,
+    inventory: values.inventory,
+    receivables: values.receivables,
+    debtsOwed: values.debtsOwed,
+    ...(values.goldPricePerGram > 0 ? { goldPricePerGram: values.goldPricePerGram } : {}),
+    ...(values.silverPricePerGram > 0 ? { silverPricePerGram: values.silverPricePerGram } : {}),
+    nisabStandard,
+    nisabUnits,
+    ...(entry.gold === "weight" ? { goldWeight: values.goldWeight, goldKarat: Number(goldKarat) } : {}),
+    ...(entry.silver === "weight" ? { silverWeight: values.silverWeight } : {}),
+    ...(byWeight.length ? { weightUnit } : {}),
+    currency,
+  };
+  const symbol = CURRENCY_SYMBOLS[currency];
+  const money = (label: string) => `${label} (${currency})`;
+  const basis = nisabBasis(dealInputs);
+  const { nisab, zakatableWealth, zakatPayable, eligible: isEligible } = calculateZakat(dealInputs);
+  const pricesNeeded = METALS.filter((metal) => metal === nisabStandard || byWeight.includes(metal));
+  // The value or weight field that is not on screen must not block the result.
+  const hidden = METALS.map((metal) => (entry[metal] === "weight" ? `${metal}Value` : `${metal}Weight`));
   const valid =
-    Object.values(values).every((value) => Number.isFinite(value) && value >= 0) &&
-    values.goldPricePerGram > 0;
+    Object.entries(inputs).every(([key, value]) => hidden.includes(key) || amountError(value) === null) &&
+    pricesNeeded.every((metal) => (metal === "gold" ? values.goldPricePerGram : values.silverPricePerGram) > 0);
 
   function getReportData(): ReportData | null {
     if (!valid) return null;
-    return zakatReport(values, { nisab, zakatableWealth, zakatPayable, eligible: isEligible });
+    return zakatReport(dealInputs, { nisab, zakatableWealth, zakatPayable, eligible: isEligible });
   }
 
   function exportCsv() {
@@ -89,7 +205,7 @@ export default function ZakatCalculator() {
     await downloadReport(data);
   }
 
-  function updateInput(key: keyof ZakatInputs, value: string) {
+  function updateInput(key: keyof Amounts, value: string) {
     setInputs((previous) => ({ ...previous, [key]: value }));
     setError(null);
   }
@@ -127,32 +243,107 @@ export default function ZakatCalculator() {
   return (
     <div className="zakat-calculator">
       <form className="panel inputs zakat-inputs" onSubmit={saveResult}>
-        <label className="gold-price-field">
-          {formLabel(ZAKAT.fields.goldPricePerGram)}
-          <input
-            type="number"
-            min="0"
-            step="0.01"
+        <div className="zakat-fields">
+          <ChoiceField
+            label={formLabel(ZAKAT.fields.currency)}
+            value={currency}
+            options={Object.keys(CURRENCY_SYMBOLS).map((code) => [code, code])}
+            disabled={freeLimitReached}
+            onChange={(value) => setCurrency(value as Currency)}
+            help="Changing the currency does not convert the amounts you typed."
+          />
+        </div>
+        <div className="zakat-fields">
+          <ChoiceField
+            label={formLabel(ZAKAT.fields.nisabStandard)}
+            value={nisabStandard}
+            options={[["gold", "Gold"], ["silver", "Silver"]]}
+            disabled={freeLimitReached}
+            onChange={(value) => setNisabStandard(value as Metal)}
+            help={
+              <>
+                <strong>Recommendation:</strong> Many scholars and the Hanafi school use the silver Nisab when wealth is
+                mixed (cash, gold, silver, business goods). It is lower, so it is more cautious.
+              </>
+            }
+          />
+          <ChoiceField
+            label={formLabel(ZAKAT.fields.nisabUnits)}
+            value={nisabUnits}
+            options={[["international", "International (85 g gold, 595 g silver)"], ["pakistan", "Pakistan / tola (7.5 tola gold, 52.5 tola silver)"]]}
+            disabled={freeLimitReached}
+            onChange={(value) => setNisabUnits(value as NisabUnits)}
+          />
+          <AmountField
+            label={money(formLabel(ZAKAT.fields.goldPricePerGram))}
             value={inputs.goldPricePerGram}
             disabled={freeLimitReached}
-            onChange={(event) => updateInput("goldPricePerGram", event.target.value)}
-            required
+            onChange={(value) => updateInput("goldPricePerGram", value)}
           />
-        </label>
-        <div className="zakat-fields">
-          {assetFields.map(({ key, label }) => (
-            <label key={key}>
-              {label}
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={inputs[key]}
+          <AmountField
+            label={money(formLabel(ZAKAT.fields.silverPricePerGram))}
+            value={inputs.silverPricePerGram}
+            disabled={freeLimitReached}
+            onChange={(value) => updateInput("silverPricePerGram", value)}
+          />
+        </div>
+        {METALS.map((metal) => (
+          <div className="zakat-fields" key={metal}>
+            <ChoiceField
+              label={formLabel(ZAKAT.fields[`${metal}Entry`])}
+              value={entry[metal]}
+              options={[["value", "Enter value"], ["weight", "Enter weight"]]}
+              disabled={freeLimitReached}
+              onChange={(value) => setEntry((previous) => ({ ...previous, [metal]: value as Entry }))}
+            />
+            {entry[metal] === "value" ? (
+              <AmountField
+                label={money(formLabel(ZAKAT.fields[`${metal}Value`]))}
+                value={inputs[`${metal}Value`]}
                 disabled={freeLimitReached}
-                onChange={(event) => updateInput(key, event.target.value)}
-                required
+                onChange={(value) => updateInput(`${metal}Value`, value)}
               />
-            </label>
+            ) : (
+              <AmountField
+                label={formLabel(ZAKAT.fields[`${metal}Weight`])}
+                value={inputs[`${metal}Weight`]}
+                disabled={freeLimitReached}
+                onChange={(value) => updateInput(`${metal}Weight`, value)}
+                help={Number.isFinite(weighedValue[metal]) ? `Worth ${symbol} ${amountFormat.format(weighedValue[metal])}` : undefined}
+              />
+            )}
+            {metal === "gold" && entry.gold === "weight" ? (
+              <ChoiceField
+                label={formLabel(ZAKAT.fields.goldKarat)}
+                value={goldKarat}
+                options={["24", "22", "21", "18"].map((karat) => [karat, `${karat}k`])}
+                disabled={freeLimitReached}
+                onChange={setGoldKarat}
+              />
+            ) : null}
+          </div>
+        ))}
+        {byWeight.length ? (
+          <div className="zakat-fields">
+            <ChoiceField
+              label={formLabel(ZAKAT.fields.weightUnit)}
+              value={weightUnit}
+              options={[["gram", "Grams"], ["tola", "Tola (1 tola = 11.664 g)"]]}
+              disabled={freeLimitReached}
+              onChange={(value) => setWeightUnit(value as WeightUnit)}
+            />
+          </div>
+        ) : null}
+        <div className="zakat-fields">
+          {assetFields.map(({ key, label, help }) => (
+            <AmountField
+              key={key}
+              label={money(label)}
+              help={help}
+              value={inputs[key]}
+              disabled={freeLimitReached}
+              onChange={(value) => updateInput(key, value)}
+            />
           ))}
         </div>
         <button className="go" type="submit" disabled={!valid}>Save Calculation</button>
@@ -163,24 +354,27 @@ export default function ZakatCalculator() {
         <p className="zakat-validation">Submit once to use your free calculation.</p>
       ) : !valid ? (
         <p className="zakat-validation" role="alert">
-          Enter valid non-negative amounts and a gold price per gram greater than zero.
+          Enter valid non-negative amounts and a {pricesNeeded.join(" and ")} price per gram greater than zero.
         </p>
       ) : (
         <>
           <section className="zakat-metrics" aria-label="Zakat calculation summary">
-            <article className="panel zakat-metric">
+            <article className="panel zakat-metric zakat-amount">
               <span>{ZAKAT.fields.nisab.label}</span>
               <strong>{amountFormat.format(nisab)}</strong>
-              <small>{ZAKAT.fields.nisab.note}</small>
+              <em className="zakat-currency">{symbol}</em>
+              <small>{basis.note}</small>
             </article>
-            <article className="panel zakat-metric">
+            <article className="panel zakat-metric zakat-amount">
               <span>{ZAKAT.fields.zakatableWealth.label}</span>
               <strong>{amountFormat.format(zakatableWealth)}</strong>
+              <em className="zakat-currency">{symbol}</em>
               <small>{ZAKAT.fields.zakatableWealth.note}</small>
             </article>
-            <article className="panel zakat-metric">
+            <article className="panel zakat-metric zakat-amount">
               <span>{ZAKAT.fields.zakatPayable.label}</span>
               <strong>{amountFormat.format(zakatPayable)}</strong>
+              <em className="zakat-currency">{symbol}</em>
               <small>{ZAKAT.fields.zakatPayable.note}</small>
             </article>
             <article className="panel zakat-metric">
@@ -196,13 +390,17 @@ export default function ZakatCalculator() {
             <span className="zakat-result-icon" aria-hidden="true">{isEligible ? "✓" : "–"}</span>
             <div>
               <p className="zakat-result-eyebrow">{isEligible ? "ZAKAT IS DUE" : "NO ZAKAT DUE"}</p>
-              <h2>{isEligible ? amountFormat.format(zakatPayable) : "No Zakat due - below Nisab"}</h2>
+              <h2>
+                {isEligible ? (
+                  <><em className="zakat-currency">{symbol}</em> {amountFormat.format(zakatPayable)}</>
+                ) : "No Zakat due - below Nisab"}
+              </h2>
               {isEligible ? <p>Estimated Zakat payable at 2.5% of zakatable wealth.</p> : null}
             </div>
           </section>
 
           <p className="zakat-note">
-            Nisab based on 85g gold - Hanafi standard, consult scholar
+            Nisab based on {basis.note}. Please consult a scholar.
           </p>
         </>
       )}
@@ -212,14 +410,14 @@ export default function ZakatCalculator() {
         onExportCsv={exportCsv}
         onExportXlsx={exportXlsx}
         disabled={!valid}
-        inputs={Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, Number(value)]))}
+        inputs={dealInputs}
         results={{ nisab, zakatableWealth, zakatPayable, eligible: isEligible }}
       />
       {valid && hasCalculated ? (
         <ActionBar
           dealType="Zakat"
           vaultDealCount={vaultDeals.length}
-          inputs={Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, Number(value)]))}
+          inputs={dealInputs}
           results={{ nisab, zakatableWealth, zakatPayable, eligible: isEligible, totalProfit: zakatPayable }}
         />
       ) : null}

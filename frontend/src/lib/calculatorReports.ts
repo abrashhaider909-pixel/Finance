@@ -1,4 +1,5 @@
-import type { ReportData } from "./pdfReport";
+import type { ReportData, ReportField } from "./pdfReport";
+import { hasNisabChoice, nisabBasis } from "./zakat";
 import {
   IJARA,
   ISLAMIC_MORTGAGE,
@@ -226,21 +227,44 @@ export function takafulReport(inputs: Values, results: Values): ReportData {
   };
 }
 
+/** Deals saved before Phase 137 keep the rows and labels they were saved with. */
 export function zakatReport(inputs: Values, results: Values): ReportData {
+  const basis = nisabBasis(inputs);
+  const choices: ReportField[] = [];
+  const current = hasNisabChoice(inputs);
+  if (current) {
+    const metal = basis.metal === "gold" ? "Gold" : "Silver";
+    const units = basis.units === "pakistan" ? "Pakistan / tola" : "International";
+    choices.push({ label: exportLabel(ZAKAT.fields.currency), value: inputs.currency });
+    choices.push({ label: exportLabel(ZAKAT.fields.nisabStandard), value: `${metal}, ${units}` });
+    if (inputs.silverPricePerGram !== undefined) {
+      choices.push({ label: exportLabel(ZAKAT.fields.silverPricePerGram), value: inputs.silverPricePerGram, format: "money", decimals: 4 });
+    }
+    const suffix = inputs.weightUnit === "tola" ? " tola" : " g";
+    if (inputs.goldWeight !== undefined) {
+      choices.push({ label: exportLabel(ZAKAT.fields.goldWeight), value: inputs.goldWeight, format: "number", decimals: 3, suffix });
+      choices.push({ label: exportLabel(ZAKAT.fields.goldKarat), value: inputs.goldKarat, format: "number", decimals: 0 });
+    }
+    if (inputs.silverWeight !== undefined) {
+      choices.push({ label: exportLabel(ZAKAT.fields.silverWeight), value: inputs.silverWeight, format: "number", decimals: 3, suffix });
+    }
+  }
+  const debts = current ? ZAKAT.fields.debtsDueSoon : ZAKAT.fields.debtsOwed;
   return {
     title: "Zakat Calculation Report",
-    subtitle: "Nisab based on 85 g gold (Hanafi standard). Consult a scholar.",
+    subtitle: `Nisab based on ${basis.note}. Consult a scholar.`,
     inputs: [
+      ...choices,
       { label: exportLabel(ZAKAT.fields.goldPricePerGram), value: inputs.goldPricePerGram, format: "money" },
       { label: exportLabel(ZAKAT.fields.goldValue), value: inputs.goldValue, format: "money" },
       { label: exportLabel(ZAKAT.fields.silverValue), value: inputs.silverValue, format: "money" },
       { label: exportLabel(ZAKAT.fields.cashSavings), value: inputs.cashSavings, format: "money" },
       { label: exportLabel(ZAKAT.fields.inventory), value: inputs.inventory, format: "money" },
       { label: exportLabel(ZAKAT.fields.receivables), value: inputs.receivables, format: "money" },
-      { label: exportLabel(ZAKAT.fields.debtsOwed), value: inputs.debtsOwed, format: "money" },
+      { label: exportLabel(debts), value: inputs.debtsOwed, format: "money" },
     ],
     results: [
-      { label: exportLabel(ZAKAT.fields.nisab), value: results.nisab, format: "money" },
+      { label: exportLabel({ ...ZAKAT.fields.nisab, note: basis.note }), value: results.nisab, format: "money" },
       { label: exportLabel(ZAKAT.fields.zakatableWealth), value: results.zakatableWealth, format: "money" },
       { label: exportLabel(ZAKAT.fields.eligible), value: typeof results.eligible === "boolean" ? results.eligible : null },
       { label: exportLabel(ZAKAT.fields.zakatPayable), value: results.zakatPayable, format: "money" },

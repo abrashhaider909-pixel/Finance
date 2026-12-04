@@ -236,14 +236,27 @@ export const TAKAFUL = {
 
 export const ZAKAT = {
   fields: {
+    currency: { label: "Currency" },
+    nisabStandard: { label: "Nisab standard" },
+    nisabUnits: { label: "Nisab weights" },
     goldPricePerGram: { label: "Gold price per gram" },
+    silverPricePerGram: { label: "Silver price per gram" },
+    goldEntry: { label: "How to enter gold" },
     goldValue: { label: "Gold value" },
+    goldWeight: { label: "Gold weight" },
+    goldKarat: { label: "Gold karat" },
+    silverEntry: { label: "How to enter silver" },
     silverValue: { label: "Silver value" },
+    silverWeight: { label: "Silver weight" },
+    weightUnit: { label: "Weight unit" },
     cashSavings: { label: "Cash savings" },
     inventory: { label: "Business inventory" },
     receivables: { label: "Debts owed to you" },
+    /** Deals saved before Phase 137 were entered under this label. */
     debtsOwed: { label: "Debts you owe" },
-    nisab: { label: "Nisab threshold", note: "85 g gold" },
+    debtsDueSoon: { label: "Debts due within the next 12 months" },
+    /** The note (for example "85 g gold") comes from nisabBasis in lib/zakat.ts. */
+    nisab: { label: "Nisab threshold" },
     zakatableWealth: { label: "Total zakatable wealth", note: "assets less debts you owe" },
     eligible: { label: "Wealth meets nisab?" },
     zakatPayable: { label: "Zakat payable", note: "2.5% when eligible" },
