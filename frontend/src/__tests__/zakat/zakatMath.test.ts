@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountError, calculateZakat, metalValue, nisabBasis, roundMoney, type ZakatInputs } from "../../lib/zakat";
+import { amountError, calculateZakat, metalValue, nisabBasis, roundMoney, zakatRate, type ZakatInputs } from "../../lib/zakat";
 
 /** The hand-checked numbers from the Zakat spec. If one fails, fix the code, not the number. */
 
@@ -61,6 +61,18 @@ describe("Part 3: value by weight", () => {
     ["100 g of silver at 1.2", metalValue(100, "gram", 1.2), "120.00"],
   ])("%s", (_, value, expected) => {
     expect(value.toFixed(2)).toBe(expected);
+  });
+});
+
+describe("Part 6: year type", () => {
+  it.each([
+    ["missing (deals saved earlier)", {}, 2690, "2.5% when eligible"],
+    ["lunar", { yearType: "lunar" }, 2690, "2.5% when eligible"],
+    ["solar", { yearType: "solar" }, 2772.85, "2.577% when eligible"],
+  ] as const)("%s", (_, choice, zakat, note) => {
+    const inputs: ZakatInputs = { ...DEFAULTS, ...choice };
+    expect(roundMoney(calculateZakat(inputs).zakatPayable)).toBe(zakat);
+    expect(zakatRate(inputs).note).toBe(note);
   });
 });
 

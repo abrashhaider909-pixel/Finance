@@ -1955,6 +1955,12 @@ a {
   color: var(--site-green);
 }
 
+.zakat-pending {
+  border-color: rgba(138, 90, 0, 0.2);
+  background: #fbf1dc;
+  color: #6b4700;
+}
+
 .zakat-result-icon {
   width: 48px;
   height: 48px;

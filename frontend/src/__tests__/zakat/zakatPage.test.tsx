@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ComparePage from "../../features/phase18/pages/ComparePage";
 import type { VaultDeal } from "../../features/phase18/hooks/useVault";
 import { captured } from "../helpers/capture";
@@ -112,6 +112,108 @@ describe("Part 4: currency", () => {
   });
 });
 
+const banner = () => document.querySelector(".zakat-result")!.textContent;
+const setToday = (date: string) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${date}T12:00:00`) });
+
+describe("Part 6: Hawl and year type", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("no start date: due at once, and nothing new is saved or exported", async () => {
+    await runCalculator(zakat, DEFAULTS, { submit: true });
+    expect(banner()).toBe("✓ZAKAT IS DUERs 2,690.00Estimated Zakat payable at 2.5% of zakatable wealth.");
+    expect(page().queryByLabelText(/^Local Hijri date/)).toBeNull();
+    const { pdf } = await clickExports();
+    expect(pdf.inputs.map(({ label }) => label)).toEqual([
+      "Currency", "Nisab standard", "Gold price per gram", "Gold value", "Silver value", "Cash savings",
+      "Business inventory", "Debts owed to you", "Debts due within the next 12 months",
+    ]);
+    expect(pdf.results.at(-1)).toMatchObject({ label: "Zakat payable (2.5% when eligible)", value: 2690 });
+    expect(Object.keys(persisted(await saveToVault()).inputs).join()).not.toMatch(/hawl|hijri|yearType/i);
+  });
+
+  it.each([
+    ["the day before the due date", "2026-02-17", /^–ZAKAT NOT DUE YETZakat will be due on 1 Ramadan 1447 AH \(18 Feb 2026\)Estimated Zakat: Rs 2,690\.00/],
+    ["on the due date", "2026-02-18", /^✓ZAKAT IS DUERs 2,690\.00/],
+  ])("%s", async (_, today, expected) => {
+    setToday(today);
+    await runCalculator(zakat, DEFAULTS);
+    type(/^Hawl start date/, "2025-03-01");
+    expect(document.body.textContent).toContain("Hijri date: 1 Ramadan 1446 AH");
+    expect(document.body.textContent).toContain("Hawl due date: 18 Feb 2026 (1 Ramadan 1447 AH)");
+    expect(banner()).toMatch(expected);
+    expect(screenMetric("Zakat payable")).toBe("2,690.00");
+  });
+
+  it("wealth below Nisab: not due, whatever the date", async () => {
+    setToday("2026-02-18");
+    await runCalculator(zakat, { ...DEFAULTS, gold: "0", silver: "0", cash: "100", inventory: "0" });
+    for (const start of ["2025-03-01", "2026-01-01"]) {
+      type(/^Hawl start date/, start);
+      expect(banner()).toBe("–NO ZAKAT DUENo Zakat due - below Nisab");
+    }
+  });
+
+  it("the one-day adjustment moves the Hijri date, so the due date follows it", async () => {
+    setToday("2026-03-01");
+    await runCalculator(zakat, DEFAULTS);
+    type(/^Hawl start date/, "2026-02-19");
+    expect(banner()).toContain("2 Ramadan 1448 AH (9 Feb 2027)");
+    expect(document.body.textContent).toContain("Local moon sighting can differ by a day.");
+    type(/^Local Hijri date/, "behind");
+    expect(document.body.textContent).toContain("Hijri date: 1 Ramadan 1447 AH");
+    expect(banner()).toContain("1 Ramadan 1448 AH (9 Feb 2027)");
+  });
+
+  it("a start date in the future shows an error and blocks exports until it is fixed", async () => {
+    setToday("2026-02-18");
+    await runCalculator(zakat, DEFAULTS);
+    type(/^Hawl start date/, "2026-02-19");
+    const start = page().getByLabelText(/^Hawl start date/);
+    expect(document.getElementById(start.getAttribute("aria-describedby")!)?.textContent).toContain("cannot be in the future");
+    expect(exportsEnabled()).toBe(false);
+    type(/^Hawl start date/, "");
+    expect(exportsEnabled()).toBe(true);
+    expect(banner()).toContain("ZAKAT IS DUE");
+  });
+
+  it("Solar: 2,772.85, due one solar year later, and 2.577% everywhere, also in exports and the Vault", async () => {
+    setToday("2026-02-20");
+    await runCalculator(zakat, DEFAULTS, { submit: true });
+    type(/^Year type/, "solar");
+    expect(screenMetric("Zakat payable")).toBe("2,772.85");
+    expect(banner()).toContain("at 2.577% of zakatable wealth");
+    type(/^Hawl start date/, "2025-03-01");
+    expect(banner()).toContain("(1 Mar 2026)");
+    expect(banner()).toContain("2,772.85, at 2.577% of zakatable wealth");
+    const results = [...document.querySelectorAll(".zakat-metrics, .zakat-result")].map((el) => el.textContent).join();
+    expect(results).toContain("2.577% when eligible");
+    expect(results).not.toContain("2.5%");
+
+    const live = await clickExports();
+    const deal = persisted(await saveToVault());
+    expect(deal.inputs).toMatchObject({
+      yearType: "solar", hawlStartDate: "2025-03-01", hawlDueDate: "2026-03-01", localHijriDate: "same",
+    });
+    expect(Object.keys(deal.results).sort()).toEqual(["eligible", "nisab", "totalProfit", "zakatPayable", "zakatableWealth"]);
+    renderVault([deal]);
+    const vault = await clickVaultExports(deal.title);
+    expect(vault.pdf).toEqual(live.pdf);
+    const out = await renderAll(vault.pdf, vault.csv.data, vault.csv.calculator, vault.xlsx.data);
+    expect(pdfValueAfterLabel(out.pdf, "Year type")).toBe("Solar (2.577%)");
+    expect(pdfValueAfterLabel(out.pdf, "Hawl start date")).toBe("1 Mar 2025 (1 Ramadan 1446 AH)");
+    expect(pdfValueAfterLabel(out.pdf, "Hawl due date")).toBe("1 Mar 2026 (12 Ramadan 1447 AH)");
+    expect(pdfValueAfterLabel(out.pdf, "Local Hijri date")).toBe("Same as the calendar");
+    expect(pdfValueAfterLabel(out.pdf, "Zakat payable (2.577% when eligible)")).toBe("2,772.85");
+    for (const text of [out.pdf.pages.join("\n"), JSON.stringify(vault.csv.data), JSON.stringify(vault.xlsx.data)]) {
+      expect(text).toContain("2.577%");
+      expect(text).not.toContain("2.5%");
+      expect(text).not.toMatch(BAD_TEXT);
+    }
+  });
+});
+
 // Exactly what the page saved before Phase 137.
 const OLD_DEAL: VaultDeal = {
   id: "old-zakat",
@@ -175,6 +277,25 @@ describe("Saved deals", () => {
       ["Wealth meets nisab?", true],
       ["Zakat payable (2.5% when eligible)", 2190],
     ]);
+  });
+
+  it("a Phase 137 deal exports the rows it was saved with: no year type or Hawl rows", async () => {
+    const inputs = { ...OLD_DEAL.inputs, nisabStandard: "gold", nisabUnits: "international", currency: "PKR" };
+    renderVault([{ ...OLD_DEAL, inputs }]);
+    const { pdf } = await clickVaultExports(OLD_DEAL.title);
+    expect(page().queryByRole("alert")).toBeNull();
+    expect(pdf.inputs.map(({ label, value }) => [label, value])).toEqual([
+      ["Currency", "PKR"],
+      ["Nisab standard", "Gold, International"],
+      ["Gold price per gram", 100],
+      ["Gold value", 32892],
+      ["Silver value", 9328],
+      ["Cash savings", 32942],
+      ["Business inventory", 32438],
+      ["Debts owed to you", 0],
+      ["Debts due within the next 12 months", 20000],
+    ]);
+    expect(pdf.results.at(-1)).toMatchObject({ label: "Zakat payable (2.5% when eligible)", value: 2190 });
   });
 
   it.each(["Save to Vault", "Save to Dashboard"])("%s saves money rounded to 2 decimals; the page shows the same", async (button) => {
