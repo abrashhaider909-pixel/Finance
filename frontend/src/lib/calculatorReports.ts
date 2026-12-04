@@ -1,5 +1,6 @@
 import type { ReportData, ReportField } from "./pdfReport";
-import { hasNisabChoice, nisabBasis } from "./zakat";
+import { LOCAL_HIJRI_DATES, bothDatesText, type LocalHijriDate } from "./hijri";
+import { hasNisabChoice, nisabBasis, zakatRate } from "./zakat";
 import {
   IJARA,
   ISLAMIC_MORTGAGE,
@@ -248,6 +249,16 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
     if (inputs.silverWeight !== undefined) {
       choices.push({ label: exportLabel(ZAKAT.fields.silverWeight), value: inputs.silverWeight, format: "number", decimals: 3, suffix });
     }
+    if (inputs.yearType !== undefined) {
+      const year = inputs.yearType === "solar" ? "Solar" : "Lunar";
+      choices.push({ label: exportLabel(ZAKAT.fields.yearType), value: `${year} (${zakatRate(inputs).percent}%)` });
+    }
+    if (inputs.hawlStartDate !== undefined) {
+      const local = inputs.localHijriDate;
+      choices.push({ label: exportLabel(ZAKAT.fields.hawlStartDate), value: bothDatesText(inputs.hawlStartDate, local) });
+      choices.push({ label: exportLabel(ZAKAT.fields.hawlDueDate), value: bothDatesText(inputs.hawlDueDate, local) });
+      choices.push({ label: exportLabel(ZAKAT.fields.localHijriDate), value: LOCAL_HIJRI_DATES[local as LocalHijriDate] });
+    }
   }
   const debts = current ? ZAKAT.fields.debtsDueSoon : ZAKAT.fields.debtsOwed;
   return {
@@ -267,7 +278,7 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
       { label: exportLabel({ ...ZAKAT.fields.nisab, note: basis.note }), value: results.nisab, format: "money" },
       { label: exportLabel(ZAKAT.fields.zakatableWealth), value: results.zakatableWealth, format: "money" },
       { label: exportLabel(ZAKAT.fields.eligible), value: typeof results.eligible === "boolean" ? results.eligible : null },
-      { label: exportLabel(ZAKAT.fields.zakatPayable), value: results.zakatPayable, format: "money" },
+      { label: exportLabel({ ...ZAKAT.fields.zakatPayable, note: zakatRate(inputs).note }), value: results.zakatPayable, format: "money" },
     ],
     fileName: fileName("zakat"),
   };

@@ -259,7 +259,12 @@ export const ZAKAT = {
     nisab: { label: "Nisab threshold" },
     zakatableWealth: { label: "Total zakatable wealth", note: "assets less debts you owe" },
     eligible: { label: "Wealth meets nisab?" },
-    zakatPayable: { label: "Zakat payable", note: "2.5% when eligible" },
+    /** The note (for example "2.5% when eligible") comes from zakatRate in lib/zakat.ts. */
+    zakatPayable: { label: "Zakat payable" },
+    yearType: { label: "Year type" },
+    hawlStartDate: { label: "Hawl start date" },
+    hawlDueDate: { label: "Hawl due date" },
+    localHijriDate: { label: "Local Hijri date" },
   },
   tables: {},
 } as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };

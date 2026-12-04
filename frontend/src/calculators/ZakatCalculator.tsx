@@ -15,12 +15,24 @@ import {
   metalValue,
   nisabBasis,
   roundedDeal,
+  zakatRate,
   type Currency,
   type Metal,
   type NisabUnits,
   type WeightUnit,
+  type YearType,
   type ZakatInputs,
 } from "../lib/zakat";
+import {
+  LOCAL_HIJRI_DATES,
+  gregorianText,
+  hawlStartError,
+  hijriText,
+  localToday,
+  nextHijriYear,
+  nextSolarYear,
+  type LocalHijriDate,
+} from "../lib/hijri";
 import { ZAKAT, formLabel } from "../lib/glossary";
 
 /** What is typed in the number fields. */
@@ -145,6 +157,10 @@ export default function ZakatCalculator() {
   const [entry, setEntry] = useState<Record<Metal, Entry>>({ gold: "value", silver: "value" });
   const [weightUnit, setWeightUnit] = useState<WeightUnit>("gram");
   const [goldKarat, setGoldKarat] = useState("24");
+  const [yearType, setYearType] = useState<YearType>("lunar");
+  const [hawlStart, setHawlStart] = useState("");
+  const [localHijriDate, setLocalHijriDate] = useState<LocalHijriDate>("same");
+  const hawlHelpId = useId();
   const [error, setError] = useState<string | null>(null);
 
   const values = Object.fromEntries(
@@ -155,6 +171,11 @@ export default function ZakatCalculator() {
     gold: metalValue(values.goldWeight, weightUnit, values.goldPricePerGram, Number(goldKarat)),
     silver: metalValue(values.silverWeight, weightUnit, values.silverPricePerGram),
   };
+  const today = localToday();
+  const hawlError = hawlStartError(hawlStart, today);
+  // Null when no Hawl start date was entered: Zakat is then due as soon as wealth reaches Nisab.
+  const hawlDue =
+    !hawlStart || hawlError ? null : yearType === "solar" ? nextSolarYear(hawlStart) : nextHijriYear(hawlStart, localHijriDate);
   // What is calculated. Exports and the Vault get `deal`, the same with money rounded.
   const dealInputs: ZakatInputs = {
     goldValue: entry.gold === "weight" ? weighedValue.gold : values.goldValue,
@@ -171,19 +192,24 @@ export default function ZakatCalculator() {
     ...(entry.silver === "weight" ? { silverWeight: values.silverWeight } : {}),
     ...(byWeight.length ? { weightUnit } : {}),
     currency,
+    ...(hawlDue || yearType === "solar" ? { yearType } : {}),
+    ...(hawlDue ? { hawlStartDate: hawlStart, hawlDueDate: hawlDue, localHijriDate } : {}),
   };
   const symbol = CURRENCY_SYMBOLS[currency];
   const money = (label: string) => `${label} (${currency})`;
   const basis = nisabBasis(dealInputs);
+  const rate = zakatRate(dealInputs);
   const results = calculateZakat(dealInputs);
   const { nisab, zakatableWealth, zakatPayable, eligible: isEligible } = results;
+  const isPending = isEligible && hawlDue !== null && today < hawlDue;
   const deal = roundedDeal(dealInputs, results);
   const pricesNeeded = METALS.filter((metal) => metal === nisabStandard || byWeight.includes(metal));
   // The value or weight field that is not on screen must not block the result.
   const hidden = METALS.map((metal) => (entry[metal] === "weight" ? `${metal}Value` : `${metal}Weight`));
-  const valid =
+  const amountsValid =
     Object.entries(inputs).every(([key, value]) => hidden.includes(key) || amountError(value) === null) &&
     pricesNeeded.every((metal) => (metal === "gold" ? values.goldPricePerGram : values.silverPricePerGram) > 0);
+  const valid = amountsValid && !hawlError;
 
   function getReportData(): ReportData | null {
     if (!valid) return null;
@@ -217,7 +243,7 @@ export default function ZakatCalculator() {
     event.preventDefault();
     setError(null);
     if (!valid) {
-      setError("Enter valid, non-negative amounts for all values.");
+      setError(hawlError ?? "Enter valid, non-negative amounts for all values.");
       return;
     }
     if (!consumeFreeCalculation()) {
@@ -231,7 +257,7 @@ export default function ZakatCalculator() {
         date: new Date().toISOString(),
         instrument: "Zakat",
         face: zakatableWealth,
-        coupon: 2.5,
+        coupon: rate.percent,
         yieldRate: 0,
         years: 1,
         frequency: 1,
@@ -349,6 +375,56 @@ export default function ZakatCalculator() {
             />
           ))}
         </div>
+        <div className="zakat-fields">
+          <ChoiceField
+            label={formLabel(ZAKAT.fields.yearType)}
+            value={yearType}
+            options={[["lunar", "Lunar (2.5%)"], ["solar", "Solar (2.577%)"]]}
+            disabled={freeLimitReached}
+            onChange={(value) => setYearType(value as YearType)}
+            help="Zakat follows the lunar year. Choose Solar only if you pay once every Gregorian year."
+          />
+          <div className="zakat-field">
+            <label>
+              {formLabel(ZAKAT.fields.hawlStartDate)} (optional)
+              <input
+                type="date"
+                max={today}
+                value={hawlStart}
+                disabled={freeLimitReached}
+                aria-invalid={hawlError ? true : undefined}
+                aria-describedby={hawlHelpId}
+                onChange={(event) => {
+                  setHawlStart(event.target.value);
+                  setError(null);
+                }}
+              />
+            </label>
+            <div id={hawlHelpId}>
+              {hawlError ? <p className="zakat-field-error">{hawlError}</p> : null}
+              {hawlDue ? (
+                <>
+                  <p className="zakat-help">Hijri date: {hijriText(hawlStart, localHijriDate)}</p>
+                  <p className="zakat-help">
+                    {ZAKAT.fields.hawlDueDate.label}: {gregorianText(hawlDue)} ({hijriText(hawlDue, localHijriDate)})
+                  </p>
+                </>
+              ) : (
+                <p className="zakat-help">The day your wealth reached Nisab, or the day your last Zakat was due.</p>
+              )}
+            </div>
+          </div>
+          {hawlDue ? (
+            <ChoiceField
+              label={formLabel(ZAKAT.fields.localHijriDate)}
+              value={localHijriDate}
+              options={Object.entries(LOCAL_HIJRI_DATES)}
+              disabled={freeLimitReached}
+              onChange={(value) => setLocalHijriDate(value as LocalHijriDate)}
+              help="Hijri dates use the Umm al-Qura calendar. Local moon sighting can differ by a day."
+            />
+          ) : null}
+        </div>
         <button className="go" type="submit" disabled={!valid}>Save Calculation</button>
         {error ? <p className="err" role="alert">{error}</p> : null}
       </form>
@@ -357,7 +433,9 @@ export default function ZakatCalculator() {
         <p className="zakat-validation">Submit once to use your free calculation.</p>
       ) : !valid ? (
         <p className="zakat-validation" role="alert">
-          Enter valid non-negative amounts and a {pricesNeeded.join(" and ")} price per gram greater than zero.
+          {amountsValid
+            ? hawlError
+            : `Enter valid non-negative amounts and a ${pricesNeeded.join(" and ")} price per gram greater than zero.`}
         </p>
       ) : (
         <>
@@ -378,7 +456,7 @@ export default function ZakatCalculator() {
               <span>{ZAKAT.fields.zakatPayable.label}</span>
               <strong>{amountFormat.format(zakatPayable)}</strong>
               <em className="zakat-currency">{symbol}</em>
-              <small>{ZAKAT.fields.zakatPayable.note}</small>
+              <small>{rate.note}</small>
             </article>
             <article className="panel zakat-metric">
               <span>{ZAKAT.fields.eligible.label}</span>
@@ -389,16 +467,27 @@ export default function ZakatCalculator() {
             </article>
           </section>
 
-          <section className={`zakat-result ${isEligible ? "zakat-due" : "zakat-not-due"}`} aria-live="polite">
-            <span className="zakat-result-icon" aria-hidden="true">{isEligible ? "✓" : "–"}</span>
+          <section
+            className={`zakat-result ${isPending ? "zakat-pending" : isEligible ? "zakat-due" : "zakat-not-due"}`}
+            aria-live="polite"
+          >
+            <span className="zakat-result-icon" aria-hidden="true">{isEligible && !isPending ? "✓" : "–"}</span>
             <div>
-              <p className="zakat-result-eyebrow">{isEligible ? "ZAKAT IS DUE" : "NO ZAKAT DUE"}</p>
+              <p className="zakat-result-eyebrow">
+                {isPending ? "ZAKAT NOT DUE YET" : isEligible ? "ZAKAT IS DUE" : "NO ZAKAT DUE"}
+              </p>
               <h2>
-                {isEligible ? (
+                {isPending ? (
+                  `Zakat will be due on ${hijriText(hawlDue, localHijriDate)} (${gregorianText(hawlDue)})`
+                ) : isEligible ? (
                   <><em className="zakat-currency">{symbol}</em> {amountFormat.format(zakatPayable)}</>
                 ) : "No Zakat due - below Nisab"}
               </h2>
-              {isEligible ? <p>Estimated Zakat payable at 2.5% of zakatable wealth.</p> : null}
+              {isPending ? (
+                <p>Estimated Zakat: {symbol} {amountFormat.format(zakatPayable)}, at {rate.percent}% of zakatable wealth.</p>
+              ) : isEligible ? (
+                <p>Estimated Zakat payable at {rate.percent}% of zakatable wealth.</p>
+              ) : null}
             </div>
           </section>
 
