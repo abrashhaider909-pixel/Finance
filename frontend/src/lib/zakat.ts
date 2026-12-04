@@ -86,3 +86,34 @@ export function amountError(typed: string): string | null {
   if (!Number.isFinite(value)) return "Enter a number.";
   return value < 0 ? "Enter 0 or more. Negative amounts are not allowed." : null;
 }
+
+const twoDecimals = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, useGrouping: false });
+
+/** Rounds exactly as the page displays amounts. */
+export function roundMoney(value: number): number {
+  return Number(twoDecimals.format(value));
+}
+
+/**
+ * What is saved and exported: money to 2 decimals. Prices per gram stay as typed.
+ * Only for new results; deals already saved are never changed.
+ */
+export function roundedDeal(inputs: ZakatInputs, results: ZakatResults): { inputs: ZakatInputs; results: ZakatResults } {
+  return {
+    inputs: {
+      ...inputs,
+      goldValue: roundMoney(inputs.goldValue),
+      silverValue: roundMoney(inputs.silverValue),
+      cashSavings: roundMoney(inputs.cashSavings),
+      inventory: roundMoney(inputs.inventory),
+      receivables: roundMoney(inputs.receivables),
+      debtsOwed: roundMoney(inputs.debtsOwed),
+    },
+    results: {
+      ...results,
+      nisab: roundMoney(results.nisab),
+      zakatableWealth: roundMoney(results.zakatableWealth),
+      zakatPayable: roundMoney(results.zakatPayable),
+    },
+  };
+}

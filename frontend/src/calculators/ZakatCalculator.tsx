@@ -14,6 +14,7 @@ import {
   calculateZakat,
   metalValue,
   nisabBasis,
+  roundedDeal,
   type Currency,
   type Metal,
   type NisabUnits,
@@ -154,7 +155,7 @@ export default function ZakatCalculator() {
     gold: metalValue(values.goldWeight, weightUnit, values.goldPricePerGram, Number(goldKarat)),
     silver: metalValue(values.silverWeight, weightUnit, values.silverPricePerGram),
   };
-  // What is calculated, exported and saved to the Vault.
+  // What is calculated. Exports and the Vault get `deal`, the same with money rounded.
   const dealInputs: ZakatInputs = {
     goldValue: entry.gold === "weight" ? weighedValue.gold : values.goldValue,
     silverValue: entry.silver === "weight" ? weighedValue.silver : values.silverValue,
@@ -174,7 +175,9 @@ export default function ZakatCalculator() {
   const symbol = CURRENCY_SYMBOLS[currency];
   const money = (label: string) => `${label} (${currency})`;
   const basis = nisabBasis(dealInputs);
-  const { nisab, zakatableWealth, zakatPayable, eligible: isEligible } = calculateZakat(dealInputs);
+  const results = calculateZakat(dealInputs);
+  const { nisab, zakatableWealth, zakatPayable, eligible: isEligible } = results;
+  const deal = roundedDeal(dealInputs, results);
   const pricesNeeded = METALS.filter((metal) => metal === nisabStandard || byWeight.includes(metal));
   // The value or weight field that is not on screen must not block the result.
   const hidden = METALS.map((metal) => (entry[metal] === "weight" ? `${metal}Value` : `${metal}Weight`));
@@ -184,7 +187,7 @@ export default function ZakatCalculator() {
 
   function getReportData(): ReportData | null {
     if (!valid) return null;
-    return zakatReport(dealInputs, { nisab, zakatableWealth, zakatPayable, eligible: isEligible });
+    return zakatReport(deal.inputs, deal.results);
   }
 
   function exportCsv() {
@@ -410,15 +413,15 @@ export default function ZakatCalculator() {
         onExportCsv={exportCsv}
         onExportXlsx={exportXlsx}
         disabled={!valid}
-        inputs={dealInputs}
-        results={{ nisab, zakatableWealth, zakatPayable, eligible: isEligible }}
+        inputs={deal.inputs}
+        results={deal.results}
       />
       {valid && hasCalculated ? (
         <ActionBar
           dealType="Zakat"
           vaultDealCount={vaultDeals.length}
-          inputs={dealInputs}
-          results={{ nisab, zakatableWealth, zakatPayable, eligible: isEligible, totalProfit: zakatPayable }}
+          inputs={deal.inputs}
+          results={{ ...deal.results, totalProfit: deal.results.zakatPayable }}
         />
       ) : null}
     </div>

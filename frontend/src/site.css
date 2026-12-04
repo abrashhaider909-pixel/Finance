@@ -1860,14 +1860,16 @@ a {
   grid-column: 1 / -1;
 }
 
+/* Cards move to the next row when a number needs more room, so numbers never wrap. */
 .zakat-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
 .zakat-metric {
-  min-width: 0;
+  flex: 1 1 calc(25% - 12px);
+  max-width: 100%;
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -1877,7 +1879,7 @@ a {
 /* The symbol is its own element after the number; the grid shows it in front. */
 .zakat-amount {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto 1fr;
   align-content: start;
   align-items: baseline;
   column-gap: 6px;
@@ -1890,6 +1892,7 @@ a {
 
 .zakat-amount > strong {
   grid-area: 2 / 2;
+  white-space: nowrap;
 }
 
 .zakat-amount > .zakat-currency {
@@ -2001,9 +2004,9 @@ a {
   color: #781515;
 }
 
-@media (max-width: 850px) {
-  .zakat-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1100px) {
+  .zakat-metric {
+    flex-basis: calc(50% - 12px);
   }
 }
 

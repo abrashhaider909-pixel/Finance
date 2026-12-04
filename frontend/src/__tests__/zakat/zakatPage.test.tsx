@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import ComparePage from "../../features/phase18/pages/ComparePage";
@@ -175,6 +175,30 @@ describe("Saved deals", () => {
       ["Wealth meets nisab?", true],
       ["Zakat payable (2.5% when eligible)", 2190],
     ]);
+  });
+
+  it.each(["Save to Vault", "Save to Dashboard"])("%s saves money rounded to 2 decimals; the page shows the same", async (button) => {
+    await runCalculator(zakat, { ...DEFAULTS, silver: "0", cash: "65374", inventory: "0" }, { submit: true });
+    type(/^How to enter gold/, "weight");
+    type(/^Gold weight/, "10");
+    type(/^Gold karat/, "22");
+    expect(screenMetric("Total zakatable wealth")).toBe("66,290.67");
+    expect(screenMetric("Zakat payable")).toBe("1,657.27");
+    await act(async () => {
+      fireEvent.click(page().getByRole("button", { name: button }));
+    });
+    const deal = captured.savedDeals.at(-1)!;
+    expect(deal.inputs.goldValue).toBe(916.67);
+    expect(deal.results).toMatchObject({ nisab: 8500, zakatableWealth: 66290.67, zakatPayable: 1657.27, eligible: true });
+    if (button === "Save to Vault") expect(deal.results.totalProfit).toBe(1657.27);
+  });
+
+  it("a deal already saved with unrounded numbers still opens and exports them as saved", async () => {
+    const results = { nisab: 8500, zakatableWealth: 66290.66666666666, zakatPayable: 1657.2666666666664, eligible: true };
+    renderVault([{ ...OLD_DEAL, results }]);
+    const { pdf } = await clickVaultExports(OLD_DEAL.title);
+    expect(page().queryByRole("alert")).toBeNull();
+    expect(pdf.results.map(({ value }) => value)).toEqual([8500, 66290.66666666666, true, 1657.2666666666664]);
   });
 
   it("an old and a new deal can be compared", async () => {

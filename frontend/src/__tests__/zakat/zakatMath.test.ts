@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountError, calculateZakat, metalValue, nisabBasis, type ZakatInputs } from "../../lib/zakat";
+import { amountError, calculateZakat, metalValue, nisabBasis, roundMoney, type ZakatInputs } from "../../lib/zakat";
 
 /** The hand-checked numbers from the Zakat spec. If one fails, fix the code, not the number. */
 
@@ -62,4 +62,8 @@ describe("Part 3: value by weight", () => {
   ])("%s", (_, value, expected) => {
     expect(value.toFixed(2)).toBe(expected);
   });
+});
+
+it("saved money is rounded to 2 decimals", () => {
+  expect([1657.2666666666664, 66290.66666666666, 8500, 0].map(roundMoney)).toEqual([1657.27, 66290.67, 8500, 0]);
 });
