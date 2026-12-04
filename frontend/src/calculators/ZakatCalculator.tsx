@@ -10,8 +10,11 @@ import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { zakatReport } from "../lib/calculatorReports";
 import {
   CURRENCY_SYMBOLS,
+  OTHER_ASSETS,
+  SCHOOLS,
   amountError,
   calculateZakat,
+  jewelleryError,
   metalValue,
   nisabBasis,
   roundedDeal,
@@ -19,6 +22,7 @@ import {
   type Currency,
   type Metal,
   type NisabUnits,
+  type School,
   type WeightUnit,
   type YearType,
   type ZakatInputs,
@@ -42,6 +46,12 @@ type Amounts = {
   cashSavings: string;
   inventory: string;
   receivables: string;
+  shares: string;
+  foreignCurrency: string;
+  crypto: string;
+  rentalIncome: string;
+  jewellery: string;
+  bankDeduction: string;
   debtsOwed: string;
   goldPricePerGram: string;
   silverPricePerGram: string;
@@ -60,6 +70,12 @@ const initialInputs: Amounts = {
   cashSavings: "0",
   inventory: "0",
   receivables: "0",
+  shares: "0",
+  foreignCurrency: "0",
+  crypto: "0",
+  rentalIncome: "0",
+  jewellery: "0",
+  bankDeduction: "0",
   debtsOwed: "0",
   goldPricePerGram: "0",
   silverPricePerGram: "0",
@@ -69,8 +85,24 @@ const initialInputs: Amounts = {
 
 const assetFields: { key: keyof Amounts; label: string; help?: string }[] = [
   { key: "cashSavings", label: formLabel(ZAKAT.fields.cashSavings) },
-  { key: "inventory", label: formLabel(ZAKAT.fields.inventory) },
+  {
+    key: "inventory",
+    label: formLabel(ZAKAT.fields.inventory),
+    help: "Value business inventory at its current selling (market) price.",
+  },
   { key: "receivables", label: formLabel(ZAKAT.fields.receivables) },
+  { key: "shares", label: formLabel(ZAKAT.fields.shares), help: "Their market value today." },
+  {
+    key: "foreignCurrency",
+    label: formLabel(ZAKAT.fields.foreignCurrency),
+    help: "Its value today in the currency chosen at the top.",
+  },
+  { key: "crypto", label: formLabel(ZAKAT.fields.crypto), help: "Its market value today." },
+  {
+    key: "rentalIncome",
+    label: formLabel(ZAKAT.fields.rentalIncome),
+    help: "Rent you have saved and not already counted in cash savings.",
+  },
   {
     key: "debtsOwed",
     label: formLabel(ZAKAT.fields.debtsDueSoon),
@@ -83,13 +115,15 @@ type AmountFieldProps = {
   value: string;
   disabled: boolean;
   onChange: (value: string) => void;
-  help?: string;
+  help?: ReactNode;
+  /** Another problem with the amount, shown when the amount itself is fine. */
+  problem?: string | null;
 };
 
 /** A number field with its help text and its own error message underneath. */
-function AmountField({ label, value, disabled, onChange, help }: AmountFieldProps) {
+function AmountField({ label, value, disabled, onChange, help, problem }: AmountFieldProps) {
   const id = useId();
-  const error = amountError(value);
+  const error = amountError(value) ?? problem;
   return (
     <div className="zakat-field">
       <label>
@@ -157,6 +191,7 @@ export default function ZakatCalculator() {
   const [entry, setEntry] = useState<Record<Metal, Entry>>({ gold: "value", silver: "value" });
   const [weightUnit, setWeightUnit] = useState<WeightUnit>("gram");
   const [goldKarat, setGoldKarat] = useState("24");
+  const [school, setSchool] = useState<School>("hanafi");
   const [yearType, setYearType] = useState<YearType>("lunar");
   const [hawlStart, setHawlStart] = useState("");
   const [localHijriDate, setLocalHijriDate] = useState<LocalHijriDate>("same");
@@ -184,6 +219,7 @@ export default function ZakatCalculator() {
     inventory: values.inventory,
     receivables: values.receivables,
     debtsOwed: values.debtsOwed,
+    ...Object.fromEntries(OTHER_ASSETS.filter((asset) => values[asset] > 0).map((asset) => [asset, values[asset]])),
     ...(values.goldPricePerGram > 0 ? { goldPricePerGram: values.goldPricePerGram } : {}),
     ...(values.silverPricePerGram > 0 ? { silverPricePerGram: values.silverPricePerGram } : {}),
     nisabStandard,
@@ -192,6 +228,9 @@ export default function ZakatCalculator() {
     ...(entry.silver === "weight" ? { silverWeight: values.silverWeight } : {}),
     ...(byWeight.length ? { weightUnit } : {}),
     currency,
+    ...(school !== "hanafi" ? { school } : {}),
+    ...(school !== "hanafi" && values.jewellery > 0 ? { jewellery: values.jewellery } : {}),
+    ...(values.bankDeduction > 0 ? { bankDeduction: values.bankDeduction } : {}),
     ...(hawlDue || yearType === "solar" ? { yearType } : {}),
     ...(hawlDue ? { hawlStartDate: hawlStart, hawlDueDate: hawlDue, localHijriDate } : {}),
   };
@@ -200,16 +239,51 @@ export default function ZakatCalculator() {
   const basis = nisabBasis(dealInputs);
   const rate = zakatRate(dealInputs);
   const results = calculateZakat(dealInputs);
-  const { nisab, zakatableWealth, zakatPayable, eligible: isEligible } = results;
+  const { nisab, zakatableWealth, zakatPayable, eligible: isEligible, remainingZakatToPay } = results;
+  const hasDeduction = remainingZakatToPay !== undefined;
+  const leftToPay = remainingZakatToPay ?? zakatPayable;
   const isPending = isEligible && hawlDue !== null && today < hawlDue;
+  const amount = (value: number) => `${symbol} ${amountFormat.format(value)}`;
+  let banner: { look: string; eyebrow: string; title: ReactNode; detail?: string };
+  if (!isEligible) {
+    banner = { look: "zakat-not-due", eyebrow: "NO ZAKAT DUE", title: "No Zakat due - below Nisab" };
+  } else if (isPending) {
+    const left = hasDeduction ? ` Left to pay after your bank's deduction: ${amount(leftToPay)}.` : "";
+    banner = {
+      look: "zakat-pending",
+      eyebrow: "ZAKAT NOT DUE YET",
+      title: `Zakat will be due on ${hijriText(hawlDue, localHijriDate)} (${gregorianText(hawlDue)})`,
+      detail: `Estimated Zakat: ${amount(zakatPayable)}, at ${rate.percent}% of zakatable wealth.${left}`,
+    };
+  } else if (leftToPay === 0) {
+    banner = {
+      look: "zakat-due",
+      eyebrow: "ZAKAT ALREADY DEDUCTED",
+      title: "Nothing left to pay",
+      detail: `Your bank's deduction covers the estimated Zakat of ${amount(zakatPayable)}.`,
+    };
+  } else {
+    banner = {
+      look: "zakat-due",
+      eyebrow: "ZAKAT IS DUE",
+      title: <><em className="zakat-currency">{symbol}</em> {amountFormat.format(leftToPay)}</>,
+      detail: hasDeduction
+        ? `Estimated Zakat of ${amount(zakatPayable)} (${rate.percent}% of zakatable wealth), less your bank's deduction.`
+        : `Estimated Zakat payable at ${rate.percent}% of zakatable wealth.`,
+    };
+  }
   const deal = roundedDeal(dealInputs, results);
+  const wornError =
+    school === "hanafi" ? null : jewelleryError(values.jewellery, dealInputs.goldValue, dealInputs.silverValue);
+  const wealth = dealInputs.jewellery ? ZAKAT.fields.wealthWithoutJewellery : ZAKAT.fields.zakatableWealth;
   const pricesNeeded = METALS.filter((metal) => metal === nisabStandard || byWeight.includes(metal));
-  // The value or weight field that is not on screen must not block the result.
-  const hidden = METALS.map((metal) => (entry[metal] === "weight" ? `${metal}Value` : `${metal}Weight`));
+  // A field that is not on screen must not block the result.
+  const hidden: string[] = METALS.map((metal) => (entry[metal] === "weight" ? `${metal}Value` : `${metal}Weight`));
+  if (school === "hanafi") hidden.push("jewellery");
   const amountsValid =
     Object.entries(inputs).every(([key, value]) => hidden.includes(key) || amountError(value) === null) &&
     pricesNeeded.every((metal) => (metal === "gold" ? values.goldPricePerGram : values.silverPricePerGram) > 0);
-  const valid = amountsValid && !hawlError;
+  const valid = amountsValid && !hawlError && !wornError;
 
   function getReportData(): ReportData | null {
     if (!valid) return null;
@@ -243,7 +317,7 @@ export default function ZakatCalculator() {
     event.preventDefault();
     setError(null);
     if (!valid) {
-      setError(hawlError ?? "Enter valid, non-negative amounts for all values.");
+      setError(hawlError ?? wornError ?? "Enter valid, non-negative amounts for all values.");
       return;
     }
     if (!consumeFreeCalculation()) {
@@ -377,6 +451,42 @@ export default function ZakatCalculator() {
         </div>
         <div className="zakat-fields">
           <ChoiceField
+            label={formLabel(ZAKAT.fields.school)}
+            value={school}
+            options={Object.entries(SCHOOLS)}
+            disabled={freeLimitReached}
+            onChange={(value) => setSchool(value as School)}
+            help="Hanafi counts all gold and silver jewellery. The other schools leave out personal jewellery you wear regularly. This choice changes nothing else. Follow your own scholar."
+          />
+          {school !== "hanafi" ? (
+            <AmountField
+              label={money(formLabel(ZAKAT.fields.jewellery))}
+              value={inputs.jewellery}
+              disabled={freeLimitReached}
+              onChange={(value) => updateInput("jewellery", value)}
+              help="How much of the gold and silver value above is jewellery you wear regularly?"
+              problem={wornError}
+            />
+          ) : null}
+        </div>
+        <div className="zakat-fields">
+          <AmountField
+            label={money(formLabel(ZAKAT.fields.bankDeduction))}
+            value={inputs.bankDeduction}
+            disabled={freeLimitReached}
+            onChange={(value) => updateInput("bankDeduction", value)}
+            help={
+              <>
+                Enter your cash savings as they were before the bank took Zakat.
+                <br />
+                Pakistani banks deduct Zakat from savings accounts on 1 Ramadan. To pay it yourself, ask your bank whether
+                an exemption applies.
+              </>
+            }
+          />
+        </div>
+        <div className="zakat-fields">
+          <ChoiceField
             label={formLabel(ZAKAT.fields.yearType)}
             value={yearType}
             options={[["lunar", "Lunar (2.5%)"], ["solar", "Solar (2.577%)"]]}
@@ -434,7 +544,7 @@ export default function ZakatCalculator() {
       ) : !valid ? (
         <p className="zakat-validation" role="alert">
           {amountsValid
-            ? hawlError
+            ? hawlError ?? wornError
             : `Enter valid non-negative amounts and a ${pricesNeeded.join(" and ")} price per gram greater than zero.`}
         </p>
       ) : (
@@ -450,7 +560,7 @@ export default function ZakatCalculator() {
               <span>{ZAKAT.fields.zakatableWealth.label}</span>
               <strong>{amountFormat.format(zakatableWealth)}</strong>
               <em className="zakat-currency">{symbol}</em>
-              <small>{ZAKAT.fields.zakatableWealth.note}</small>
+              <small>{wealth.note}</small>
             </article>
             <article className="panel zakat-metric zakat-amount">
               <span>{ZAKAT.fields.zakatPayable.label}</span>
@@ -458,6 +568,14 @@ export default function ZakatCalculator() {
               <em className="zakat-currency">{symbol}</em>
               <small>{rate.note}</small>
             </article>
+            {hasDeduction ? (
+              <article className="panel zakat-metric zakat-amount">
+                <span>{ZAKAT.fields.remainingZakatToPay.label}</span>
+                <strong>{amountFormat.format(leftToPay)}</strong>
+                <em className="zakat-currency">{symbol}</em>
+                <small>{ZAKAT.fields.remainingZakatToPay.note}</small>
+              </article>
+            ) : null}
             <article className="panel zakat-metric">
               <span>{ZAKAT.fields.eligible.label}</span>
               <strong className={isEligible ? "eligible-label" : "not-eligible-label"}>
@@ -467,32 +585,18 @@ export default function ZakatCalculator() {
             </article>
           </section>
 
-          <section
-            className={`zakat-result ${isPending ? "zakat-pending" : isEligible ? "zakat-due" : "zakat-not-due"}`}
-            aria-live="polite"
-          >
-            <span className="zakat-result-icon" aria-hidden="true">{isEligible && !isPending ? "✓" : "–"}</span>
+          <section className={`zakat-result ${banner.look}`} aria-live="polite">
+            <span className="zakat-result-icon" aria-hidden="true">{banner.look === "zakat-due" ? "✓" : "–"}</span>
             <div>
-              <p className="zakat-result-eyebrow">
-                {isPending ? "ZAKAT NOT DUE YET" : isEligible ? "ZAKAT IS DUE" : "NO ZAKAT DUE"}
-              </p>
-              <h2>
-                {isPending ? (
-                  `Zakat will be due on ${hijriText(hawlDue, localHijriDate)} (${gregorianText(hawlDue)})`
-                ) : isEligible ? (
-                  <><em className="zakat-currency">{symbol}</em> {amountFormat.format(zakatPayable)}</>
-                ) : "No Zakat due - below Nisab"}
-              </h2>
-              {isPending ? (
-                <p>Estimated Zakat: {symbol} {amountFormat.format(zakatPayable)}, at {rate.percent}% of zakatable wealth.</p>
-              ) : isEligible ? (
-                <p>Estimated Zakat payable at {rate.percent}% of zakatable wealth.</p>
-              ) : null}
+              <p className="zakat-result-eyebrow">{banner.eyebrow}</p>
+              <h2>{banner.title}</h2>
+              {banner.detail ? <p>{banner.detail}</p> : null}
             </div>
           </section>
 
           <p className="zakat-note">
-            Nisab based on {basis.note}. Please consult a scholar.
+            Nisab based on {basis.note}. Religious rulings (school of thought, jewellery, bank deduction)
+            should be checked by a qualified scholar.
           </p>
         </>
       )}

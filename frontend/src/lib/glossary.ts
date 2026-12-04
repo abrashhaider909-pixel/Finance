@@ -252,15 +252,25 @@ export const ZAKAT = {
     cashSavings: { label: "Cash savings" },
     inventory: { label: "Business inventory" },
     receivables: { label: "Debts owed to you" },
+    shares: { label: "Shares and investments" },
+    foreignCurrency: { label: "Foreign currency" },
+    crypto: { label: "Crypto" },
+    rentalIncome: { label: "Saved rental income" },
     /** Deals saved before Phase 137 were entered under this label. */
     debtsOwed: { label: "Debts you owe" },
     debtsDueSoon: { label: "Debts due within the next 12 months" },
     /** The note (for example "85 g gold") comes from nisabBasis in lib/zakat.ts. */
     nisab: { label: "Nisab threshold" },
     zakatableWealth: { label: "Total zakatable wealth", note: "assets less debts you owe" },
+    /** Used only when jewellery was left out. */
+    wealthWithoutJewellery: { label: "Total zakatable wealth", note: "assets less jewellery you wear and debts you owe" },
+    school: { label: "School of thought" },
+    jewellery: { label: "Personal jewellery worn regularly" },
     eligible: { label: "Wealth meets nisab?" },
     /** The note (for example "2.5% when eligible") comes from zakatRate in lib/zakat.ts. */
     zakatPayable: { label: "Zakat payable" },
+    bankDeduction: { label: "Zakat already deducted by your bank this year" },
+    remainingZakatToPay: { label: "Remaining zakat to pay", note: "after your bank's deduction" },
     yearType: { label: "Year type" },
     hawlStartDate: { label: "Hawl start date" },
     hawlDueDate: { label: "Hawl due date" },

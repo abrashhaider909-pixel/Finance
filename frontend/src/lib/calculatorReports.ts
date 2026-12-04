@@ -1,6 +1,6 @@
 import type { ReportData, ReportField } from "./pdfReport";
 import { LOCAL_HIJRI_DATES, bothDatesText, type LocalHijriDate } from "./hijri";
-import { hasNisabChoice, nisabBasis, zakatRate } from "./zakat";
+import { OTHER_ASSETS, SCHOOLS, hasNisabChoice, nisabBasis, zakatRate, type School } from "./zakat";
 import {
   IJARA,
   ISLAMIC_MORTGAGE,
@@ -232,6 +232,7 @@ export function takafulReport(inputs: Values, results: Values): ReportData {
 export function zakatReport(inputs: Values, results: Values): ReportData {
   const basis = nisabBasis(inputs);
   const choices: ReportField[] = [];
+  const otherAssets: ReportField[] = [];
   const current = hasNisabChoice(inputs);
   if (current) {
     const metal = basis.metal === "gold" ? "Gold" : "Silver";
@@ -249,6 +250,9 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
     if (inputs.silverWeight !== undefined) {
       choices.push({ label: exportLabel(ZAKAT.fields.silverWeight), value: inputs.silverWeight, format: "number", decimals: 3, suffix });
     }
+    if (inputs.school !== undefined) {
+      choices.push({ label: exportLabel(ZAKAT.fields.school), value: SCHOOLS[inputs.school as School] });
+    }
     if (inputs.yearType !== undefined) {
       const year = inputs.yearType === "solar" ? "Solar" : "Lunar";
       choices.push({ label: exportLabel(ZAKAT.fields.yearType), value: `${year} (${zakatRate(inputs).percent}%)` });
@@ -260,6 +264,19 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
       choices.push({ label: exportLabel(ZAKAT.fields.localHijriDate), value: LOCAL_HIJRI_DATES[local as LocalHijriDate] });
     }
   }
+  for (const asset of current ? OTHER_ASSETS : []) {
+    if (inputs[asset] !== undefined) {
+      otherAssets.push({ label: exportLabel(ZAKAT.fields[asset]), value: inputs[asset], format: "money" });
+    }
+  }
+  const deducted = current && inputs.bankDeduction !== undefined;
+  const jewelleryLeftOut = current && inputs.jewellery !== undefined;
+  if (jewelleryLeftOut) {
+    otherAssets.push({
+      label: exportLabel({ ...ZAKAT.fields.jewellery, note: "not counted" }), value: inputs.jewellery, format: "money",
+    });
+  }
+  const wealth = jewelleryLeftOut ? ZAKAT.fields.wealthWithoutJewellery : ZAKAT.fields.zakatableWealth;
   const debts = current ? ZAKAT.fields.debtsDueSoon : ZAKAT.fields.debtsOwed;
   return {
     title: "Zakat Calculation Report",
@@ -272,13 +289,20 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
       { label: exportLabel(ZAKAT.fields.cashSavings), value: inputs.cashSavings, format: "money" },
       { label: exportLabel(ZAKAT.fields.inventory), value: inputs.inventory, format: "money" },
       { label: exportLabel(ZAKAT.fields.receivables), value: inputs.receivables, format: "money" },
+      ...otherAssets,
       { label: exportLabel(debts), value: inputs.debtsOwed, format: "money" },
+      ...(deducted
+        ? [{ label: exportLabel(ZAKAT.fields.bankDeduction), value: inputs.bankDeduction, format: "money" } as const]
+        : []),
     ],
     results: [
       { label: exportLabel({ ...ZAKAT.fields.nisab, note: basis.note }), value: results.nisab, format: "money" },
-      { label: exportLabel(ZAKAT.fields.zakatableWealth), value: results.zakatableWealth, format: "money" },
+      { label: exportLabel(wealth), value: results.zakatableWealth, format: "money" },
       { label: exportLabel(ZAKAT.fields.eligible), value: typeof results.eligible === "boolean" ? results.eligible : null },
       { label: exportLabel({ ...ZAKAT.fields.zakatPayable, note: zakatRate(inputs).note }), value: results.zakatPayable, format: "money" },
+      ...(deducted
+        ? [{ label: exportLabel(ZAKAT.fields.remainingZakatToPay), value: results.remainingZakatToPay, format: "money" } as const]
+        : []),
     ],
     fileName: fileName("zakat"),
   };

@@ -214,6 +214,127 @@ describe("Part 6: Hawl and year type", () => {
   });
 });
 
+/** The live export, and the deal's export from the Vault, which must be the same. */
+async function saveAndExport() {
+  const live = await clickExports();
+  const deal = persisted(await saveToVault());
+  renderVault([deal]);
+  const vault = await clickVaultExports(deal.title);
+  expect(vault.pdf).toEqual(live.pdf);
+  const out = await renderAll(vault.pdf, vault.csv.data, vault.csv.calculator, vault.xlsx.data);
+  expect(out.pdf.pages.join("\n")).not.toMatch(BAD_TEXT);
+  return { deal, pdf: out.pdf };
+}
+
+describe("Part 7: more assets", () => {
+  it("all four are counted, saved and exported; the inventory note is shown", async () => {
+    await runCalculator(zakat, DEFAULTS, { submit: true });
+    expect(document.body.textContent).toContain("Value business inventory at its current selling (market) price.");
+    type(/^Shares and investments/, "10000");
+    expect(screenMetric("Zakat payable")).toBe("2,940.00");
+    type(/^Foreign currency/, "5000");
+    type(/^Crypto/, "3000");
+    type(/^Saved rental income/, "2000");
+    expect(screenMetric("Total zakatable wealth")).toBe("127,600.00");
+    expect(screenMetric("Zakat payable")).toBe("3,190.00");
+    const { deal, pdf } = await saveAndExport();
+    expect(deal.inputs).toMatchObject({ shares: 10000, foreignCurrency: 5000, crypto: 3000, rentalIncome: 2000 });
+    expect(pdfValueAfterLabel(pdf, "Shares and investments")).toBe("10,000.00");
+    expect(pdfValueAfterLabel(pdf, "Saved rental income")).toBe("2,000.00");
+  });
+});
+
+describe("Part 8: school of thought and jewellery", () => {
+  it("Hanafi by default: no jewellery field and the usual wealth note", async () => {
+    await runCalculator(zakat, DEFAULTS);
+    expect((page().getByLabelText(/^School of thought/) as HTMLSelectElement).value).toBe("hanafi");
+    expect(page().queryByLabelText(/^Personal jewellery/)).toBeNull();
+    expect(document.querySelector(".zakat-metrics")!.textContent).toContain("assets less debts you owe");
+    expect(document.body.textContent).toContain("should be checked by a qualified scholar");
+  });
+
+  it.each([["shafii", "Shafi'i"], ["maliki", "Maliki"], ["hanbali", "Hanbali"]])("%s: 12,000 of jewellery is left out, saved and exported", async (school, name) => {
+    await runCalculator(zakat, DEFAULTS, { submit: true });
+    type(/^School of thought/, school);
+    expect(screenMetric("Zakat payable")).toBe("2,690.00");
+    type(/^Personal jewellery/, "12000");
+    expect(screenMetric("Nisab threshold")).toBe("8,500.00");
+    expect(screenMetric("Total zakatable wealth")).toBe("95,600.00");
+    expect(screenMetric("Zakat payable")).toBe("2,390.00");
+    const { deal, pdf } = await saveAndExport();
+    expect(deal.inputs).toMatchObject({ school, jewellery: 12000 });
+    expect(pdfValueAfterLabel(pdf, "School of thought")).toBe(name);
+    expect(pdfValueAfterLabel(pdf, "Personal jewellery worn regularly (not counted)")).toBe("12,000.00");
+    expect(pdfValueAfterLabel(pdf, "Total zakatable wealth (assets less jewellery you wear and debts you owe)")).toBe("95,600.00");
+  });
+
+  it("too much jewellery shows an error and blocks exports; back on Hanafi it is ignored", async () => {
+    await runCalculator(zakat, DEFAULTS);
+    type(/^School of thought/, "shafii");
+    type(/^Personal jewellery/, "42220");
+    expect(screenMetric("Zakat payable")).toBe("1,634.50");
+    for (const wrong of ["42220.01", "-5"]) {
+      type(/^School of thought/, "shafii");
+      type(/^Personal jewellery/, wrong);
+      expect(document.querySelectorAll(".zakat-field-error")).toHaveLength(1);
+      expect(exportsEnabled()).toBe(false);
+      type(/^School of thought/, "hanafi");
+      expect(exportsEnabled()).toBe(true);
+      expect(screenMetric("Zakat payable")).toBe("2,690.00");
+    }
+    expect((await clickExports()).pdf.inputs.map(({ label }) => label).join()).not.toMatch(/school|jewellery/i);
+  });
+});
+
+describe("Part 9: bank deduction", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("the remaining card appears only with a deduction, and the banner shows what is left", async () => {
+    await runCalculator(zakat, DEFAULTS);
+    const cards = () => document.querySelectorAll(".zakat-metric").length;
+    expect(cards()).toBe(4);
+    expect(document.body.textContent).toContain("Enter your cash savings as they were before the bank took Zakat.");
+    expect(document.body.textContent).toContain("ask your bank whether an exemption applies");
+    type(/^Zakat already deducted/, "500");
+    expect(cards()).toBe(5);
+    expect(screenMetric("Zakat payable")).toBe("2,690.00");
+    expect(screenMetric("Remaining zakat to pay")).toBe("2,190.00");
+    expect(banner()).toContain("ZAKAT IS DUERs 2,190.00");
+    type(/^Year type/, "solar");
+    expect(screenMetric("Remaining zakat to pay")).toBe("2,272.85");
+    type(/^Year type/, "lunar");
+    for (const all of ["2690", "5000"]) {
+      type(/^Zakat already deducted/, all);
+      expect(screenMetric("Remaining zakat to pay")).toBe("0.00");
+      expect(banner()).toContain("Nothing left to pay");
+    }
+  });
+
+  it("before the due date, the banner keeps the date and adds what is left", async () => {
+    setToday("2026-02-17");
+    await runCalculator(zakat, DEFAULTS);
+    type(/^Hawl start date/, "2025-03-01");
+    type(/^Zakat already deducted/, "500");
+    expect(banner()).toMatch(/will be due on 1 Ramadan 1447 AH .*Left to pay after your bank's deduction: Rs 2,190\.00/);
+  });
+
+  it("is saved and exported, and Vault cards still show Zakat payable", async () => {
+    await runCalculator(zakat, DEFAULTS, { submit: true });
+    type(/^Zakat already deducted/, "500");
+    const { deal, pdf } = await saveAndExport();
+    expect(deal.inputs.bankDeduction).toBe(500);
+    expect(deal.results).toMatchObject({ zakatPayable: 2690, remainingZakatToPay: 2190, totalProfit: 2690 });
+    expect(pdfValueAfterLabel(pdf, "Zakat already deducted by your bank this year")).toBe("500.00");
+    expect(pdfValueAfterLabel(pdf, "Remaining zakat to pay (after your bank's deduction)")).toBe("2,190.00");
+    // Cards show the first four results: in saved order, or shortest name first when read from the database.
+    const keys = Object.keys(deal.results);
+    expect(keys.slice(0, 4)).toContain("zakatPayable");
+    expect([...keys].sort((a, b) => a.length - b.length).slice(0, 4)).toContain("zakatPayable");
+  });
+});
+
 // Exactly what the page saved before Phase 137.
 const OLD_DEAL: VaultDeal = {
   id: "old-zakat",
@@ -296,6 +417,35 @@ describe("Saved deals", () => {
       ["Debts due within the next 12 months", 20000],
     ]);
     expect(pdf.results.at(-1)).toMatchObject({ label: "Zakat payable (2.5% when eligible)", value: 2190 });
+  });
+
+  it("a Phase 138A deal exports the rows it was saved with: nothing from Phase 138B", async () => {
+    const inputs = {
+      ...OLD_DEAL.inputs, nisabStandard: "gold", nisabUnits: "international", currency: "PKR",
+      yearType: "lunar", hawlStartDate: "2025-03-01", hawlDueDate: "2026-02-18", localHijriDate: "same",
+    };
+    renderVault([{ ...OLD_DEAL, inputs }]);
+    const { pdf } = await clickVaultExports(OLD_DEAL.title);
+    expect(page().queryByRole("alert")).toBeNull();
+    expect(pdf.inputs.map(({ label, value }) => [label, value])).toEqual([
+      ["Currency", "PKR"],
+      ["Nisab standard", "Gold, International"],
+      ["Year type", "Lunar (2.5%)"],
+      ["Hawl start date", "1 Mar 2025 (1 Ramadan 1446 AH)"],
+      ["Hawl due date", "18 Feb 2026 (1 Ramadan 1447 AH)"],
+      ["Local Hijri date", "Same as the calendar"],
+      ["Gold price per gram", 100],
+      ["Gold value", 32892],
+      ["Silver value", 9328],
+      ["Cash savings", 32942],
+      ["Business inventory", 32438],
+      ["Debts owed to you", 0],
+      ["Debts due within the next 12 months", 20000],
+    ]);
+    expect(pdf.results.map(({ label }) => label)).toEqual([
+      "Nisab threshold (85 g gold)", "Total zakatable wealth (assets less debts you owe)", "Wealth meets nisab?",
+      "Zakat payable (2.5% when eligible)",
+    ]);
   });
 
   it.each(["Save to Vault", "Save to Dashboard"])("%s saves money rounded to 2 decimals; the page shows the same", async (button) => {
