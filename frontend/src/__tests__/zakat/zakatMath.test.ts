@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountError, calculateZakat, metalValue, nisabBasis, roundMoney, zakatRate, type ZakatInputs } from "../../lib/zakat";
+import { amountError, calculateZakat, jewelleryError, metalValue, nisabBasis, roundMoney, zakatRate, type ZakatInputs } from "../../lib/zakat";
 
 /** The hand-checked numbers from the Zakat spec. If one fails, fix the code, not the number. */
 
@@ -73,6 +73,59 @@ describe("Part 6: year type", () => {
     const inputs: ZakatInputs = { ...DEFAULTS, ...choice };
     expect(roundMoney(calculateZakat(inputs).zakatPayable)).toBe(zakat);
     expect(zakatRate(inputs).note).toBe(note);
+  });
+});
+
+describe("Part 7: more assets", () => {
+  const all = { shares: 10000, foreignCurrency: 5000, crypto: 3000, rentalIncome: 2000 };
+  it.each([
+    ["shares 10,000", { shares: 10000 }, 117600, 2940],
+    ["all four", all, 127600, 3190],
+    ["all four, solar", { ...all, yearType: "solar" }, 127600, 3288.25],
+  ] as const)("%s", (_, changes, wealth, zakat) => {
+    const result = calculateZakat({ ...DEFAULTS, ...changes });
+    expect(result.zakatableWealth).toBe(wealth);
+    expect(roundMoney(result.zakatPayable)).toBe(zakat);
+  });
+});
+
+describe("Part 8: jewellery", () => {
+  it.each([
+    ["12,000 worn", { jewellery: 12000 }, 95600, 2390],
+    ["12,000 worn, solar", { jewellery: 12000, yearType: "solar" }, 95600, 2463.61],
+    ["all the gold and silver", { jewellery: 42220 }, 65380, 1634.5],
+    ["wealth falls below Nisab", { jewellery: 2000, goldValue: 10000, silverValue: 0, cashSavings: 0, inventory: 0 }, 8000, 0],
+  ] as const)("%s", (_, changes, wealth, zakat) => {
+    const result = calculateZakat({ ...DEFAULTS, school: "shafii", ...changes });
+    expect(result.nisab).toBe(8500);
+    expect(result.zakatableWealth).toBe(wealth);
+    expect(roundMoney(result.zakatPayable)).toBe(zakat);
+  });
+
+  it("cannot be more than the gold and silver, compared with their rounded values", () => {
+    expect(jewelleryError(42220, 32892, 9328)).toBeNull();
+    expect(jewelleryError(42220.01, 32892, 9328)).toMatch(/cannot be more/);
+    const weighed = metalValue(10, "gram", 100, 22); // 916.6666...
+    expect(jewelleryError(916.67, weighed, 0)).toBeNull();
+    expect(jewelleryError(916.68, weighed, 0)).toMatch(/cannot be more/);
+    // Leaving all of it out takes nothing from the other assets: still exactly at Nisab.
+    const result = calculateZakat({
+      ...DEFAULTS, goldValue: weighed, silverValue: 0, inventory: 0, cashSavings: 8500, jewellery: 916.67,
+    });
+    expect(result).toMatchObject({ zakatableWealth: 8500, eligible: true });
+  });
+});
+
+describe("Part 9: bank deduction", () => {
+  it.each([
+    ["500 taken", { bankDeduction: 500 }, 2190],
+    ["500 taken, solar", { bankDeduction: 500, yearType: "solar" }, 2272.85],
+    ["all of it taken", { bankDeduction: 2690 }, 0],
+    ["more than all of it taken", { bankDeduction: 5000 }, 0],
+    ["below Nisab", { bankDeduction: 500, debtsOwed: 107000 }, 0],
+    ["nothing taken", {}, undefined],
+  ] as const)("%s", (_, changes, remaining) => {
+    expect(calculateZakat({ ...DEFAULTS, ...changes }).remainingZakatToPay).toBe(remaining);
   });
 });
 

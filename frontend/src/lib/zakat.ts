@@ -24,7 +24,14 @@ const ZAKAT_RATES = {
 } as const;
 export type YearType = keyof typeof ZAKAT_RATES;
 
-export type ZakatInputs = {
+/** Hanafi counts all jewellery. The others leave out jewellery that is worn regularly. */
+export const SCHOOLS = { hanafi: "Hanafi", shafii: "Shafi'i", maliki: "Maliki", hanbali: "Hanbali" } as const;
+export type School = keyof typeof SCHOOLS;
+
+/** Assets added in Phase 138B. Each is only saved when it is more than 0. */
+export const OTHER_ASSETS = ["shares", "foreignCurrency", "crypto", "rentalIncome"] as const;
+
+export type ZakatInputs = Partial<Record<(typeof OTHER_ASSETS)[number], number>> & {
   goldValue: number;
   silverValue: number;
   cashSavings: number;
@@ -48,6 +55,12 @@ export type ZakatInputs = {
   hawlStartDate?: string;
   hawlDueDate?: string;
   localHijriDate?: LocalHijriDate;
+  /** Added in Phase 138B. Missing means Hanafi. */
+  school?: School;
+  /** Jewellery left out of the wealth. Never set for Hanafi. */
+  jewellery?: number;
+  /** Zakat the bank already took this year. Only saved when it is more than 0. */
+  bankDeduction?: number;
 };
 
 export type ZakatResults = {
@@ -55,6 +68,11 @@ export type ZakatResults = {
   zakatableWealth: number;
   zakatPayable: number;
   eligible: boolean;
+  /**
+   * Only with a bank deduction. Vault cards and the Dashboard show the first four results, and the database
+   * puts short names first, so this name is long to keep "zakatPayable" among them.
+   */
+  remainingZakatToPay?: number;
 };
 
 export const TOLA_GRAMS = 11.664;
@@ -92,12 +110,18 @@ export function zakatRate(saved: Record<string, unknown>): { rate: number; perce
 export function calculateZakat(inputs: ZakatInputs): ZakatResults {
   const { metal, grams } = nisabBasis(inputs);
   const nisab = grams * ((metal === "silver" ? inputs.silverPricePerGram : inputs.goldPricePerGram) ?? 0);
+  const otherAssets = OTHER_ASSETS.reduce((sum, asset) => sum + (inputs[asset] ?? 0), 0);
+  // Jewellery can be a rounded value, so it must not take more than the gold and silver.
+  const metals = Math.max(0, inputs.goldValue + inputs.silverValue - (inputs.jewellery ?? 0));
   const totalAssets =
-    inputs.goldValue + inputs.silverValue + inputs.cashSavings + inputs.inventory + inputs.receivables;
+    metals + inputs.cashSavings + inputs.inventory + inputs.receivables + otherAssets;
   // Debts bigger than assets leave no zakatable wealth, never a negative amount.
   const zakatableWealth = Math.max(0, totalAssets - inputs.debtsOwed);
   const eligible = zakatableWealth >= nisab;
-  return { nisab, zakatableWealth, zakatPayable: eligible ? zakatableWealth * zakatRate(inputs).rate : 0, eligible };
+  const zakatPayable = eligible ? zakatableWealth * zakatRate(inputs).rate : 0;
+  const results = { nisab, zakatableWealth, zakatPayable, eligible };
+  if (inputs.bankDeduction === undefined) return results;
+  return { ...results, remainingZakatToPay: roundMoney(Math.max(0, roundMoney(zakatPayable) - inputs.bankDeduction)) };
 }
 
 /** What is wrong with a typed amount, or null. A blank field counts as 0. */
@@ -106,6 +130,17 @@ export function amountError(typed: string): string | null {
   if (!Number.isFinite(value)) return "Enter a number.";
   return value < 0 ? "Enter 0 or more. Negative amounts are not allowed." : null;
 }
+
+/** Jewellery is part of the gold and silver. Compares with their rounded values, which are what the page shows. */
+export function jewelleryError(jewellery: number, goldValue: number, silverValue: number): string | null {
+  return jewellery > roundMoney(roundMoney(goldValue) + roundMoney(silverValue))
+    ? "Jewellery cannot be more than the gold and silver entered above."
+    : null;
+}
+
+const MONEY_INPUTS = [
+  "goldValue", "silverValue", "cashSavings", "inventory", "receivables", "debtsOwed", "jewellery", "bankDeduction", ...OTHER_ASSETS,
+] as const;
 
 const twoDecimals = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, useGrouping: false });
 
@@ -119,16 +154,13 @@ export function roundMoney(value: number): number {
  * Only for new results; deals already saved are never changed.
  */
 export function roundedDeal(inputs: ZakatInputs, results: ZakatResults): { inputs: ZakatInputs; results: ZakatResults } {
+  const rounded = { ...inputs };
+  for (const key of MONEY_INPUTS) {
+    const value = rounded[key];
+    if (value !== undefined) rounded[key] = roundMoney(value);
+  }
   return {
-    inputs: {
-      ...inputs,
-      goldValue: roundMoney(inputs.goldValue),
-      silverValue: roundMoney(inputs.silverValue),
-      cashSavings: roundMoney(inputs.cashSavings),
-      inventory: roundMoney(inputs.inventory),
-      receivables: roundMoney(inputs.receivables),
-      debtsOwed: roundMoney(inputs.debtsOwed),
-    },
+    inputs: rounded,
     results: {
       ...results,
       nisab: roundMoney(results.nisab),
