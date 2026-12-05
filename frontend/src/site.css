@@ -3476,3 +3476,73 @@ a {
   color: var(--site-muted);
   font-size: 0.85rem;
 }
+
+/* Phase 144B: early payoff on the Islamic Mortgage page. */
+.mortgage-payoff-toggle {
+  display: flex;
+  min-width: 0;
+}
+
+.mortgage-payoff-toggle button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-payoff-toggle button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-payoff-toggle button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mortgage-payoff-toggle button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-payoff-section {
+  margin-top: 18px;
+  padding: 21px;
+}
+
+.mortgage-payoff-intro,
+.mortgage-payoff-nothing {
+  margin: 0 0 12px;
+  color: var(--site-muted);
+}
+
+.mortgage-payoff-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.mortgage-payoff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--site-line);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.mortgage-payoff-card strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mortgage-payoff-card small {
+  color: var(--site-muted);
+}

@@ -9,6 +9,7 @@ import {
   MUDARABA,
   MORTGAGE_FLOATING_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
+  MORTGAGE_PAYOFF_SCREEN,
   MURABAHA,
   MUSHARAKA,
   OLD_IJARA_METHOD_NOTE,
@@ -176,11 +177,34 @@ function floatingRateTable(inputs: Values, kibor: number[], results: Values): Re
   };
 }
 
+/** Phase 144B: the payoff month of a deal saved with an early payoff, or null. */
+function savedPayoffMonth(inputs: Values, results: Values): number | null {
+  const month = inputs.payoffMonth;
+  return typeof month === "number" && Number.isInteger(month) && month >= 1 && typeof results.payoffAmount === "number" ? month : null;
+}
+
+/** Phase 144B: the result rows of a deal saved with an early payoff. */
+function payoffResultRows(type: string | null, month: number, results: Values): ReportField[] {
+  const words = MORTGAGE_PAYOFF_SCREEN.exportRows;
+  if (type === "Murabaha") {
+    return [
+      { label: words.remaining(month), value: results.payoffAmount, format: "money" },
+      { label: words.note, value: MORTGAGE_PAYOFF_SCREEN.murabahaNote, format: "text" },
+    ];
+  }
+  return [
+    { label: words.payoffAmount(month), value: results.payoffAmount, format: "money" },
+    { label: words.rentSaved, value: results.payoffSaving, format: "money" },
+  ];
+}
+
 export function islamicMortgageReport(inputs: Values, results: Values): ReportData {
   const type = typeof inputs.type === "string" ? inputs.type : null;
   const oldMethod = type === "Ijara" && savedWithOldIjaraMethod(inputs, "profitRatePercent");
   // Phase 144A: floating-rent deals only.
   const floatingKibor = savedFloatingKibor(inputs);
+  // Phase 144B: deals saved with an early payoff only.
+  const payoffMonth = savedPayoffMonth(inputs, results);
   // Phase 141B: headings for the deal's type, the same as on the page.
   const columns = mortgageScheduleColumns(type);
   return {
@@ -196,12 +220,17 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       ...(inputs.paymentMethod === "level" ? [{ ...MORTGAGE_LEVEL_SCREEN.exportRow }] : []),
       // Phase 144A: only deals saved with floating rent carry these rows.
       ...(floatingKibor ? floatingInputRows(inputs, floatingKibor) : []),
+      // Phase 144B: only deals saved with an early payoff carry this row.
+      ...(payoffMonth !== null
+        ? [{ label: MORTGAGE_PAYOFF_SCREEN.exportRows.month, value: payoffMonth, format: "number", decimals: 0 } as const]
+        : []),
     ],
     results: [
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.monthlyPayment), value: results.monthlyPayment, format: "money" },
       { label: exportLabel(mortgageTotalProfit(type)), value: results.totalProfit, format: "money" },
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.totalPaid), value: results.totalPaid, format: "money" },
       ...(oldMethod ? [OLD_IJARA_NOTE_ROW] : []),
+      ...(payoffMonth !== null ? payoffResultRows(type, payoffMonth, results) : []),
     ],
     tables: [
       {

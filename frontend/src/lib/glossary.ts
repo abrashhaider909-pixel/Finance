@@ -335,6 +335,43 @@ export const MORTGAGE_FLOATING_SCREEN = {
   },
 } as const;
 
+/**
+ * Phase 144B: words for early payoff on the Islamic Mortgage page (all three finance types). The
+ * export rows are used only for deals saved with an early payoff.
+ */
+export const MORTGAGE_PAYOFF_SCREEN = {
+  toggle: "Early payoff",
+  field: "Early payoff month",
+  errors: {
+    blank: (last: number) => `Enter the month you would pay off (1 to ${last}).`,
+    range: (last: number) => `The payoff month must be a whole number from 1 to ${last}.`,
+  },
+  eyebrow: "PAYING OFF EARLY",
+  title: "Early payoff",
+  intro: (month: number) =>
+    `Paying off at the end of month ${month}, after that month's payment, compared with keeping the same deal to the end.`,
+  payoffAmount: (month: number) => `Payoff amount at month ${month}`,
+  rentSaved: "Rent saved",
+  paidTo: (month: number) => `Paid up to month ${month}`,
+  totalWithPayoff: { label: "Total paid with payoff", note: "incl. down payment" },
+  remaining: (month: number) => `Remaining amount at month ${month}`,
+  costPortion: "Cost portion",
+  profitPortion: "Profit portion",
+  murabahaNote:
+    "In Murabaha the sale price is fixed. Any discount (ibra) for paying early is at the bank's choice and is not included here.",
+  nothingFinanced: "Nothing is financed.",
+  ended: (month: number) => `The home is already fully yours by month ${month}.`,
+  ownership: (month: number) => `With early payoff at month ${month} you own 100% of the home from month ${month}.`,
+  compareNote: "Early payoff and extra payments are not included here.",
+  exportRows: {
+    month: "Early payoff after month",
+    payoffAmount: (month: number) => `Payoff amount at month ${month}`,
+    rentSaved: "Rent saved by paying off early",
+    remaining: (month: number) => `Remaining amount at month ${month}`,
+    note: "Note",
+  },
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;

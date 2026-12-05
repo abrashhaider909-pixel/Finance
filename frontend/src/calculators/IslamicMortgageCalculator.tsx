@@ -10,6 +10,7 @@ import { islamicMortgageReport } from "../lib/calculatorReports";
 import MortgageOwnership from "../components/MortgageOwnership";
 import MortgageCompare from "../components/MortgageCompare";
 import MortgageRateByYear from "../components/MortgageRateByYear";
+import MortgagePayoff from "../components/MortgagePayoff";
 import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
@@ -17,6 +18,7 @@ import {
   MORTGAGE_FLOATING_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
   MORTGAGE_LIVE_SCREEN,
+  MORTGAGE_PAYOFF_SCREEN,
   MORTGAGE_RATES_SCREEN,
   formLabel,
   mortgageScheduleColumns,
@@ -26,6 +28,7 @@ import {
 import {
   compareAllFloating,
   compareAllFor,
+  earlyPayoff,
   floatingInputErrors,
   homeFinanceFloatingSchedule,
   homeFinanceScheduleFor,
@@ -33,6 +36,7 @@ import {
   mortgageInputErrors,
   ownershipAtMonths,
   ownershipPath,
+  payoffInputErrors,
   rateSummary,
   rentRateRows,
   yearlyRentRates,
@@ -43,6 +47,7 @@ import {
 
 const F = ISLAMIC_MORTGAGE.fields;
 const FLOAT = MORTGAGE_FLOATING_SCREEN;
+const PAYOFF = MORTGAGE_PAYOFF_SCREEN;
 /** Phase 144A: the KIBOR fields for years 2 to 40 (the longest term). */
 const LATER_YEARS = 39;
 
@@ -106,6 +111,9 @@ export default function IslamicMortgageCalculator() {
   const [floorPercent, setFloorPercent] = useState("");
   const [laterKibor, setLaterKibor] = useState<string[]>(() => Array.from({ length: LATER_YEARS }, () => ""));
   const floating = rentBasis === "floating" && type !== "Murabaha";
+  // Phase 144B: early payoff (all three finance types), off by default.
+  const [payoffOn, setPayoffOn] = useState(false);
+  const [payoffMonthText, setPayoffMonthText] = useState("");
 
   const price = Number(propertyPrice);
   const downPercent = Number(downPaymentPercent);
@@ -133,6 +141,8 @@ export default function IslamicMortgageCalculator() {
   );
   // With floating rent the profit rate is the year-1 rate (shown in the disabled field and saved).
   const rate = floating ? yearOneRate : Number(profitRatePercent);
+  const payoffErrors = payoffOn ? payoffInputErrors(payoffMonthText, years) : [];
+  const payoffMonth = Number(payoffMonthText);
   const financed = price * (1 - downPercent / 100);
   // Phase 143A: one message per broken rule. A blank down payment or rate is an error (it used to count as 0).
   // Phase 144A: with floating rent the profit rate field is not typed, so it is checked through the
@@ -145,6 +155,7 @@ export default function IslamicMortgageCalculator() {
       tenureYears,
     }),
     ...floatingErrors,
+    ...payoffErrors,
   ];
   const valid =
     inputErrors.length === 0 &&
@@ -189,6 +200,13 @@ export default function IslamicMortgageCalculator() {
       : []),
     [type, schedule, price, downAmount],
   );
+  // Phase 144B: paying off at the end of the payoff month, read from the finished schedule.
+  const payoff = useMemo(
+    () => (payoffOn && valid
+      ? earlyPayoff(schedule.map(({ payment, profit, balance }) => ({ payment, rent: profit, balance })), payoffMonth, type, downAmount)
+      : null),
+    [payoffOn, valid, schedule, payoffMonth, type, downAmount],
+  );
   // Phase 143A, screen only (never saved or exported): Diminishing Musharakah ownership after 5, 10 and 15 years.
   const ownershipYears = useMemo(() => ownershipAtMonths(ownership, OWNERSHIP_YEAR_MONTHS), [ownership]);
   const ownershipYearsText = ownershipYears
@@ -205,6 +223,7 @@ export default function IslamicMortgageCalculator() {
   const compareNote = [
     usedMethod === "level" ? MORTGAGE_LEVEL_SCREEN.compareNote : "",
     floating ? FLOAT.compareNote(rateText(yearOneRate / 100)) : "",
+    payoffOn ? PAYOFF.compareNote : "",
   ].filter(Boolean).join(" ") || undefined;
   const inputs = useMemo(
     () => ({
@@ -223,15 +242,17 @@ export default function IslamicMortgageCalculator() {
           ...(floorNumber !== null ? { floorPercent: floorNumber } : {}),
         }
         : {}),
+      // Phase 144B: saved only when early payoff is used.
+      ...(payoffOn ? { payoffMonth } : {}),
     }),
-    [price, downPercent, rate, years, type, usedMethod, floating, kibor, marginNumber, capNumber, floorNumber],
+    [price, downPercent, rate, years, type, usedMethod, floating, kibor, marginNumber, capNumber, floorNumber, payoffOn, payoffMonth],
   );
   // Phase 143C: a Level deal's saved results are rounded to whole cents, so a running total such
   // as 180903.6199999999 is saved as 180903.62. Every saved result key the same way (the schedule
   // rows are already whole cents, so rounding them changes nothing). Equal unit purchase and
   // Murabaha are saved exactly as before.
   // Phase 144A: floating-rent deals (Equal or Level) are saved in whole cents the same way.
-  const results = useMemo(
+  const baseResults = useMemo(
     () => (usedMethod === "level" || floating
       ? {
         monthlyPayment: toCents(monthlyPayment),
@@ -244,6 +265,18 @@ export default function IslamicMortgageCalculator() {
       : { monthlyPayment, totalProfit, totalPaid, amortizationSchedule: schedule }),
     [usedMethod, floating, monthlyPayment, totalProfit, totalPaid, schedule],
   );
+  // Phase 144B: saved only when early payoff is used, in whole cents. Murabaha saves the remaining
+  // amount only (its price is fixed, so there is no saving figure).
+  const payoffResults = useMemo(
+    () => (payoff && !payoff.ended
+      ? {
+        payoffAmount: toCents(payoff.payoffAmount),
+        ...(payoff.saving !== null ? { payoffSaving: toCents(payoff.saving) } : {}),
+      }
+      : {}),
+    [payoff],
+  );
+  const results = useMemo(() => ({ ...baseResults, ...payoffResults }), [baseResults, payoffResults]);
 
   function getReportData(): ReportData | null {
     if (!valid) return null;
@@ -391,6 +424,22 @@ export default function IslamicMortgageCalculator() {
             ) : null}
           </div>
         ) : null}
+        <div className="mortgage-payoff-toggle">
+          <button
+            type="button"
+            aria-pressed={payoffOn}
+            className={payoffOn ? "is-on" : undefined}
+            disabled={freeLimitReached}
+            onClick={() => setPayoffOn(!payoffOn)}
+          >
+            {PAYOFF.toggle}
+          </button>
+        </div>
+        {payoffOn ? (
+          <label className="mortgage-payoff-field">{PAYOFF.field}
+            <input type="number" min="1" step="1" value={payoffMonthText} disabled={freeLimitReached} onChange={(event) => setPayoffMonthText(event.target.value)} />
+          </label>
+        ) : null}
         <button className="go" type="submit" disabled={!valid || freeLimitReached}>Save Calculation</button>
       </form>
 
@@ -465,7 +514,11 @@ export default function IslamicMortgageCalculator() {
                 </div>
               </section>
               {rentRows.length ? <MortgageRateByYear rows={rentRows} /> : null}
+              {payoff ? <MortgagePayoff type={type} payoff={payoff} nothingFinanced={!(financed > 0)} /> : null}
               {ownership.length ? <MortgageOwnership points={ownership} /> : null}
+              {ownership.length && payoff && !payoff.ended
+                ? <p className="calculator-assumption mortgage-payoff-ownership-note">{PAYOFF.ownership(payoff.month)}</p>
+                : null}
               <p className="calculator-assumption home-finance-type-note">{HOME_FINANCE_SCREEN.notes[type]}</p>
               {usedMethod === "level" ? <p className="calculator-assumption home-finance-level-note">{MORTGAGE_LEVEL_SCREEN.note}</p> : null}
               {floating ? <p className="calculator-assumption mortgage-floating-note">{FLOAT.note}</p> : null}
@@ -490,7 +543,8 @@ export default function IslamicMortgageCalculator() {
           dealType="Islamic Mortgage"
           vaultDealCount={vaultDeals.length}
           inputs={inputs}
-          results={{ ...results, totalProfit: results.totalProfit, totalProfitOrRent: results.totalProfit, yield: rate }}
+          // Phase 144B: the payoff results go after the earlier keys, so the Vault card shows the same four items.
+          results={{ ...baseResults, totalProfit: baseResults.totalProfit, totalProfitOrRent: baseResults.totalProfit, yield: rate, ...payoffResults }}
         />
       ) : null}
     </div>

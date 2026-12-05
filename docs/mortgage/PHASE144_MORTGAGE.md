@@ -1,6 +1,6 @@
 # Phase 144: Islamic Mortgage floating rent, early payoff and extra payments
 
-Page: `/calculators/islamic-mortgage`. **144A (floating rent) is built.** 144B (early payoff) and 144C (extra payments) are not built yet.
+Page: `/calculators/islamic-mortgage`. **144A (floating rent) and 144B (early payoff) are built.** 144C (extra payments) is not built yet.
 
 ## What changed (144A): floating rent
 
@@ -76,3 +76,62 @@ Checked outside the app two ways (floating point in JavaScript, exact fractions 
 - The Vault, its exports, the Compare page (which leaves out the KIBOR list, as it does any list) and share links work with floating deals.
 
 Code: `RentBasis`, `yearlyRentRates`, `kiborByYear`, `floatingInputErrors`, `homeFinanceFloatingSchedule`, `compareAllFloating` and `rentRateRows` in `frontend/src/lib/homeFinance.ts` (added; no existing function changed), `MORTGAGE_FLOATING_SCREEN` in `frontend/src/lib/glossary.ts`, `frontend/src/components/MortgageRateByYear.tsx`, the floating rows and PDF-only table in `islamicMortgageReport` (`frontend/src/lib/calculatorReports.ts`), the toggle and inputs in `frontend/src/calculators/IslamicMortgageCalculator.tsx`, and the `mortgage-floating-*` classes in `frontend/src/site.css`. Tests: `frontend/src/__tests__/homeFinance/mortgageFloating.test.tsx`, `frontend/src/__tests__/account/mortgageFloatingFreePlan.test.tsx` and `frontend/src/__tests__/shareLinks/sharedFloatingMortgage.test.tsx`.
+
+## What changed (144B): early payoff
+
+An **Early payoff** toggle (off by default) for all three finance types, with the field **Early payoff month**. Off, the page, its saved deals and its exports are exactly as before. The schedule, the cards, the rate cards and every other section stay unchanged with payoff on: the payoff is shown in its own section.
+
+### The rule and the messages
+
+The payoff month is a whole number from 1 to the term's last month - 1 (1 to 299 for 25 years, 1 to 11 for 1 year). The message joins the existing list: while it shows, no results are shown and Save and Export stay off.
+
+| Case | Message |
+|---|---|
+| Blank | Enter the month you would pay off (1 to 299). |
+| Not a whole number, below 1, or after month n - 1 (also when the tenure is shortened past it) | The payoff month must be a whole number from 1 to 299. |
+
+On the free plan the toggle and the field work before the one free calculation and are disabled once the limit is reached.
+
+### The maths
+
+The customer pays month X's normal payment, then pays off at the end of month X. It reads the finished schedule's rows, so it works the same with fixed or floating rent and with Equal unit purchase or Level (and, later, with a schedule that has extra payments).
+
+- **Ijara and Diminishing Musharakah**: payoff amount = the bank's remaining share after month X. **Rent saved** = the rent the schedule would charge in months X+1 to the end, compared with the same deal (same rent basis and method) kept to the end; it equals the full-term total paid minus the total paid with payoff. Total paid with payoff = down payment + payments of months 1 to X + payoff amount.
+- **Murabaha**: remaining amount = every instalment still to come = cost portion (the cost still owed) + profit portion. There is no saving figure; the note says: "In Murabaha the sale price is fixed. Any discount (ibra) for paying early is at the bank's choice and is not included here."
+- A 100% down payment shows 0.00 with "Nothing is financed."
+
+### What it shows
+
+- An **Early payoff** section: "Paying off at the end of month X, after that month's payment, compared with keeping the same deal to the end." Then, for Ijara and Diminishing Musharakah: **Payoff amount at month X**, **Rent saved**, **Paid up to month X** and **Total paid with payoff** (incl. down payment). For Murabaha: **Remaining amount at month X**, **Cost portion**, **Profit portion** and the note.
+- Diminishing Musharakah's ownership section gets the line "With early payoff at month X you own 100% of the home from month X."
+- **Compare all** gets the line "Early payoff and extra payments are not included here."; its table is unchanged.
+
+### Checked values
+
+Checked outside the app two ways (floating point in JavaScript, exact fractions in Python; every value the same to the cent), and the app's code gives the same numbers. In every Ijara and Diminishing Musharakah case, rent saved = full-term total paid - total paid with payoff.
+
+| Inputs | Payoff amount | Rent saved | Paid up to month X | Total paid with payoff | Kept to the end |
+|---|---|---|---|---|---|
+| Defaults (300,000, 20% down, 5%, 25 years), Equal, month 60 | 192,000.00 | 96,400.00 | 102,100.00 | 354,100.00 | 450,500.00 |
+| Defaults, Equal, month 120 | 144,000.00 | 54,300.00 | 192,200.00 | 396,200.00 | 450,500.00 |
+| Defaults, Equal, month 299 | 800.00 | 3.33 | 389,696.67 | 450,496.67 | 450,500.00 |
+| Defaults, Level, month 60 | 212,592.16 | 124,130.26 | 84,181.20 | 356,773.36 | 480,903.62 |
+| Defaults, rising KIBOR (3.0 + 0.5 a year, margin 1.5), Equal, month 120 | 144,000.00 | 127,740.00 | 221,910.00 | 425,910.00 | 553,650.00 |
+| Defaults, rising KIBOR, Level, month 120 | 187,569.07 | 217,597.49 | 194,979.00 | 442,548.07 | 660,145.56 |
+| 0% rate, Equal, month 60 | 192,000.00 | 0.00 | 48,000.00 | 300,000.00 | 300,000.00 |
+| 100% down payment, month 60 | 0.00 | 0.00 | 0.00 | 300,000.00 | 300,000.00 |
+| 50,000, 10% down, 3%, 1 year, Level, month 6 | 22,668.50 | 198.75 | 22,867.32 | 50,535.82 | 50,734.57 |
+| 1,000,000,000,000, 0% down, 50%, 1 year, Level, month 6 | 560,928,694,733.41 | 84,582,016,500.48 | 645,510,711,233.88 | 1,206,439,405,967.29 | 1,291,021,422,467.77 |
+
+| Murabaha | Remaining amount | Cost portion | Profit portion | Total paid |
+|---|---|---|---|---|
+| Defaults, month 60 | 432,000.00 | 192,000.00 | 240,000.00 | 600,000.00 (unchanged) |
+| 50,000, 10% down, 3%, 1 year, month 6 | 23,175.00 | 22,500.00 | 675.00 | 51,350.00 (unchanged) |
+
+### Saved deals and exports
+
+- A deal saves the input `payoffMonth` **only when early payoff is used**, after every earlier key (including the 144A keys), and the results `payoffAmount` and `payoffSaving` (Murabaha: `payoffAmount` only), in whole cents, after every earlier result key, so the Vault card still shows the same four items. Deals without payoff, old deals and every other deal save exactly what they saved before.
+- The PDF, CSV and Excel of a payoff deal have one more input row, **Early payoff after month**, and two more result rows: **Payoff amount at month X** and **Rent saved by paying off early** (Murabaha: **Remaining amount at month X** and a **Note** row with the ibra text). Other deals export exactly as before.
+- The Vault, its exports, the Compare page and share links work with payoff deals.
+
+Code: `PayoffRow`, `EarlyPayoff`, `earlyPayoff` and `payoffInputErrors` in `frontend/src/lib/homeFinance.ts` (added; no existing function changed), `MORTGAGE_PAYOFF_SCREEN` in `frontend/src/lib/glossary.ts`, `frontend/src/components/MortgagePayoff.tsx`, the payoff rows in `islamicMortgageReport` (`frontend/src/lib/calculatorReports.ts`), the toggle, field and results in `frontend/src/calculators/IslamicMortgageCalculator.tsx`, and the `mortgage-payoff-*` classes in `frontend/src/site.css`. Tests: `frontend/src/__tests__/homeFinance/mortgagePayoff.test.tsx`, `frontend/src/__tests__/account/mortgagePayoffFreePlan.test.tsx` and `frontend/src/__tests__/shareLinks/sharedPayoffMortgage.test.tsx`.

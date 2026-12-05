@@ -11,7 +11,7 @@
  * rent on the original financed amount every month.
  */
 
-import { MORTGAGE_FLOATING_SCREEN, MORTGAGE_LIVE_SCREEN } from "./glossary";
+import { MORTGAGE_FLOATING_SCREEN, MORTGAGE_LIVE_SCREEN, MORTGAGE_PAYOFF_SCREEN } from "./glossary";
 
 export type HomeFinanceType = "Murabaha" | "Diminishing Musharakah" | "Ijara";
 
@@ -545,4 +545,81 @@ export function rentRateRows(
     const payment = payments[index * 12];
     return { year: index + 1, kibor: value, margin, rate: rates[index], limit, firstPayment: Number.isFinite(payment) ? payment : null };
   });
+}
+
+// ---------------------------------------------------------------------------
+// Phase 144B: early payoff, for all three finance types. It reads a finished schedule's rows
+// (fixed or floating rent, Equal unit purchase or Level), so it works on any schedule.
+// ---------------------------------------------------------------------------
+
+/** What earlyPayoff reads from each schedule row (HomeFinanceRow has these fields). */
+export type PayoffRow = { payment: number; rent: number; balance: number };
+
+export type EarlyPayoff = {
+  /** The payoff month X: paid off at the end of month X, after that month's normal payment. */
+  month: number;
+  /** True when the schedule ends at or before month X (nothing is left to pay off). */
+  ended: boolean;
+  /** The schedule's last month. */
+  endMonth: number;
+  /**
+   * Ijara and Diminishing Musharakah: the bank's remaining share after month X.
+   * Murabaha: the remaining amount (every instalment still to come: cost portion + profit portion).
+   */
+  payoffAmount: number;
+  /** Ijara and Diminishing Musharakah: the rent of months X+1 to the end. Murabaha: null (the price is fixed). */
+  saving: number | null;
+  /** The cost (Murabaha) or the bank's share still owed after month X. */
+  costPortion: number;
+  /** The profit (Murabaha) or rent of months X+1 to the end. */
+  profitPortion: number;
+  /** The payments of months 1 to X. */
+  paidToMonth: number;
+  /** The down payment + the payments of months 1 to X + the payoff amount. */
+  totalWithPayoff: number;
+};
+
+/**
+ * Paying off at the end of month X, compared with the same deal kept to the end: the rent saved
+ * is the rent the schedule would charge in months X+1 to the end, which equals the total paid
+ * kept to the end minus the total paid with payoff. Returns null when there are no rows or X is
+ * not a whole number of 1 or more.
+ */
+export function earlyPayoff(rows: PayoffRow[], month: number, type: HomeFinanceType, downAmount: number): EarlyPayoff | null {
+  if (!rows.length || !Number.isInteger(month) || month < 1) return null;
+  const down = Number.isFinite(downAmount) ? Math.max(0, downAmount) : 0;
+  const sum = (list: PayoffRow[], key: "payment" | "rent") => list.reduce((total, row) => total + (Number.isFinite(row[key]) ? row[key] : 0), 0);
+  const endMonth = rows.length;
+  const ended = month >= endMonth;
+  const done = rows.slice(0, Math.min(month, endMonth));
+  const left = ended ? [] : rows.slice(month);
+  const paidToMonth = sum(done, "payment");
+  const costPortion = ended ? 0 : Math.max(0, rows[month - 1].balance);
+  const profitPortion = sum(left, "rent");
+  const payoffAmount = type === "Murabaha" ? sum(left, "payment") : costPortion;
+  return {
+    month,
+    ended,
+    endMonth,
+    payoffAmount,
+    saving: type === "Murabaha" ? null : profitPortion,
+    costPortion,
+    profitPortion,
+    paidToMonth,
+    totalWithPayoff: down + paidToMonth + payoffAmount,
+  };
+}
+
+/**
+ * The payoff month's rule: a whole number from 1 to the term's last month - 1. One message, or []
+ * when it is usable or the term itself is not usable (the tenure message covers that).
+ */
+export function payoffInputErrors(text: string, years: number): string[] {
+  if (!Number.isInteger(years) || years < 1 || years > 40) return [];
+  const last = years * 12 - 1;
+  const words = MORTGAGE_PAYOFF_SCREEN.errors;
+  if (text.trim() === "") return [words.blank(last)];
+  const month = Number(text);
+  if (!Number.isInteger(month) || month < 1 || month > last) return [words.range(last)];
+  return [];
 }
