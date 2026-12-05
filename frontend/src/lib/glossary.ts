@@ -411,6 +411,59 @@ export const MORTGAGE_EXTRA_SCREEN = {
   },
 } as const;
 
+/**
+ * Phase 145A: "Takaful" for Murabaha (and deals with no type); "Takaful (as entered)" for Ijara and
+ * Diminishing Musharakah, where who bears the Takaful depends on the contract.
+ */
+export function takafulName(type: string | null): string {
+  return type === "Ijara" || type === "Diminishing Musharakah" ? "Takaful (as entered)" : "Takaful";
+}
+
+/**
+ * Phase 145A: costs and total cost of ownership on the Islamic Mortgage page (all three finance
+ * types). The export rows are used only for deals saved with costs.
+ */
+export const MORTGAGE_COSTS_SCREEN = {
+  toggle: "Costs",
+  fields: {
+    takaful: (type: string | null) => `${takafulName(type)} per year (% of property price)`,
+    processingFee: "Processing fee",
+    registrationFee: "Registration and stamp duty",
+    otherUpfrontCosts: "Other upfront costs",
+  },
+  hint: "All optional. Takaful is charged monthly for the months the finance runs.",
+  errors: {
+    none: "Enter at least one cost, or turn Costs off.",
+    takaful: "Takaful must be from 0% to 100% of the property price a year.",
+    money: (name: string) => `${name} must be from 0 to 1,000,000,000,000.`,
+  },
+  eyebrow: "COSTS",
+  title: "Total cost of ownership",
+  intro: "Total paid plus the costs you entered.",
+  upfront: { label: "Upfront costs", note: "processing fee + registration and stamp duty + other upfront costs" },
+  takafulTotal: (type: string | null) => `${takafulName(type)} over the term`,
+  takafulNote: (yearly: string, months: number) => (months > 0 ? `${yearly} a year for ${months} months` : "nothing is financed"),
+  totalCost: { label: "Total cost of ownership", note: "total paid + upfront costs + Takaful" },
+  totalCostWithPayoff: {
+    label: "Total cost of ownership with payoff",
+    note: (month: number) => `total paid with payoff + upfront costs + Takaful for ${month} months`,
+  },
+  note: "For illustration only, not financial advice. Check all costs and terms with your bank.",
+  /** Replaces the page's last line when costs are used (it otherwise says fees are excluded). */
+  assumption:
+    "Illustrative estimate, not a bank quote. Only the costs you entered are included; taxes, other fees, residual value, and contract-specific terms are excluded.",
+  exportRows: {
+    takaful: (type: string | null) => `${takafulName(type)} per year (% of property price)`,
+    processingFee: "Processing fee",
+    registrationFee: "Registration and stamp duty",
+    otherUpfrontCosts: "Other upfront costs",
+    upfront: "Upfront costs",
+    takafulTotal: (type: string | null) => `${takafulName(type)} over the term`,
+    totalCost: "Total cost of ownership",
+    totalCostWithPayoff: (month: number) => `Total cost of ownership with payoff at month ${month}`,
+  },
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;

@@ -3652,3 +3652,88 @@ a {
 .cashflow-table .mortgage-extra-col {
   color: var(--site-green);
 }
+
+/* Phase 145A: costs and total cost of ownership on the Islamic Mortgage page. */
+.mortgage-costs-toggle {
+  display: flex;
+  min-width: 0;
+}
+
+.mortgage-costs-inputs {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mortgage-costs-hint {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
+
+.mortgage-costs-toggle button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-costs-toggle button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-costs-toggle button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mortgage-costs-toggle button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-costs-section {
+  margin-top: 18px;
+  padding: 21px;
+}
+
+.mortgage-costs-intro {
+  margin: 0 0 12px;
+  color: var(--site-muted);
+}
+
+.mortgage-costs-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.mortgage-costs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--site-line);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.mortgage-costs-card strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mortgage-costs-card small {
+  color: var(--site-muted);
+}
+
+.mortgage-costs-note {
+  margin: 12px 0 0;
+}

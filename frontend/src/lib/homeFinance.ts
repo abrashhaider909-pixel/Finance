@@ -11,7 +11,7 @@
  * rent on the original financed amount every month.
  */
 
-import { MORTGAGE_EXTRA_SCREEN, MORTGAGE_FLOATING_SCREEN, MORTGAGE_LIVE_SCREEN, MORTGAGE_PAYOFF_SCREEN } from "./glossary";
+import { MORTGAGE_COSTS_SCREEN, MORTGAGE_EXTRA_SCREEN, MORTGAGE_FLOATING_SCREEN, MORTGAGE_LIVE_SCREEN, MORTGAGE_PAYOFF_SCREEN } from "./glossary";
 
 export type HomeFinanceType = "Murabaha" | "Diminishing Musharakah" | "Ijara";
 
@@ -779,4 +779,93 @@ export function homeFinanceExtrasSchedule(
     }
   }
   return rows;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 145A: costs and total cost of ownership, for all three finance types. Every cost is
+// optional and typed by the user; nothing is looked up. Worked in whole cents.
+//
+// For a scholar's review (kept out of the app's text on purpose):
+// - In Ijara the bank, as owner, normally bears the Takaful on the property; here any Takaful the
+//   customer types is shown as a cost to them, labelled "Takaful (as entered)" for Ijara and
+//   Diminishing Musharakah.
+// - Takaful is taken as a percent of the whole property price, not only the bank's share.
+// - The processing fee is a typed amount, never a percent of the amount financed.
+// - "Total cost of ownership" is the label for every type, including Ijara, where the customer
+//   owns the home only at the end.
+// ---------------------------------------------------------------------------
+
+/** The largest amount each money cost field takes, so every sum in cents stays exact. */
+export const COSTS_MONEY_MAX = 1e12;
+
+/** The typed costs (null or blank: none). Takaful is a percent of the property price per year. */
+export type CostInputs = {
+  takafulPercent: number | null;
+  processingFee: number | null;
+  registrationFee: number | null;
+  otherUpfrontCosts: number | null;
+};
+
+export type OwnershipCosts = {
+  /** Processing fee + registration and stamp duty + other upfront costs (each to the cent). */
+  upfront: number;
+  /** The property price x the Takaful percent, to the cent. */
+  yearlyTakaful: number;
+  /** The months Takaful is charged: the months the finance runs, or 0 when nothing is financed. */
+  takafulMonths: number;
+  /** The yearly Takaful x months / 12, to the cent. */
+  takaful: number;
+};
+
+const costCents = (value: number | null | undefined) => (typeof value === "number" && Number.isFinite(value) ? Math.round(value * 100) : 0);
+
+/**
+ * The upfront costs and the Takaful for the months the finance runs (`months`: the schedule's
+ * length, or the payoff month for the total with payoff). Takaful is charged monthly, so it stops
+ * when the finance ends; nothing financed means no Takaful.
+ */
+export function ownershipCosts(price: number, financed: number, months: number, inputs: CostInputs): OwnershipCosts {
+  const upfrontCents = costCents(inputs.processingFee) + costCents(inputs.registrationFee) + costCents(inputs.otherUpfrontCosts);
+  const percent = typeof inputs.takafulPercent === "number" && Number.isFinite(inputs.takafulPercent) ? inputs.takafulPercent : 0;
+  // price x percent / 100, in cents: price x percent.
+  const yearlyCents = Number.isFinite(price) && price > 0 ? Math.round(price * percent) : 0;
+  const takafulMonths = Number.isFinite(financed) && financed > 0 && Number.isInteger(months) && months > 0 ? months : 0;
+  return {
+    upfront: upfrontCents / 100,
+    yearlyTakaful: yearlyCents / 100,
+    takafulMonths,
+    takaful: Math.round(yearlyCents * takafulMonths / 12) / 100,
+  };
+}
+
+/** Total paid (to the cent) + upfront costs + Takaful, in whole cents. */
+export function totalCostOfOwnership(totalPaid: number, costs: OwnershipCosts): number {
+  return (Math.round(totalPaid * 100) + costCents(costs.upfront) + costCents(costs.takaful)) / 100;
+}
+
+export type CostInputText = { takafulPercent: string; processingFee: string; registrationFee: string; otherUpfrontCosts: string };
+
+/**
+ * The cost rules, one message per broken rule, in form order; [] when all are usable. Each field
+ * is optional, but at least one must be typed while Costs is on.
+ */
+export function costInputErrors(text: CostInputText): string[] {
+  const words = MORTGAGE_COSTS_SCREEN.errors;
+  const blank = (value: string) => value.trim() === "";
+  if ([text.takafulPercent, text.processingFee, text.registrationFee, text.otherUpfrontCosts].every(blank)) return [words.none];
+  const errors: string[] = [];
+  const inRange = (value: string, max: number) => {
+    const number = Number(value);
+    return Number.isFinite(number) && number >= 0 && number <= max;
+  };
+  if (!blank(text.takafulPercent) && !inRange(text.takafulPercent, 100)) errors.push(words.takaful);
+  const money = [
+    [text.processingFee, MORTGAGE_COSTS_SCREEN.fields.processingFee],
+    [text.registrationFee, MORTGAGE_COSTS_SCREEN.fields.registrationFee],
+    [text.otherUpfrontCosts, MORTGAGE_COSTS_SCREEN.fields.otherUpfrontCosts],
+  ] as const;
+  for (const [value, name] of money) {
+    if (!blank(value) && !inRange(value, COSTS_MONEY_MAX)) errors.push(words.money(name));
+  }
+  return errors;
 }

@@ -7,6 +7,7 @@ import {
   IJARA,
   ISLAMIC_MORTGAGE,
   MUDARABA,
+  MORTGAGE_COSTS_SCREEN,
   MORTGAGE_FLOATING_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
   MORTGAGE_EXTRA_SCREEN,
@@ -218,6 +219,38 @@ function extraInputRows(inputs: Values): ReportField[] {
   ];
 }
 
+/** Phase 145A: true for a deal saved with costs (it saved a total cost of ownership). */
+function savedWithCosts(results: Values): boolean {
+  return typeof results.totalCostOfOwnership === "number" && Number.isFinite(results.totalCostOfOwnership);
+}
+
+/** Phase 145A: the cost input rows of a deal saved with costs (each only when saved). */
+function costInputRows(type: string | null, inputs: Values): ReportField[] {
+  const words = MORTGAGE_COSTS_SCREEN.exportRows;
+  const rows: Array<[string, string, ReportField["format"]]> = [
+    ["takafulPercent", words.takaful(type), "percent"],
+    ["processingFee", words.processingFee, "money"],
+    ["registrationFee", words.registrationFee, "money"],
+    ["otherUpfrontCosts", words.otherUpfrontCosts, "money"],
+  ];
+  return rows
+    .filter(([key]) => typeof inputs[key] === "number" && Number.isFinite(inputs[key]))
+    .map(([key, label, format]) => ({ label, value: inputs[key], format }));
+}
+
+/** Phase 145A: the cost result rows (the total with payoff only for a deal saved with an early payoff). */
+function costResultRows(type: string | null, payoffMonth: number | null, results: Values): ReportField[] {
+  const words = MORTGAGE_COSTS_SCREEN.exportRows;
+  return [
+    { label: words.upfront, value: results.upfrontCosts, format: "money" },
+    { label: words.takafulTotal(type), value: results.takafulTotal, format: "money" },
+    { label: words.totalCost, value: results.totalCostOfOwnership, format: "money" },
+    ...(payoffMonth !== null && typeof results.totalCostWithPayoff === "number"
+      ? [{ label: words.totalCostWithPayoff(payoffMonth), value: results.totalCostWithPayoff, format: "money" } as const]
+      : []),
+  ];
+}
+
 export function islamicMortgageReport(inputs: Values, results: Values): ReportData {
   const type = typeof inputs.type === "string" ? inputs.type : null;
   const oldMethod = type === "Ijara" && savedWithOldIjaraMethod(inputs, "profitRatePercent");
@@ -227,6 +260,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
   const payoffMonth = savedPayoffMonth(inputs, results);
   // Phase 144C: deals saved with extra payments only.
   const withExtras = savedWithExtras(inputs);
+  // Phase 145A: deals saved with costs only.
+  const withCosts = savedWithCosts(results);
   // Phase 141B: headings for the deal's type, the same as on the page.
   const columns = mortgageScheduleColumns(type);
   return {
@@ -248,6 +283,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
         : []),
       // Phase 144C: only deals saved with extra payments carry these rows.
       ...(withExtras ? extraInputRows(inputs) : []),
+      // Phase 145A: only deals saved with costs carry these rows.
+      ...(withCosts ? costInputRows(type, inputs) : []),
     ],
     results: [
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.monthlyPayment), value: results.monthlyPayment, format: "money" },
@@ -258,6 +295,7 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       ...(withExtras && typeof results.extraSaving === "number"
         ? [{ label: MORTGAGE_EXTRA_SCREEN.exportRows.rentSaved, value: results.extraSaving, format: "money" } as const]
         : []),
+      ...(withCosts ? costResultRows(type, payoffMonth, results) : []),
     ],
     tables: [
       {

@@ -12,10 +12,12 @@ import MortgageCompare from "../components/MortgageCompare";
 import MortgageRateByYear from "../components/MortgageRateByYear";
 import MortgagePayoff from "../components/MortgagePayoff";
 import MortgageExtra, { type ExtraSummary } from "../components/MortgageExtra";
+import MortgageCosts from "../components/MortgageCosts";
 import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
   MORTGAGE_COMPARE_SCREEN,
+  MORTGAGE_COSTS_SCREEN,
   MORTGAGE_EXTRA_SCREEN,
   MORTGAGE_FLOATING_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
@@ -30,6 +32,7 @@ import {
 import {
   compareAllFloating,
   compareAllFor,
+  costInputErrors,
   earlyPayoff,
   extraInputErrors,
   extraRequestedAt,
@@ -40,11 +43,14 @@ import {
   kiborByYear,
   mortgageInputErrors,
   ownershipAtMonths,
+  ownershipCosts,
   ownershipPath,
   payoffInputErrors,
   rateSummary,
   rentRateRows,
+  totalCostOfOwnership,
   yearlyRentRates,
+  type CostInputs,
   type ExtraMode,
   type ExtraPayments,
   type HomeFinanceType,
@@ -56,6 +62,9 @@ const F = ISLAMIC_MORTGAGE.fields;
 const FLOAT = MORTGAGE_FLOATING_SCREEN;
 const PAYOFF = MORTGAGE_PAYOFF_SCREEN;
 const EXTRA = MORTGAGE_EXTRA_SCREEN;
+const COSTS = MORTGAGE_COSTS_SCREEN;
+/** Phase 145A: a typed cost as a number, or null when blank. */
+const typedNumber = (text: string) => (text.trim() ? Number(text) : null);
 /** Phase 144A: the KIBOR fields for years 2 to 40 (the longest term). */
 const LATER_YEARS = 39;
 
@@ -130,6 +139,12 @@ export default function IslamicMortgageCalculator() {
   const [extraYearlyText, setExtraYearlyText] = useState("");
   const [extraMode, setExtraMode] = useState<ExtraMode>("term");
   const extrasUsed = extrasOn && type !== "Murabaha";
+  // Phase 145A: costs (all three finance types), off by default. Every field is optional.
+  const [costsOn, setCostsOn] = useState(false);
+  const [takafulText, setTakafulText] = useState("");
+  const [processingFeeText, setProcessingFeeText] = useState("");
+  const [registrationFeeText, setRegistrationFeeText] = useState("");
+  const [otherCostsText, setOtherCostsText] = useState("");
 
   const price = Number(propertyPrice);
   const downPercent = Number(downPaymentPercent);
@@ -166,6 +181,14 @@ export default function IslamicMortgageCalculator() {
   const extraOnce = extraOnceText.trim() ? Number(extraOnceText) : null;
   const extraOnceMonth = Number(extraOnceMonthText);
   const extraYearly = extraYearlyText.trim() ? Number(extraYearlyText) : null;
+  // Phase 145A: the cost values (checked by costInputErrors before they are used). Money to the cent.
+  const costErrors = costsOn
+    ? costInputErrors({ takafulPercent: takafulText, processingFee: processingFeeText, registrationFee: registrationFeeText, otherUpfrontCosts: otherCostsText })
+    : [];
+  const takafulPercent = typedNumber(takafulText);
+  const processingFee = typedNumber(processingFeeText);
+  const registrationFee = typedNumber(registrationFeeText);
+  const otherUpfrontCosts = typedNumber(otherCostsText);
   const financed = price * (1 - downPercent / 100);
   // Phase 143A: one message per broken rule. A blank down payment or rate is an error (it used to count as 0).
   // Phase 144A: with floating rent the profit rate field is not typed, so it is checked through the
@@ -180,6 +203,7 @@ export default function IslamicMortgageCalculator() {
     ...floatingErrors,
     ...payoffErrors,
     ...extraErrors,
+    ...costErrors,
   ];
   const valid =
     inputErrors.length === 0 &&
@@ -280,6 +304,25 @@ export default function IslamicMortgageCalculator() {
       cut: cutRow ? { month: cutRow.month, amount: cutRow.extra } : null,
     };
   }, [extras, extraRows, plainSchedule, years, regularPayments]);
+  // Phase 145A: costs and total cost of ownership, only when costs are used. Takaful runs for the
+  // months of the schedule (shorter with extra payments); with an early payoff, the total with the
+  // payoff counts Takaful up to the payoff month only.
+  const costsUsed = costsOn && valid;
+  const costValues = useMemo<CostInputs>(
+    () => ({ takafulPercent, processingFee, registrationFee, otherUpfrontCosts }),
+    [takafulPercent, processingFee, registrationFee, otherUpfrontCosts],
+  );
+  const costs = useMemo(
+    () => (costsUsed ? ownershipCosts(price, financed, schedule.length, costValues) : null),
+    [costsUsed, price, financed, schedule.length, costValues],
+  );
+  const totalCost = costs ? totalCostOfOwnership(totalPaid, costs) : null;
+  const payoffCost = useMemo(
+    () => (costs && payoff && !payoff.ended
+      ? { month: payoff.month, total: totalCostOfOwnership(payoff.totalWithPayoff, ownershipCosts(price, financed, payoff.month, costValues)) }
+      : null),
+    [costs, payoff, price, financed, costValues],
+  );
   // Phase 143A, screen only (never saved or exported): Diminishing Musharakah ownership after 5, 10 and 15 years.
   const ownershipYears = useMemo(() => ownershipAtMonths(ownership, OWNERSHIP_YEAR_MONTHS), [ownership]);
   const ownershipYearsText = ownershipYears
@@ -325,9 +368,18 @@ export default function IslamicMortgageCalculator() {
           extraMode,
         }
         : {}),
+      // Phase 145A: saved only when costs are used, each only when typed; money in whole cents.
+      ...(costsUsed
+        ? {
+          ...(takafulPercent !== null ? { takafulPercent } : {}),
+          ...(processingFee !== null ? { processingFee: toCents(processingFee) } : {}),
+          ...(registrationFee !== null ? { registrationFee: toCents(registrationFee) } : {}),
+          ...(otherUpfrontCosts !== null ? { otherUpfrontCosts: toCents(otherUpfrontCosts) } : {}),
+        }
+        : {}),
     }),
     [price, downPercent, rate, years, type, usedMethod, floating, kibor, marginNumber, capNumber, floorNumber, payoffOn, payoffMonth,
-      extrasUsed, extraOnce, extraOnceMonth, extraYearly, extraMode],
+      extrasUsed, extraOnce, extraOnceMonth, extraYearly, extraMode, costsUsed, takafulPercent, processingFee, registrationFee, otherUpfrontCosts],
   );
   // Phase 143C: a Level deal's saved results are rounded to whole cents, so a running total such
   // as 180903.6199999999 is saved as 180903.62. Every saved result key the same way (the schedule
@@ -364,9 +416,21 @@ export default function IslamicMortgageCalculator() {
     () => (extraSummary ? { extraSaving: toCents(extraSummary.saving) } : {}),
     [extraSummary],
   );
+  // Phase 145A: saved only when costs are used, after every earlier key, in whole cents.
+  const costResults = useMemo(
+    () => (costs && totalCost !== null
+      ? {
+        upfrontCosts: toCents(costs.upfront),
+        takafulTotal: toCents(costs.takaful),
+        totalCostOfOwnership: toCents(totalCost),
+        ...(payoffCost ? { totalCostWithPayoff: toCents(payoffCost.total) } : {}),
+      }
+      : {}),
+    [costs, totalCost, payoffCost],
+  );
   const results = useMemo(
-    () => ({ ...baseResults, ...payoffResults, ...extraResults }),
-    [baseResults, payoffResults, extraResults],
+    () => ({ ...baseResults, ...payoffResults, ...extraResults, ...costResults }),
+    [baseResults, payoffResults, extraResults, costResults],
   );
 
   function getReportData(): ReportData | null {
@@ -575,6 +639,34 @@ export default function IslamicMortgageCalculator() {
             </div>
           </div>
         ) : null}
+        <div className="mortgage-costs-toggle">
+          <button
+            type="button"
+            aria-pressed={costsOn}
+            className={costsOn ? "is-on" : undefined}
+            disabled={freeLimitReached}
+            onClick={() => setCostsOn(!costsOn)}
+          >
+            {COSTS.toggle}
+          </button>
+        </div>
+        {costsOn ? (
+          <div className="mortgage-costs-inputs">
+            <label>{COSTS.fields.takaful(type)}
+              <input type="number" min="0" max="100" step="0.01" value={takafulText} disabled={freeLimitReached} onChange={(event) => setTakafulText(event.target.value)} />
+            </label>
+            <label>{COSTS.fields.processingFee}
+              <input type="number" min="0" step="0.01" value={processingFeeText} disabled={freeLimitReached} onChange={(event) => setProcessingFeeText(event.target.value)} />
+            </label>
+            <label>{COSTS.fields.registrationFee}
+              <input type="number" min="0" step="0.01" value={registrationFeeText} disabled={freeLimitReached} onChange={(event) => setRegistrationFeeText(event.target.value)} />
+            </label>
+            <label>{COSTS.fields.otherUpfrontCosts}
+              <input type="number" min="0" step="0.01" value={otherCostsText} disabled={freeLimitReached} onChange={(event) => setOtherCostsText(event.target.value)} />
+            </label>
+            <small className="mortgage-costs-hint">{COSTS.hint}</small>
+          </div>
+        ) : null}
         <button className="go" type="submit" disabled={!valid || freeLimitReached}>Save Calculation</button>
       </form>
 
@@ -626,6 +718,7 @@ export default function IslamicMortgageCalculator() {
               </section>
               <p className="calculator-assumption home-finance-rate-note">{MORTGAGE_RATES_SCREEN.rateNote}</p>
               {floating ? <p className="calculator-assumption mortgage-floating-rate-note">{FLOAT.rateNote}</p> : null}
+              {costs && totalCost !== null ? <MortgageCosts type={type} costs={costs} totalCost={totalCost} withPayoff={payoffCost} /> : null}
               <section className="panel mortgage-schedule-section">
                 <div className="mortgage-schedule-heading">
                   <div><p className="eyebrow">PAYMENT PLAN</p><h2>{mortgageScheduleTitle(type)}</h2></div>
@@ -669,7 +762,9 @@ export default function IslamicMortgageCalculator() {
             </>
           )}
           <p className="calculator-assumption">
-            Illustrative estimate, not a bank quote. Fees, taxes, insurance, residual value, and contract-specific terms are excluded.
+            {costsUsed
+              ? COSTS.assumption
+              : "Illustrative estimate, not a bank quote. Fees, taxes, insurance, residual value, and contract-specific terms are excluded."}
           </p>
         </>
       )}
@@ -687,8 +782,8 @@ export default function IslamicMortgageCalculator() {
           dealType="Islamic Mortgage"
           vaultDealCount={vaultDeals.length}
           inputs={inputs}
-          // Phase 144B and 144C: the payoff and extra results go after the earlier keys, so the Vault card shows the same four items.
-          results={{ ...baseResults, totalProfit: baseResults.totalProfit, totalProfitOrRent: baseResults.totalProfit, yield: rate, ...payoffResults, ...extraResults }}
+          // Phase 144B, 144C and 145A: the payoff, extra and cost results go after the earlier keys, so the Vault card shows the same four items.
+          results={{ ...baseResults, totalProfit: baseResults.totalProfit, totalProfitOrRent: baseResults.totalProfit, yield: rate, ...payoffResults, ...extraResults, ...costResults }}
         />
       ) : null}
     </div>
