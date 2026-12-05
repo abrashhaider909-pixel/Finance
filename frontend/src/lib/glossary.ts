@@ -285,6 +285,56 @@ export const MORTGAGE_LEVEL_SCREEN = {
   exportRow: { label: "Payment method", value: "Level monthly payment" },
 } as const;
 
+/**
+ * Phase 144A: words for floating rent (KIBOR + margin) on the Islamic Mortgage page, Ijara and
+ * Diminishing Musharakah only. The export rows are used only for deals saved with floating rent.
+ */
+export const MORTGAGE_FLOATING_SCREEN = {
+  toggle: { label: "Rent basis", fixed: "Fixed rate", floating: "Floating (KIBOR + margin)" },
+  fields: {
+    startingKibor: "Starting KIBOR (%)",
+    margin: "Margin over KIBOR (%)",
+    cap: "Cap (%, optional)",
+    floor: "Floor (%, optional)",
+    year: (year: number) => `KIBOR year ${year} (%)`,
+  },
+  yearsTitle: "KIBOR by year",
+  yearsHint: "Year 1 is the starting KIBOR. Leave a year blank to use the year before.",
+  yearOne: "Starting KIBOR",
+  errors: {
+    startingKiborBlank: "Enter the starting KIBOR (0 or more).",
+    startingKiborRange: "The starting KIBOR must be 0% or more.",
+    marginBlank: "Enter a margin (0 for none).",
+    marginRange: "The margin must be 0% or more.",
+    capRange: "The cap must be 0% or more.",
+    floorRange: "The floor must be 0% or more.",
+    floorAboveCap: "The floor must not be above the cap.",
+    yearsRange: (years: number[]) => `KIBOR must be 0% or more in year ${years.join(", ")}.`,
+  },
+  profitRateNote: "With floating rent this shows the year-1 rate (KIBOR + margin).",
+  range: { label: "Rent rate range", note: "lowest to highest yearly rate" },
+  rateNote:
+    "With floating rent these two rates are an average over the whole term, worked out from the KIBOR values you typed. The rate used each year is in the Rent rate by year table.",
+  note:
+    "Floating rent: the rate for each year is KIBOR plus the margin, kept within the cap and floor if you set them. A new rate starts in month 13, 25 and so on, on the bank's remaining share.",
+  table: {
+    eyebrow: "FLOATING RENT",
+    title: "Rent rate by year",
+    columns: { year: "Year", kibor: "KIBOR", margin: "Margin", rate: "Rate used", limit: "Limit", payment: "First payment that year" },
+    cap: "cap",
+    floor: "floor",
+  },
+  compareNote: (yearOne: string) =>
+    `Ijara and Diminishing Musharakah use the floating rent here. Murabaha's price is fixed at the start, so it uses the year-1 rate (${yearOne}).`,
+  exportRows: {
+    basis: { label: "Rent basis", value: "Floating (KIBOR + margin)" },
+    margin: "Margin over KIBOR",
+    cap: "Cap",
+    floor: "Floor",
+    kibor: "KIBOR by year",
+  },
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;

@@ -11,7 +11,7 @@
  * rent on the original financed amount every month.
  */
 
-import { MORTGAGE_LIVE_SCREEN } from "./glossary";
+import { MORTGAGE_FLOATING_SCREEN, MORTGAGE_LIVE_SCREEN } from "./glossary";
 
 export type HomeFinanceType = "Murabaha" | "Diminishing Musharakah" | "Ijara";
 
@@ -344,4 +344,205 @@ export function compareAllFor(
     ...entry,
     lowest: Number.isFinite(entry.totalPaid) && entry.totalPaid - lowestPaid < 0.005,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Phase 144A: floating rent (KIBOR + margin) for Ijara and Diminishing Musharakah. Murabaha has a
+// fixed price, so it never floats. Every KIBOR value is typed by the user; nothing is fetched.
+// The functions above are unchanged; with the same rate every year these give exactly their
+// numbers.
+// ---------------------------------------------------------------------------
+
+/** "fixed": one profit rate (the default). "floating": KIBOR + margin, a rate for each year. */
+export type RentBasis = "fixed" | "floating";
+
+/**
+ * The rate used each year (percent): KIBOR + margin, rounded to 8 decimals (so 2.1 + 2.9 is
+ * exactly 5), then held at or under the cap and at or above the floor (each optional).
+ */
+export function yearlyRentRates(kibor: number[], margin: number, cap?: number | null, floor?: number | null): number[] {
+  return kibor.map((value) => {
+    let rate = Math.round((value + margin) * 1e8) / 1e8;
+    if (cap !== null && cap !== undefined && Number.isFinite(cap)) rate = Math.min(rate, cap);
+    if (floor !== null && floor !== undefined && Number.isFinite(floor)) rate = Math.max(rate, floor);
+    return rate;
+  });
+}
+
+/**
+ * KIBOR for each year of the term: year 1 is the starting KIBOR; a later year left blank uses
+ * the year before. `later` holds years 2, 3, ... as typed. Values that are not numbers give NaN
+ * (floatingInputErrors reports them).
+ */
+export function kiborByYear(starting: number, later: string[], years: number): number[] {
+  if (!Number.isInteger(years) || years < 1) return [];
+  const values = [starting];
+  for (let year = 2; year <= years; year += 1) {
+    const text = later[year - 2] ?? "";
+    values.push(text.trim() === "" ? values[year - 2] : Number(text));
+  }
+  return values;
+}
+
+export type FloatingInputText = {
+  startingKibor: string;
+  marginPercent: string;
+  capPercent: string;
+  floorPercent: string;
+  /** KIBOR for years 2, 3, ... of the term, as typed (blank uses the year before). */
+  laterKibor: string[];
+};
+
+/**
+ * One message for each broken floating-rent rule, in form order; [] when all are usable.
+ * A blank cap or floor is not used; a blank later year uses the year before.
+ */
+export function floatingInputErrors(text: FloatingInputText): string[] {
+  const words = MORTGAGE_FLOATING_SCREEN.errors;
+  const blank = (value: string) => value.trim() === "";
+  const negative = (value: string) => !Number.isFinite(Number(value)) || Number(value) < 0;
+  const errors: string[] = [];
+  if (blank(text.startingKibor)) errors.push(words.startingKiborBlank);
+  else if (negative(text.startingKibor)) errors.push(words.startingKiborRange);
+  if (blank(text.marginPercent)) errors.push(words.marginBlank);
+  else if (negative(text.marginPercent)) errors.push(words.marginRange);
+  const capUsable = !blank(text.capPercent) && !negative(text.capPercent);
+  const floorUsable = !blank(text.floorPercent) && !negative(text.floorPercent);
+  if (!blank(text.capPercent) && !capUsable) errors.push(words.capRange);
+  if (!blank(text.floorPercent) && !floorUsable) errors.push(words.floorRange);
+  if (capUsable && floorUsable && Number(text.floorPercent) > Number(text.capPercent)) errors.push(words.floorAboveCap);
+  const badYears = text.laterKibor
+    .map((value, index) => ({ value, year: index + 2 }))
+    .filter(({ value }) => !blank(value) && negative(value))
+    .map(({ year }) => year);
+  if (badYears.length) errors.push(words.yearsRange(badYears));
+  return errors;
+}
+
+/** The rate (percent) for a month of the term: year 1 is months 1-12, and so on. */
+function rateForMonth(rates: number[], month: number): number {
+  const index = Math.ceil(month / 12) - 1;
+  return rates[Math.min(index, rates.length - 1)];
+}
+
+/**
+ * The schedule with a rate for each year (Ijara and Diminishing Musharakah). A new rate starts in
+ * month 12k + 1, on the bank's remaining share after month 12k's payment.
+ * - "equal": the same steps as homeFinanceSchedule (an equal unit each month, rent on the
+ *   remaining share at that year's rate), so one rate every year gives exactly its rows.
+ * - "level": the same cent rule as homeFinanceLevelSchedule. The payment is worked out again,
+ *   over the months left, only at the start of a year whose rate differs from the year before
+ *   (so one rate every year gives exactly its rows). The last month buys the whole remaining share.
+ * Returns [] when there is no rate or the term is not usable.
+ */
+export function homeFinanceFloatingSchedule(financed: number, rates: number[], years: number, method: PaymentMethod): HomeFinanceRow[] {
+  const months = years * 12;
+  if (!Number.isInteger(months) || months < 1 || !rates.length || !rates.every((rate) => Number.isFinite(rate) && rate >= 0)) return [];
+  if (method !== "level") {
+    const unitPerMonth = financed / months;
+    let balance = financed;
+    return Array.from({ length: months }, (_, index) => {
+      const month = index + 1;
+      const rent = balance * rateForMonth(rates, month) / 100 / 12;
+      const unit = Math.min(unitPerMonth, balance);
+      balance = Math.max(0, balance - unit);
+      return { month, payment: unit + rent, unit, rent, balance };
+    });
+  }
+  let paymentCents = Math.round(levelMonthlyPayment(financed, rates[0], years) * 100);
+  let balanceCents = Number.isFinite(financed) && financed > 0 ? Math.round(financed * 100) : 0;
+  return Array.from({ length: months }, (_, index) => {
+    const month = index + 1;
+    const annual = rateForMonth(rates, month);
+    const r = annual / 12 / 100;
+    if (month > 1 && (month - 1) % 12 === 0 && annual !== rateForMonth(rates, month - 1) && balanceCents > 0) {
+      const left = months - month + 1;
+      paymentCents = Math.round(r === 0 ? balanceCents / left : balanceCents * r / (1 - (1 + r) ** -left));
+    }
+    const rentCents = balanceCents > 0 ? Math.round(balanceCents * r) : 0;
+    const unitCents = month === months
+      ? balanceCents
+      : Math.max(0, Math.min(paymentCents - rentCents, balanceCents));
+    balanceCents -= unitCents;
+    return {
+      month,
+      payment: (unitCents + rentCents) / 100,
+      unit: unitCents / 100,
+      rent: rentCents / 100,
+      balance: balanceCents / 100,
+    };
+  });
+}
+
+/**
+ * Compare all with floating rent: Ijara and Diminishing Musharakah use the yearly rates (and the
+ * payment method); Murabaha's price is fixed at the start, so it uses the year-1 rate. The lowest
+ * total paid is marked again. Returns [] when the inputs are not usable.
+ */
+export function compareAllFloating(
+  price: number,
+  downPercent: number,
+  rates: number[],
+  years: number,
+  method: PaymentMethod,
+): CompareEntry[] {
+  if (!rates.length || !rates.every((rate) => Number.isFinite(rate) && rate >= 0) || rates.length < years) return [];
+  const entries = compareAll(price, downPercent, rates[0], years);
+  if (!entries.length) return entries;
+  const downAmount = price * downPercent / 100;
+  const financed = price * (1 - downPercent / 100);
+  const floating = entries.map((entry) => {
+    if (entry.type === "Murabaha") return entry;
+    const rows = homeFinanceFloatingSchedule(financed, rates, years, method);
+    const rent = totalRent(rows);
+    return {
+      type: entry.type,
+      rows,
+      first: rows[0]?.payment ?? 0,
+      last: rows.at(-1)?.payment ?? 0,
+      totalRent: rent,
+      totalPaid: downAmount + financed + rent,
+      rates: rows.length ? rateSummary(financed, rows.map((row) => row.payment)) : null,
+      lowest: false,
+    };
+  });
+  const finite = floating.map(({ totalPaid }) => totalPaid).filter(Number.isFinite);
+  if (!finite.length) return floating.map((entry) => ({ ...entry, lowest: false }));
+  const lowestPaid = Math.min(...finite);
+  return floating.map((entry) => ({
+    ...entry,
+    lowest: Number.isFinite(entry.totalPaid) && entry.totalPaid - lowestPaid < 0.005,
+  }));
+}
+
+export type RentRateRow = {
+  year: number;
+  kibor: number;
+  margin: number;
+  /** The rate used that year (percent), after the cap and floor. */
+  rate: number;
+  /** "cap" or "floor" when that limit changed the rate; null otherwise. */
+  limit: "cap" | "floor" | null;
+  /** The first monthly payment of that year, or null when the schedule has no such month. */
+  firstPayment: number | null;
+};
+
+/**
+ * The Rent rate by year rows (screen table and PDF-only table): KIBOR, margin, the rate used and
+ * which limit, if any, changed it, with the first payment of each year read from the payments.
+ */
+export function rentRateRows(
+  kibor: number[],
+  margin: number,
+  cap: number | null | undefined,
+  floor: number | null | undefined,
+  payments: number[],
+): RentRateRow[] {
+  const rates = yearlyRentRates(kibor, margin, cap, floor);
+  return kibor.map((value, index) => {
+    const raw = Math.round((value + margin) * 1e8) / 1e8;
+    const limit = rates[index] !== raw ? (cap !== null && cap !== undefined && raw > cap ? "cap" : "floor") : null;
+    const payment = payments[index * 12];
+    return { year: index + 1, kibor: value, margin, rate: rates[index], limit, firstPayment: Number.isFinite(payment) ? payment : null };
+  });
 }

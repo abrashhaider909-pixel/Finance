@@ -1,4 +1,5 @@
-import type { ReportData, ReportField, ReportTable } from "./pdfReport";
+import { formatValue, type ReportData, type ReportField, type ReportTable } from "./pdfReport";
+import { rentRateRows } from "./homeFinance";
 import { LOCAL_HIJRI_DATES, bothDatesText, gregorianText, type LocalHijriDate } from "./hijri";
 import { RECIPIENT_CATEGORIES, paymentTotals, savedPayments } from "./zakatPayments";
 import { OTHER_ASSETS, SCHOOLS, hasNisabChoice, nisabBasis, zakatRate, type School } from "./zakat";
@@ -6,6 +7,7 @@ import {
   IJARA,
   ISLAMIC_MORTGAGE,
   MUDARABA,
+  MORTGAGE_FLOATING_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
   MURABAHA,
   MUSHARAKA,
@@ -134,9 +136,51 @@ export function ijaraReport(inputs: Values, results: Values): ReportData {
   };
 }
 
+/** Phase 144A: the saved KIBOR for each year of a floating-rent deal, or null when it is not one. */
+function savedFloatingKibor(inputs: Values): number[] | null {
+  const kibor = inputs.kiborByYear;
+  if (inputs.rentBasis !== "floating" || !Array.isArray(kibor) || !kibor.length) return null;
+  return kibor.every((value) => typeof value === "number" && Number.isFinite(value)) ? (kibor as number[]) : null;
+}
+
+/** Phase 144A: the input rows of a floating-rent deal (cap and floor only when saved). */
+function floatingInputRows(inputs: Values, kibor: number[]): ReportField[] {
+  const words = MORTGAGE_FLOATING_SCREEN.exportRows;
+  return [
+    { ...words.basis },
+    { label: words.margin, value: inputs.marginPercent, format: "percent" },
+    ...(typeof inputs.capPercent === "number" ? [{ label: words.cap, value: inputs.capPercent, format: "percent" } as const] : []),
+    ...(typeof inputs.floorPercent === "number" ? [{ label: words.floor, value: inputs.floorPercent, format: "percent" } as const] : []),
+    { label: words.kibor, value: kibor.map((value, index) => `${index + 1}: ${formatValue(value, "percent")}`).join(", "), format: "text" },
+  ];
+}
+
+/** Phase 144A: the PDF-only Rent rate by year table, read from the saved inputs and schedule. */
+function floatingRateTable(inputs: Values, kibor: number[], results: Values): ReportTable {
+  const words = MORTGAGE_FLOATING_SCREEN.table;
+  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  const payments = scheduleRows(results.amortizationSchedule).map((row) => (typeof row.payment === "number" ? row.payment : Number.NaN));
+  const rows = rentRateRows(kibor, number(inputs.marginPercent) ?? 0, number(inputs.capPercent), number(inputs.floorPercent), payments);
+  return {
+    title: words.title,
+    columns: [
+      { key: "year", label: words.columns.year, format: "number", decimals: 0 },
+      { key: "kibor", label: words.columns.kibor, format: "percent" },
+      { key: "margin", label: words.columns.margin, format: "percent" },
+      { key: "rate", label: words.columns.rate, format: "percent" },
+      { key: "limit", label: words.columns.limit },
+      { key: "firstPayment", label: words.columns.payment, format: "money" },
+    ],
+    rows: rows.map((row) => ({ ...row, limit: row.limit ? words[row.limit] : null })),
+    minRowsOnPage: 10,
+  };
+}
+
 export function islamicMortgageReport(inputs: Values, results: Values): ReportData {
   const type = typeof inputs.type === "string" ? inputs.type : null;
   const oldMethod = type === "Ijara" && savedWithOldIjaraMethod(inputs, "profitRatePercent");
+  // Phase 144A: floating-rent deals only.
+  const floatingKibor = savedFloatingKibor(inputs);
   // Phase 141B: headings for the deal's type, the same as on the page.
   const columns = mortgageScheduleColumns(type);
   return {
@@ -150,6 +194,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.type), value: type },
       // Phase 143B: only deals saved with the Level monthly payment carry this row.
       ...(inputs.paymentMethod === "level" ? [{ ...MORTGAGE_LEVEL_SCREEN.exportRow }] : []),
+      // Phase 144A: only deals saved with floating rent carry these rows.
+      ...(floatingKibor ? floatingInputRows(inputs, floatingKibor) : []),
     ],
     results: [
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.monthlyPayment), value: results.monthlyPayment, format: "money" },
@@ -171,6 +217,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
         minRowsOnPage: 10,
       },
     ],
+    // Phase 144A: printed in the PDF only, so the CSV and Excel keep one data table.
+    ...(floatingKibor ? { pdfOnlyTables: [floatingRateTable(inputs, floatingKibor, results)] } : {}),
     fileName: fileName("islamic-mortgage"),
   };
 }

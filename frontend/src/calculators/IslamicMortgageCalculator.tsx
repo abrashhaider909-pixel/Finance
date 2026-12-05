@@ -9,10 +9,12 @@ import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { islamicMortgageReport } from "../lib/calculatorReports";
 import MortgageOwnership from "../components/MortgageOwnership";
 import MortgageCompare from "../components/MortgageCompare";
+import MortgageRateByYear from "../components/MortgageRateByYear";
 import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
   MORTGAGE_COMPARE_SCREEN,
+  MORTGAGE_FLOATING_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
   MORTGAGE_LIVE_SCREEN,
   MORTGAGE_RATES_SCREEN,
@@ -22,17 +24,27 @@ import {
   mortgageTotalProfit,
 } from "../lib/glossary";
 import {
+  compareAllFloating,
   compareAllFor,
+  floatingInputErrors,
+  homeFinanceFloatingSchedule,
   homeFinanceScheduleFor,
+  kiborByYear,
   mortgageInputErrors,
   ownershipAtMonths,
   ownershipPath,
   rateSummary,
+  rentRateRows,
+  yearlyRentRates,
   type HomeFinanceType,
   type PaymentMethod,
+  type RentBasis,
 } from "../lib/homeFinance";
 
 const F = ISLAMIC_MORTGAGE.fields;
+const FLOAT = MORTGAGE_FLOATING_SCREEN;
+/** Phase 144A: the KIBOR fields for years 2 to 40 (the longest term). */
+const LATER_YEARS = 39;
 
 type FinanceType = HomeFinanceType;
 type PaymentRow = {
@@ -62,6 +74,13 @@ function buildSchedule(principal: number, annualRatePercent: number, years: numb
   }));
 }
 
+/** Phase 144A: the floating-rent schedule (Ijara and Diminishing Musharakah), with the same row keys. */
+function buildFloatingSchedule(principal: number, rates: number[], years: number, method: PaymentMethod): PaymentRow[] {
+  return homeFinanceFloatingSchedule(principal, rates, years, method).map(({ month, payment, unit, rent, balance }) => ({
+    month, payment, principal: unit, profit: rent, balance,
+  }));
+}
+
 export default function IslamicMortgageCalculator() {
   const { consumeFreeCalculation, freeCalculationsUsed, isFree } = useCalculatorAccess();
   const { deals: vaultDeals } = useVault();
@@ -78,14 +97,55 @@ export default function IslamicMortgageCalculator() {
   // selected (hidden and ignored there), so it comes back when switching back.
   const [method, setMethod] = useState<PaymentMethod>("equal");
   const usedMethod: PaymentMethod = type === "Murabaha" ? "equal" : method;
+  // Phase 144A: floating rent (KIBOR + margin), Ijara and Diminishing Musharakah only. The choice
+  // is kept while Murabaha is selected (hidden and ignored there). Every KIBOR value is typed.
+  const [rentBasis, setRentBasis] = useState<RentBasis>("fixed");
+  const [startingKibor, setStartingKibor] = useState("");
+  const [marginPercent, setMarginPercent] = useState("");
+  const [capPercent, setCapPercent] = useState("");
+  const [floorPercent, setFloorPercent] = useState("");
+  const [laterKibor, setLaterKibor] = useState<string[]>(() => Array.from({ length: LATER_YEARS }, () => ""));
+  const floating = rentBasis === "floating" && type !== "Murabaha";
 
   const price = Number(propertyPrice);
   const downPercent = Number(downPaymentPercent);
-  const rate = Number(profitRatePercent);
   const years = Number(tenureYears);
+  const yearsUsable = Number.isInteger(years) && years >= 1 && years <= 40;
+  const laterTyped = yearsUsable ? laterKibor.slice(0, years - 1) : [];
+  const floatingErrors = floating
+    ? floatingInputErrors({ startingKibor, marginPercent, capPercent, floorPercent, laterKibor: laterTyped })
+    : [];
+  const floatingReady = floating && floatingErrors.length === 0;
+  const capNumber = capPercent.trim() ? Number(capPercent) : null;
+  const floorNumber = floorPercent.trim() ? Number(floorPercent) : null;
+  const marginNumber = Number(marginPercent);
+  const startingNumber = startingKibor.trim() ? Number(startingKibor) : Number.NaN;
+  const yearOneRate = floatingReady ? yearlyRentRates([startingNumber], marginNumber, capNumber, floorNumber)[0] : Number.NaN;
+  // The typed later years as one string, so the yearly values are worked out again only when one changes.
+  const laterKey = laterTyped.join("|");
+  const kibor = useMemo(
+    () => (floatingReady && yearsUsable ? kiborByYear(startingNumber, laterKey.split("|"), years) : []),
+    [floatingReady, yearsUsable, startingNumber, laterKey, years],
+  );
+  const yearRates = useMemo(
+    () => yearlyRentRates(kibor, marginNumber, capNumber, floorNumber),
+    [kibor, marginNumber, capNumber, floorNumber],
+  );
+  // With floating rent the profit rate is the year-1 rate (shown in the disabled field and saved).
+  const rate = floating ? yearOneRate : Number(profitRatePercent);
   const financed = price * (1 - downPercent / 100);
   // Phase 143A: one message per broken rule. A blank down payment or rate is an error (it used to count as 0).
-  const inputErrors = mortgageInputErrors({ propertyPrice, downPaymentPercent, profitRatePercent, tenureYears });
+  // Phase 144A: with floating rent the profit rate field is not typed, so it is checked through the
+  // floating rules instead, whose messages follow.
+  const inputErrors = [
+    ...mortgageInputErrors({
+      propertyPrice,
+      downPaymentPercent,
+      profitRatePercent: floating ? (floatingReady ? String(yearOneRate) : "0") : profitRatePercent,
+      tenureYears,
+    }),
+    ...floatingErrors,
+  ];
   const valid =
     inputErrors.length === 0 &&
     Number.isFinite(price) && price > 0 &&
@@ -93,9 +153,22 @@ export default function IslamicMortgageCalculator() {
     Number.isFinite(rate) && rate >= 0 &&
     Number.isInteger(years) && years >= 1 && years <= 40;
   const schedule = useMemo(
-    () => valid ? buildSchedule(financed, rate, years, type, usedMethod) : [],
-    [financed, rate, years, type, usedMethod, valid],
+    () => (!valid ? [] : floating
+      ? buildFloatingSchedule(financed, yearRates, years, usedMethod)
+      : buildSchedule(financed, rate, years, type, usedMethod)),
+    [financed, rate, years, type, usedMethod, valid, floating, yearRates],
   );
+  // Phase 144A, screen only: the Rent rate by year rows and the Rent rate range card.
+  const rentRows = useMemo(
+    () => (floating && valid ? rentRateRows(kibor, marginNumber, capNumber, floorNumber, schedule.map((row) => row.payment)) : []),
+    [floating, valid, kibor, marginNumber, capNumber, floorNumber, schedule],
+  );
+  const rateRangeText = (() => {
+    if (!rentRows.length) return "";
+    const low = Math.min(...rentRows.map((row) => row.rate)) / 100;
+    const high = Math.max(...rentRows.map((row) => row.rate)) / 100;
+    return low === high ? rateText(low) : `${rateText(low)} to ${rateText(high)}`;
+  })();
   const totalProfit = schedule.reduce((sum, row) => sum + row.profit, 0);
   const totalPaid = price * downPercent / 100 + financed + totalProfit;
   const monthlyPayment = schedule[0]?.payment ?? 0;
@@ -123,9 +196,16 @@ export default function IslamicMortgageCalculator() {
     .join(" / ");
   // Phase 142B, screen only (never saved or exported): every finance type with the same inputs.
   const compared = useMemo(
-    () => (view === "compare" && valid ? compareAllFor(price, downPercent, rate, years, usedMethod) : []),
-    [view, valid, price, downPercent, rate, years, usedMethod],
+    () => (view !== "compare" || !valid ? []
+      : floating ? compareAllFloating(price, downPercent, yearRates, years, usedMethod)
+        : compareAllFor(price, downPercent, rate, years, usedMethod)),
+    [view, valid, price, downPercent, rate, years, usedMethod, floating, yearRates],
   );
+  // Phase 143B and 144A: the line(s) under the Compare all export note.
+  const compareNote = [
+    usedMethod === "level" ? MORTGAGE_LEVEL_SCREEN.compareNote : "",
+    floating ? FLOAT.compareNote(rateText(yearOneRate / 100)) : "",
+  ].filter(Boolean).join(" ") || undefined;
   const inputs = useMemo(
     () => ({
       propertyPrice: price, downPaymentPercent: downPercent, profitRatePercent: rate, tenureYears: years, type,
@@ -133,15 +213,26 @@ export default function IslamicMortgageCalculator() {
       ...(type === "Ijara" ? { rentOnRemaining: true } : {}),
       // Phase 143B: saved only for Level (Ijara and Diminishing Musharakah). No key means Equal unit purchase.
       ...(usedMethod === "level" ? { paymentMethod: "level" as const } : {}),
+      // Phase 144A: saved only for floating rent (Ijara and Diminishing Musharakah). No key means a fixed rate.
+      ...(floating
+        ? {
+          rentBasis: "floating" as const,
+          kiborByYear: kibor,
+          marginPercent: marginNumber,
+          ...(capNumber !== null ? { capPercent: capNumber } : {}),
+          ...(floorNumber !== null ? { floorPercent: floorNumber } : {}),
+        }
+        : {}),
     }),
-    [price, downPercent, rate, years, type, usedMethod],
+    [price, downPercent, rate, years, type, usedMethod, floating, kibor, marginNumber, capNumber, floorNumber],
   );
   // Phase 143C: a Level deal's saved results are rounded to whole cents, so a running total such
   // as 180903.6199999999 is saved as 180903.62. Every saved result key the same way (the schedule
   // rows are already whole cents, so rounding them changes nothing). Equal unit purchase and
   // Murabaha are saved exactly as before.
+  // Phase 144A: floating-rent deals (Equal or Level) are saved in whole cents the same way.
   const results = useMemo(
-    () => (usedMethod === "level"
+    () => (usedMethod === "level" || floating
       ? {
         monthlyPayment: toCents(monthlyPayment),
         totalProfit: toCents(totalProfit),
@@ -151,7 +242,7 @@ export default function IslamicMortgageCalculator() {
         })),
       }
       : { monthlyPayment, totalProfit, totalPaid, amortizationSchedule: schedule }),
-    [usedMethod, monthlyPayment, totalProfit, totalPaid, schedule],
+    [usedMethod, floating, monthlyPayment, totalProfit, totalPaid, schedule],
   );
 
   function getReportData(): ReportData | null {
@@ -194,8 +285,17 @@ export default function IslamicMortgageCalculator() {
           <input type="number" min="0" max="100" step="0.01" required value={downPaymentPercent} disabled={freeLimitReached} onChange={(event) => setDownPaymentPercent(event.target.value)} />
         </label>
         <label>{formLabel(F.profitRatePercent)}
-          <input type="number" min="0" step="0.01" required value={profitRatePercent} disabled={freeLimitReached} onChange={(event) => setProfitRatePercent(event.target.value)} />
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            required
+            value={floating ? (Number.isFinite(yearOneRate) ? String(yearOneRate) : "") : profitRatePercent}
+            disabled={freeLimitReached || floating}
+            onChange={(event) => setProfitRatePercent(event.target.value)}
+          />
         </label>
+        {floating ? <p className="mortgage-floating-rate-hint">{FLOAT.profitRateNote}</p> : null}
         <label>{formLabel(F.tenureYears)}
           <input type="number" min="1" max="40" step="1" required value={tenureYears} disabled={freeLimitReached} onChange={(event) => setTenureYears(event.target.value)} />
         </label>
@@ -225,6 +325,72 @@ export default function IslamicMortgageCalculator() {
             </div>
           </div>
         ) : null}
+        {type !== "Murabaha" ? (
+          <div className="mortgage-floating-toggle" role="group" aria-label={FLOAT.toggle.label}>
+            <span className="mortgage-floating-toggle-label">{FLOAT.toggle.label}</span>
+            <div className="mortgage-floating-toggle-buttons">
+              {(["fixed", "floating"] as const).map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  aria-pressed={rentBasis === choice}
+                  className={rentBasis === choice ? "is-on" : undefined}
+                  disabled={freeLimitReached}
+                  onClick={() => setRentBasis(choice)}
+                >
+                  {FLOAT.toggle[choice]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {floating ? (
+          <div className="mortgage-floating-inputs">
+            <label>{FLOAT.fields.startingKibor}
+              <input type="number" min="0" step="0.01" value={startingKibor} disabled={freeLimitReached} onChange={(event) => setStartingKibor(event.target.value)} />
+            </label>
+            <label>{FLOAT.fields.margin}
+              <input type="number" min="0" step="0.01" value={marginPercent} disabled={freeLimitReached} onChange={(event) => setMarginPercent(event.target.value)} />
+            </label>
+            <label>{FLOAT.fields.cap}
+              <input type="number" min="0" step="0.01" value={capPercent} disabled={freeLimitReached} onChange={(event) => setCapPercent(event.target.value)} />
+            </label>
+            <label>{FLOAT.fields.floor}
+              <input type="number" min="0" step="0.01" value={floorPercent} disabled={freeLimitReached} onChange={(event) => setFloorPercent(event.target.value)} />
+            </label>
+            {yearsUsable && years > 1 ? (
+              <div className="mortgage-floating-years" role="group" aria-label={FLOAT.yearsTitle}>
+                <span className="mortgage-floating-years-title">{FLOAT.yearsTitle}</span>
+                <small className="mortgage-floating-years-hint">{FLOAT.yearsHint}</small>
+                <div className="mortgage-floating-years-list">
+                  <p className="mortgage-floating-year-one">1: {FLOAT.yearOne}</p>
+                  {laterTyped.map((value, index) => {
+                    const year = index + 2;
+                    // The value a blank year uses: the year before, as worked out so far.
+                    const used = kiborByYear(startingNumber, laterTyped, year)[year - 2];
+                    return (
+                      <label key={year}>{FLOAT.fields.year(year)}
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={value}
+                          placeholder={Number.isFinite(used) ? String(used) : ""}
+                          disabled={freeLimitReached}
+                          onChange={(event) => {
+                            const next = [...laterKibor];
+                            next[index] = event.target.value;
+                            setLaterKibor(next);
+                          }}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         <button className="go" type="submit" disabled={!valid || freeLimitReached}>Save Calculation</button>
       </form>
 
@@ -244,7 +410,7 @@ export default function IslamicMortgageCalculator() {
               {MORTGAGE_COMPARE_SCREEN.toggle.compare}
             </button>
           </div>
-          {view === "compare" ? <MortgageCompare entries={compared} methodNote={usedMethod === "level" ? MORTGAGE_LEVEL_SCREEN.compareNote : undefined} /> : (
+          {view === "compare" ? <MortgageCompare entries={compared} methodNote={compareNote} /> : (
             <>
               <section className="special-calculator-summary" aria-label="Islamic mortgage calculation results">
                 <article className="panel special-calculator-metric"><span>{F.monthlyPayment.label}</span><strong>{money.format(monthlyPayment)}</strong></article>
@@ -268,8 +434,14 @@ export default function IslamicMortgageCalculator() {
                     <span>{MORTGAGE_LIVE_SCREEN.ownershipYears.label}</span><strong>{ownershipYearsText}</strong><small>{MORTGAGE_LIVE_SCREEN.ownershipYears.note}</small>
                   </article>
                 ) : null}
+                {rateRangeText ? (
+                  <article className="panel special-calculator-metric mortgage-floating-range">
+                    <span>{FLOAT.range.label}</span><strong>{rateRangeText}</strong><small>{FLOAT.range.note}</small>
+                  </article>
+                ) : null}
               </section>
               <p className="calculator-assumption home-finance-rate-note">{MORTGAGE_RATES_SCREEN.rateNote}</p>
+              {floating ? <p className="calculator-assumption mortgage-floating-rate-note">{FLOAT.rateNote}</p> : null}
               <section className="panel mortgage-schedule-section">
                 <div className="mortgage-schedule-heading">
                   <div><p className="eyebrow">PAYMENT PLAN</p><h2>{mortgageScheduleTitle(type)}</h2></div>
@@ -292,9 +464,11 @@ export default function IslamicMortgageCalculator() {
                   </table>
                 </div>
               </section>
+              {rentRows.length ? <MortgageRateByYear rows={rentRows} /> : null}
               {ownership.length ? <MortgageOwnership points={ownership} /> : null}
               <p className="calculator-assumption home-finance-type-note">{HOME_FINANCE_SCREEN.notes[type]}</p>
               {usedMethod === "level" ? <p className="calculator-assumption home-finance-level-note">{MORTGAGE_LEVEL_SCREEN.note}</p> : null}
+              {floating ? <p className="calculator-assumption mortgage-floating-note">{FLOAT.note}</p> : null}
             </>
           )}
           <p className="calculator-assumption">

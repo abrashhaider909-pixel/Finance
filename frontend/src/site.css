@@ -3357,3 +3357,122 @@ a {
   line-height: 1.5;
   text-align: center;
 }
+
+/* Phase 144A: floating rent (KIBOR + margin) on the Islamic Mortgage page. */
+.mortgage-floating-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mortgage-floating-toggle-label,
+.mortgage-floating-years-title {
+  font-weight: 700;
+}
+
+.mortgage-floating-toggle-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mortgage-floating-toggle button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-floating-toggle button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-floating-toggle button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mortgage-floating-toggle button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-floating-inputs {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mortgage-floating-rate-hint,
+.mortgage-floating-years-hint {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
+
+.mortgage-floating-years {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mortgage-floating-years-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.mortgage-floating-year-one {
+  margin: 0;
+  align-self: end;
+  color: var(--site-muted);
+}
+
+.mortgage-floating-section {
+  margin-top: 18px;
+  padding: 21px;
+}
+
+.mortgage-floating-scroll {
+  overflow-x: auto;
+}
+
+.mortgage-floating-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.mortgage-floating-table th,
+.mortgage-floating-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--site-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mortgage-floating-table th:first-child,
+.mortgage-floating-table td:first-child {
+  text-align: left;
+}
+
+.mortgage-floating-table th {
+  color: var(--site-green);
+  font-weight: 700;
+}
+
+.mortgage-floating-limit {
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
