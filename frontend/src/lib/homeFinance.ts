@@ -50,3 +50,80 @@ export function homeFinanceSchedule(
 export function totalRent(rows: HomeFinanceRow[]): number {
   return rows.reduce((sum, row) => sum + row.rent, 0);
 }
+
+// ---------------------------------------------------------------------------
+// Phase 142A: rates and ownership (screen only; never saved or exported).
+// ---------------------------------------------------------------------------
+
+const IRR_RANGE_CAP = 1e6;
+
+/**
+ * The monthly rate at which the payments (one a month, starting a month after) are worth
+ * exactly `amount` today. Bisection: the payments' value only falls as the rate rises, so it
+ * always converges. Returns 0 when the payments add up to the amount (a 0% rate), and null when
+ * there is no answer: nothing financed, no payments, payments worth less than the amount, or a
+ * rate above the cap.
+ */
+export function monthlyIrr(amount: number, payments: number[]): number | null {
+  if (!Number.isFinite(amount) || !(amount > 0) || !payments.length || !payments.every(Number.isFinite)) return null;
+  const surplus = (rate: number) => {
+    let value = 0;
+    let discount = 1;
+    for (const payment of payments) {
+      discount /= 1 + rate;
+      value += payment * discount;
+    }
+    return value - amount;
+  };
+  const tolerance = 1e-9 * amount;
+  const atZero = surplus(0);
+  if (atZero <= tolerance) return Math.abs(atZero) <= tolerance ? 0 : null;
+  let low = 0;
+  let high = 1;
+  while (surplus(high) > 0) {
+    high *= 2;
+    if (high > IRR_RANGE_CAP) return null;
+  }
+  for (let step = 0; step < 200 && high - low > 1e-15; step += 1) {
+    const middle = (low + high) / 2;
+    if (surplus(middle) > 0) low = middle;
+    else high = middle;
+  }
+  return (low + high) / 2;
+}
+
+export type RateSummary = {
+  /** Monthly IRR x 12, as a fraction (0.05 = 5%). */
+  annualMonthly: number;
+  /** (1 + monthly IRR)^12 - 1, as a fraction. */
+  trueEffective: number;
+};
+
+/** The two annual rates for a financed amount and its monthly payments, or null when there is none. */
+export function rateSummary(financed: number, payments: number[]): RateSummary | null {
+  const monthly = monthlyIrr(financed, payments);
+  if (monthly === null) return null;
+  const summary = { annualMonthly: monthly * 12, trueEffective: (1 + monthly) ** 12 - 1 };
+  return Number.isFinite(summary.annualMonthly) && Number.isFinite(summary.trueEffective) ? summary : null;
+}
+
+export type OwnershipPoint = {
+  /** 0 is the start (the down payment only). */
+  month: number;
+  /** What the customer owns, in money. */
+  amount: number;
+  /** The customer's share of the property, 0 to 100. */
+  percent: number;
+};
+
+/** The customer's share after each month: the down payment plus every unit bought so far. */
+export function ownershipPath(price: number, downAmount: number, units: number[]): OwnershipPoint[] {
+  if (!Number.isFinite(price) || !(price > 0) || !Number.isFinite(downAmount)) return [];
+  let amount = Math.min(price, Math.max(0, downAmount));
+  const points: OwnershipPoint[] = [{ month: 0, amount, percent: amount / price * 100 }];
+  units.forEach((unit, index) => {
+    amount = Math.min(price, amount + (Number.isFinite(unit) ? unit : 0));
+    points.push({ month: index + 1, amount, percent: amount / price * 100 });
+  });
+  return points;
+}

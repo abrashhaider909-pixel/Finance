@@ -205,6 +205,26 @@ export const HOME_FINANCE_SCREEN = {
     "In this illustration the bank charges rent on the share of the property it still owns, so the payment falls as you buy more of the home. This is an educational illustration, not a financing offer.",
 } as const;
 
+/** Phase 142A: screen-only words for the rate cards and the ownership section (never saved or exported). */
+export const MORTGAGE_RATES_SCREEN = {
+  annualMonthly: { label: "Annual rate (monthly compounding)", note: "monthly rate x 12" },
+  trueEffective: { label: "True effective annual rate", note: "with monthly compounding" },
+  rateNote:
+    "A flat rate and a rate on the falling balance are not the same. Compare using the true effective annual rate.",
+  ownership: {
+    eyebrow: "OWNERSHIP",
+    title: "Your ownership",
+    intro: "Your share of the home starts with your down payment and grows with each monthly unit purchase.",
+    columns: { when: "When", amount: "You own", percent: "Your share" },
+    start: "Start (down payment)",
+    month1: "Month 1",
+    year1: "Year 1 (month 12)",
+    year5: "Year 5 (month 60)",
+    half: (month: number) => `Half-term (month ${month})`,
+    end: (month: number) => `End (month ${month})`,
+  },
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;
