@@ -51,6 +51,8 @@ export type ReportData = {
   inputs: ReportField[];
   results: ReportField[];
   tables?: ReportTable[];
+  /** Printed after `tables` in the PDF only; CSV and Excel ignore them. Optional, used by Zakat. */
+  pdfOnlyTables?: ReportTable[];
   audit?: ReportAudit | null;
   disclaimer?: string;
   fileName?: string;
@@ -275,7 +277,7 @@ export async function buildReport(data: ReportData): Promise<jsPDF> {
     }
   }
 
-  for (const table of data.tables ?? []) {
+  for (const table of [...(data.tables ?? []), ...(data.pdfOnlyTables ?? [])]) {
     if (table.minRowsOnPage && table.rows.length) {
       pdf.setFont("helvetica", "italic");
       pdf.setFontSize(8);

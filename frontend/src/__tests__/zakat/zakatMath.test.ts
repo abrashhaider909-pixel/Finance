@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountError, calculateZakat, jewelleryError, metalValue, nisabBasis, roundMoney, zakatRate, type ZakatInputs } from "../../lib/zakat";
+import { amountError, assetBreakdown, calculateZakat, jewelleryError, metalValue, nisabBasis, roundMoney, zakatRate, type ZakatInputs } from "../../lib/zakat";
 
 /** The hand-checked numbers from the Zakat spec. If one fails, fix the code, not the number. */
 
@@ -140,6 +140,33 @@ describe("Business mode", () => {
     expect(result.nisab).toBe(8500);
     expect(result.zakatableWealth).toBe(wealth);
     expect(roundMoney(result.zakatPayable)).toBe(zakat);
+  });
+});
+
+describe("Phase 140: share of each asset", () => {
+  const LABELS = {
+    goldValue: "Gold", silverValue: "Silver", cashSavings: "Cash", inventory: "Inventory", receivables: "Owed",
+    businessReceivables: "Business", shares: "Shares", foreignCurrency: "Foreign", crypto: "Crypto", rentalIncome: "Rent",
+  };
+  const shares = (inputs: ZakatInputs) => assetBreakdown(inputs, LABELS).map(({ asset, percent }) => [asset, percent]);
+
+  it("default inputs: 30.6, 8.7, 30.6 and 30.1 percent, with the amounts", () => {
+    expect(shares(DEFAULTS)).toEqual([["Gold", 30.6], ["Silver", 8.7], ["Cash", 30.6], ["Inventory", 30.1]]);
+    expect(assetBreakdown(DEFAULTS, LABELS)[0]).toEqual({ asset: "Gold", amount: 32892, percent: 30.6 });
+  });
+
+  it("shares 10,000 are 8.5 percent of 117,600", () => {
+    expect(shares({ ...DEFAULTS, shares: 10000 })).toContainEqual(["Shares", 8.5]);
+  });
+
+  it("business receivables 15,000 are 12.2 percent of 122,600", () => {
+    expect(shares({ ...DEFAULTS, businessReceivables: 15000 })).toContainEqual(["Business", 12.2]);
+  });
+
+  it("only assets above 0; jewellery and debts do not change the shares; all 0 gives none", () => {
+    expect(shares({ ...DEFAULTS, silverValue: 0, debtsOwed: 20000, jewellery: 1000 }).map(([asset]) => asset))
+      .toEqual(["Gold", "Cash", "Inventory"]);
+    expect(shares({ ...DEFAULTS, goldValue: 0, silverValue: 0, cashSavings: 0, inventory: 0 })).toEqual([]);
   });
 });
 

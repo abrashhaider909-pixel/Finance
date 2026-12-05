@@ -1992,6 +1992,61 @@ a {
   line-height: 1.5;
 }
 
+.zakat-breakdown {
+  padding: 18px;
+}
+
+.zakat-breakdown h2 {
+  margin: 0;
+  font-family: Syne, sans-serif;
+  font-size: 1.1rem;
+  color: var(--site-green);
+}
+
+.zakat-breakdown ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+/* Name and percent on one line, the bar under them: fits any width. */
+.zakat-breakdown li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.zakat-bar-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.zakat-bar-percent {
+  white-space: nowrap;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--site-green);
+}
+
+.zakat-bar {
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(26, 61, 46, 0.1);
+  overflow: hidden;
+}
+
+/* Every asset above 0 shows at least a sliver, even when it rounds to 0.0%. */
+.zakat-bar > span {
+  display: block;
+  min-width: 3px;
+  height: 100%;
+  background: var(--site-green);
+}
+
 .zakat-note {
   margin: 0;
   padding: 15px 18px;
