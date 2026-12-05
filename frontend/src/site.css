@@ -2770,6 +2770,216 @@ a {
   font-weight: 700;
 }
 
+/* Phase 142B: the Single type / Compare all toggle and the Compare all view (screen only). */
+.mortgage-view-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.mortgage-view-toggle button {
+  min-height: 38px;
+  padding: 7px 15px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-view-toggle button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-view-toggle button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-compare-section {
+  margin-top: 18px;
+  padding: 21px;
+  min-width: 0;
+}
+
+.mortgage-compare-intro,
+.mortgage-compare-export-note,
+.mortgage-compare-chart-note,
+.mortgage-compare-match-note {
+  margin: 0 0 10px;
+  color: var(--site-muted);
+}
+
+.mortgage-compare-export-note {
+  font-weight: 700;
+}
+
+.mortgage-compare-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.mortgage-compare-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mortgage-compare-table th,
+.mortgage-compare-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--site-line);
+  text-align: right;
+  vertical-align: top;
+}
+
+.mortgage-compare-table thead th {
+  color: var(--site-green);
+  font-weight: 700;
+}
+
+.mortgage-compare-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 120px;
+  min-width: 120px;
+  background: var(--site-paper);
+  text-align: left;
+  color: var(--site-green);
+  font-weight: 700;
+}
+
+.mortgage-compare-table td.is-lowest {
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.mortgage-compare-value {
+  display: block;
+}
+
+.mortgage-compare-lowest {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--site-green);
+  color: var(--site-paper);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mortgage-compare-ownership-row td {
+  min-width: 150px;
+  text-align: left;
+  color: var(--site-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.mortgage-compare-chart {
+  margin-top: 18px;
+}
+
+.mortgage-compare-chart-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 15px;
+  margin-bottom: 8px;
+}
+
+.mortgage-compare-chart-heading h3 {
+  margin: 0;
+  color: var(--site-green);
+  font-size: 1rem;
+}
+
+.mortgage-compare-swatch-murabaha {
+  background: #b7791f;
+  fill: #b7791f;
+  stroke: #b7791f;
+}
+
+.mortgage-compare-swatch-ijara {
+  background: rgba(16, 185, 129, 0.9);
+  fill: rgba(16, 185, 129, 0.9);
+  stroke: rgba(16, 185, 129, 0.9);
+}
+
+.mortgage-compare-swatch-dm {
+  background: var(--site-green);
+  fill: var(--site-green);
+  stroke: var(--site-green);
+}
+
+.mortgage-compare-line {
+  fill: none;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.mortgage-compare-line-murabaha {
+  stroke: #b7791f;
+}
+
+.mortgage-compare-line-dm {
+  stroke: var(--site-green);
+}
+
+.mortgage-compare-line-ijara {
+  stroke: rgba(16, 185, 129, 0.95);
+  stroke-dasharray: 7 6;
+}
+
+.mortgage-compare-bars {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mortgage-compare-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.mortgage-compare-bar-label {
+  color: var(--site-green);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.mortgage-compare-bar-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mortgage-compare-bar-track {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  height: 14px;
+  border-radius: 3px;
+  background: rgba(26, 61, 46, 0.08);
+}
+
+.mortgage-compare-bar.is-lowest .mortgage-compare-bar-value {
+  color: var(--site-green);
+  font-weight: 700;
+}
+
 .mortgage-schedule-heading .eyebrow {
   margin-bottom: 6px;
 }

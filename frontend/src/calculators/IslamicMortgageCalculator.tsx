@@ -8,16 +8,18 @@ import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { islamicMortgageReport } from "../lib/calculatorReports";
 import MortgageOwnership from "../components/MortgageOwnership";
+import MortgageCompare from "../components/MortgageCompare";
 import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
+  MORTGAGE_COMPARE_SCREEN,
   MORTGAGE_RATES_SCREEN,
   formLabel,
   mortgageScheduleColumns,
   mortgageScheduleTitle,
   mortgageTotalProfit,
 } from "../lib/glossary";
-import { homeFinanceSchedule, ownershipPath, rateSummary, type HomeFinanceType } from "../lib/homeFinance";
+import { compareAll, homeFinanceSchedule, ownershipPath, rateSummary, type HomeFinanceType } from "../lib/homeFinance";
 
 const F = ISLAMIC_MORTGAGE.fields;
 
@@ -52,6 +54,8 @@ export default function IslamicMortgageCalculator() {
   const [profitRatePercent, setProfitRatePercent] = useState("5");
   const [tenureYears, setTenureYears] = useState("25");
   const [type, setType] = useState<FinanceType>("Diminishing Musharakah");
+  // Phase 142B: which view the results show. Plain page state: never saved, resets on reload.
+  const [view, setView] = useState<"single" | "compare">("single");
 
   const price = Number(propertyPrice);
   const downPercent = Number(downPaymentPercent);
@@ -86,6 +90,11 @@ export default function IslamicMortgageCalculator() {
       ? ownershipPath(price, downAmount, schedule.map((row) => row.principal))
       : []),
     [type, schedule, price, downAmount],
+  );
+  // Phase 142B, screen only (never saved or exported): every finance type with the same inputs.
+  const compared = useMemo(
+    () => (view === "compare" && valid ? compareAll(price, downPercent, rate, years) : []),
+    [view, valid, price, downPercent, rate, years],
   );
   const inputs = useMemo(
     () => ({
@@ -159,46 +168,58 @@ export default function IslamicMortgageCalculator() {
         <p className="calculator-validation">Calculate once to use your free calculation.</p>
       ) : !valid ? <p className="calculator-validation" role="alert">Enter a positive property price, a down payment from 0–100%, a non-negative profit rate, and a tenure from 1–40 whole years.</p> : (
         <>
-          <section className="special-calculator-summary" aria-label="Islamic mortgage calculation results">
-            <article className="panel special-calculator-metric"><span>{F.monthlyPayment.label}</span><strong>{money.format(monthlyPayment)}</strong></article>
-            <article className="panel special-calculator-metric"><span>{HOME_FINANCE_SCREEN.lastMonthlyPayment.label}</span><strong>{money.format(lastMonthlyPayment)}</strong></article>
-            <article className="panel special-calculator-metric"><span>{mortgageTotalProfit(type).label}</span><strong>{money.format(totalProfit)}</strong></article>
-            <article className="panel special-calculator-metric">
-              <span>{F.totalPaid.label}</span><strong>{money.format(totalPaid)}</strong><small>{F.totalPaid.note}</small>
-              <small className="home-finance-split">{HOME_FINANCE_SCREEN.paidSplit(money.format(monthlyPaymentsTotal), money.format(downAmount))}</small>
-            </article>
-            <article className="panel special-calculator-metric home-finance-rate">
-              <span>{MORTGAGE_RATES_SCREEN.annualMonthly.label}</span><strong>{rateText(rates?.annualMonthly)}</strong><small>{MORTGAGE_RATES_SCREEN.annualMonthly.note}</small>
-            </article>
-            <article className="panel special-calculator-metric home-finance-rate">
-              <span>{MORTGAGE_RATES_SCREEN.trueEffective.label}</span><strong>{rateText(rates?.trueEffective)}</strong><small>{MORTGAGE_RATES_SCREEN.trueEffective.note}</small>
-            </article>
-          </section>
-          <p className="calculator-assumption home-finance-rate-note">{MORTGAGE_RATES_SCREEN.rateNote}</p>
-          <section className="panel mortgage-schedule-section">
-            <div className="mortgage-schedule-heading">
-              <div><p className="eyebrow">PAYMENT PLAN</p><h2>{mortgageScheduleTitle(type)}</h2></div>
-              <span>{schedule.length} monthly payments</span>
-            </div>
-            <div className="cashflow-scroll">
-              <table className="cashflow-table">
-                <thead><tr><th>{COLUMNS.month}</th><th>{COLUMNS.payment}</th><th>{COLUMNS.principal}</th><th>{COLUMNS.profit}</th><th>{COLUMNS.balance}</th></tr></thead>
-                <tbody>
-                  {schedule.map((row) => (
-                    <tr key={row.month}>
-                      <td>{row.month}</td>
-                      <td>{money.format(row.payment)}</td>
-                      <td>{money.format(row.principal)}</td>
-                      <td>{money.format(row.profit)}</td>
-                      <td>{money.format(row.balance)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          {ownership.length ? <MortgageOwnership points={ownership} /> : null}
-          <p className="calculator-assumption home-finance-type-note">{HOME_FINANCE_SCREEN.notes[type]}</p>
+          <div className="mortgage-view-toggle" role="group" aria-label={MORTGAGE_COMPARE_SCREEN.toggle.label}>
+            <button type="button" aria-pressed={view === "single"} className={view === "single" ? "is-on" : undefined} onClick={() => setView("single")}>
+              {MORTGAGE_COMPARE_SCREEN.toggle.single}
+            </button>
+            <button type="button" aria-pressed={view === "compare"} className={view === "compare" ? "is-on" : undefined} onClick={() => setView("compare")}>
+              {MORTGAGE_COMPARE_SCREEN.toggle.compare}
+            </button>
+          </div>
+          {view === "compare" ? <MortgageCompare entries={compared} /> : (
+            <>
+              <section className="special-calculator-summary" aria-label="Islamic mortgage calculation results">
+                <article className="panel special-calculator-metric"><span>{F.monthlyPayment.label}</span><strong>{money.format(monthlyPayment)}</strong></article>
+                <article className="panel special-calculator-metric"><span>{HOME_FINANCE_SCREEN.lastMonthlyPayment.label}</span><strong>{money.format(lastMonthlyPayment)}</strong></article>
+                <article className="panel special-calculator-metric"><span>{mortgageTotalProfit(type).label}</span><strong>{money.format(totalProfit)}</strong></article>
+                <article className="panel special-calculator-metric">
+                  <span>{F.totalPaid.label}</span><strong>{money.format(totalPaid)}</strong><small>{F.totalPaid.note}</small>
+                  <small className="home-finance-split">{HOME_FINANCE_SCREEN.paidSplit(money.format(monthlyPaymentsTotal), money.format(downAmount))}</small>
+                </article>
+                <article className="panel special-calculator-metric home-finance-rate">
+                  <span>{MORTGAGE_RATES_SCREEN.annualMonthly.label}</span><strong>{rateText(rates?.annualMonthly)}</strong><small>{MORTGAGE_RATES_SCREEN.annualMonthly.note}</small>
+                </article>
+                <article className="panel special-calculator-metric home-finance-rate">
+                  <span>{MORTGAGE_RATES_SCREEN.trueEffective.label}</span><strong>{rateText(rates?.trueEffective)}</strong><small>{MORTGAGE_RATES_SCREEN.trueEffective.note}</small>
+                </article>
+              </section>
+              <p className="calculator-assumption home-finance-rate-note">{MORTGAGE_RATES_SCREEN.rateNote}</p>
+              <section className="panel mortgage-schedule-section">
+                <div className="mortgage-schedule-heading">
+                  <div><p className="eyebrow">PAYMENT PLAN</p><h2>{mortgageScheduleTitle(type)}</h2></div>
+                  <span>{schedule.length} monthly payments</span>
+                </div>
+                <div className="cashflow-scroll">
+                  <table className="cashflow-table">
+                    <thead><tr><th>{COLUMNS.month}</th><th>{COLUMNS.payment}</th><th>{COLUMNS.principal}</th><th>{COLUMNS.profit}</th><th>{COLUMNS.balance}</th></tr></thead>
+                    <tbody>
+                      {schedule.map((row) => (
+                        <tr key={row.month}>
+                          <td>{row.month}</td>
+                          <td>{money.format(row.payment)}</td>
+                          <td>{money.format(row.principal)}</td>
+                          <td>{money.format(row.profit)}</td>
+                          <td>{money.format(row.balance)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+              {ownership.length ? <MortgageOwnership points={ownership} /> : null}
+              <p className="calculator-assumption home-finance-type-note">{HOME_FINANCE_SCREEN.notes[type]}</p>
+            </>
+          )}
           <p className="calculator-assumption">
             Illustrative estimate, not a bank quote. Fees, taxes, insurance, residual value, and contract-specific terms are excluded.
           </p>
