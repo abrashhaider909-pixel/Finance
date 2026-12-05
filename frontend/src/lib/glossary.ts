@@ -123,7 +123,7 @@ export const IJARA = {
     ijaraRate: { label: "Ijara rate p.a.", unit: "%" },
     leaseTermYears: { label: "Lease term", unit: "years" },
     residualValuePercent: { label: "Residual value" },
-    monthlyPayment: { label: "Monthly Ijara payment", note: "rent + equity" },
+    monthlyPayment: { label: "First monthly payment", note: "rent + equity" },
     totalPaid: { label: "Total paid", note: "incl. down payment" },
     totalRent: { label: "Total rent" },
     downAmount: { label: "Down payment amount" },
@@ -137,8 +137,8 @@ export const IJARA = {
         year: "Year",
         month: "Month",
         monthlyPayment: "Monthly payment",
-        rent: "Rent portion",
-        equity: "Equity built",
+        rent: "Rent",
+        equity: "Unit purchase",
         cumulativeEquity: "Cumulative equity",
         remainingFinanced: "Remaining financed",
       },
@@ -175,6 +175,35 @@ export const OLD_IJARA_METHOD_NOTE =
 export function mortgageTotalProfit(type: string | null): Term {
   return { label: type === "Murabaha" ? "Total profit" : type ? "Total rent" : "Total profit / rent" };
 }
+
+/**
+ * Phase 141B: schedule column headings for the selected type (screen and exports alike).
+ * Unknown type (old deals): the general headings.
+ */
+export function mortgageScheduleColumns(type: string | null): Record<"month" | "payment" | "principal" | "profit" | "balance", string> {
+  const columns = ISLAMIC_MORTGAGE.tables.schedule.columns;
+  if (type === "Murabaha") return { ...columns, principal: "Cost portion", profit: "Profit portion" };
+  if (type === "Ijara") return { ...columns, principal: "Unit purchase", profit: "Rent" };
+  if (type === "Diminishing Musharakah") return { ...columns, principal: "Unit purchase", profit: "Rent on bank's share" };
+  return columns;
+}
+
+/** Phase 141B: screen-only words for the home finance pages (never saved or exported). */
+export const HOME_FINANCE_SCREEN = {
+  lastMonthlyPayment: { label: "Last monthly payment" },
+  /** For example "390,500.00 in monthly payments + 60,000.00 down payment". */
+  paidSplit: (monthly: string, down: string) => `${monthly} in monthly payments + ${down} down payment`,
+  notes: {
+    Murabaha:
+      "Murabaha: a fixed profit amount is agreed at the start and split across equal monthly payments, so every payment is the same.",
+    Ijara:
+      "Ijara: each month you pay a little to own more of the home (the unit purchase), plus rent on the bank's remaining share, the part it still owns. The rent falls as you own more.",
+    "Diminishing Musharakah":
+      "Diminishing Musharakah: the same idea as a partnership. You and the bank own the home together; each month you buy a little more of the bank's share and pay rent on the bank's remaining share, which shrinks each month.",
+  } as Record<string, string>,
+  ijaraIllustration:
+    "In this illustration the bank charges rent on the share of the property it still owns, so the payment falls as you buy more of the home. This is an educational illustration, not a financing offer.",
+} as const;
 
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {

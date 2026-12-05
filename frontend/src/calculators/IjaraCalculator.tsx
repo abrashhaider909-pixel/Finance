@@ -8,7 +8,7 @@ import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { ijaraReport } from "../lib/calculatorReports";
-import { IJARA, formLabel } from "../lib/glossary";
+import { HOME_FINANCE_SCREEN, IJARA, formLabel } from "../lib/glossary";
 import { homeFinanceSchedule } from "../lib/homeFinance";
 
 const F = IJARA.fields;
@@ -139,13 +139,19 @@ export default function IjaraCalculator() {
   const monthlyPayment = rows[0]?.monthlyPayment ?? 0;
   const totalRent = rows.reduce((sum, row) => sum + row.rent, 0);
   const totalPaid = downAmount + financed + totalRent;
-  const maxCumulativePaid = totalPaid;
-  const rentValues = rows.map((row) => row.cumulativeRent);
-  const equityValues = rows.map((row) => row.cumulativeEquity);
+  // Phase 141B, screen only (never saved or exported): the last payment and how total paid splits.
+  const lastMonthlyPayment = rows.at(-1)?.monthlyPayment ?? 0;
+  const monthlyPaymentsTotal = rows.reduce((sum, row) => sum + row.monthlyPayment, 0);
+  // Phase 141B: each line starts at 0 before the first payment, so the chart starts at the bottom left.
+  const rentValues = rows.length ? [0, ...rows.map((row) => row.cumulativeRent)] : [];
+  const equityValues = rows.length ? [0, ...rows.map((row) => row.cumulativeEquity)] : [];
   const chartWidth = 720;
   const chartTop = 22;
   const chartBottom = 190;
   const totalValues = rentValues.map((rentValue, index) => rentValue + equityValues[index]);
+  // Phase 141B: the top of the chart is everything paid in monthly payments (it used to include the
+  // down payment, so the areas never reached the top). The areas start at 0.
+  const maxCumulativePaid = totalValues.length ? Math.max(...totalValues) : 0;
   const equityPath = buildAreaPath(equityValues, maxCumulativePaid, chartWidth, chartTop, chartBottom);
   const rentPath = buildStackedAreaPath(
     equityValues,
@@ -272,9 +278,16 @@ export default function IjaraCalculator() {
               <small>{F.monthlyPayment.note}</small>
             </article>
             <article className="panel ijara-metric">
+              <span>{HOME_FINANCE_SCREEN.lastMonthlyPayment.label}</span>
+              <strong>{money.format(lastMonthlyPayment)}</strong>
+            </article>
+            <article className="panel ijara-metric">
               <span>{F.totalPaid.label}</span>
               <strong>{money.format(totalPaid)}</strong>
               <small>{F.totalPaid.note}</small>
+              <small className="home-finance-split">
+                {HOME_FINANCE_SCREEN.paidSplit(money.format(monthlyPaymentsTotal), money.format(downAmount))}
+              </small>
             </article>
             <article className="panel ijara-metric">
               <span>{F.totalRent.label}</span>
@@ -299,11 +312,11 @@ export default function IjaraCalculator() {
             <div className="ijara-section-heading">
               <div>
                 <p className="eyebrow">PAYMENT COMPOSITION</p>
-                <h2>Rent and equity over time</h2>
+                <h2>Rent and unit purchases over time</h2>
               </div>
               <div className="ijara-chart-legend">
                 <span><i className="ijara-legend-rent" /> Rent</span>
-                <span><i className="ijara-legend-equity" /> Equity built</span>
+                <span><i className="ijara-legend-equity" /> Unit purchases</span>
               </div>
             </div>
             <div className="ijara-area-chart-wrap">
@@ -311,7 +324,7 @@ export default function IjaraCalculator() {
                 className="ijara-area-chart"
                 viewBox={`0 0 ${chartWidth} ${chartBottom + 18}`}
                 role="img"
-                aria-label="Stacked area chart showing cumulative rent and equity built over the lease term"
+                aria-label="Stacked area chart showing cumulative rent and unit purchases over the lease term"
                 preserveAspectRatio="none"
               >
                 <line x1="0" y1={chartTop} x2={chartWidth} y2={chartTop} className="ijara-grid-line" />
@@ -319,7 +332,7 @@ export default function IjaraCalculator() {
                 <line x1="0" y1={chartBottom} x2={chartWidth} y2={chartBottom} className="ijara-axis-line" />
                 <path d={equityPath} className="ijara-area-equity" />
                 <path d={rentPath} className="ijara-area-rent" />
-                <text x="0" y={chartBottom + 15}>Month 1</text>
+                <text x="0" y={chartBottom + 15}>Start</text>
                 <text x={chartWidth} y={chartBottom + 15} textAnchor="end">Month {monthCount}</text>
               </svg>
             </div>
@@ -363,9 +376,8 @@ export default function IjaraCalculator() {
             </div>
           </section>
 
-          <p className="ijara-note">
-            Ijara: Lease-to-own, bank owns property and leases to you - no interest, AAOIFI
-          </p>
+          <p className="ijara-note home-finance-type-note">{HOME_FINANCE_SCREEN.notes.Ijara}</p>
+          <p className="ijara-note">{HOME_FINANCE_SCREEN.ijaraIllustration}</p>
           <p className="ijara-residual-disclaimer">
             Residual value is shown for reference only and is not included in the payment formula or total paid.
           </p>

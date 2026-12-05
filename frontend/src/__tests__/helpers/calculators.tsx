@@ -119,7 +119,7 @@ export const CALCULATORS: CalcSpec[] = [
     submit: /^Save Calculation$/,
     submitRequired: false,
     metrics: [
-      ["Monthly Ijara payment", "Monthly Ijara payment (rent + equity)"],
+      ["First monthly payment", "First monthly payment (rent + equity)"],
       ["Total paid", "Total paid (incl. down payment)"],
       ["Total rent", "Total rent"],
       ["Down payment amount", "Down payment amount"],

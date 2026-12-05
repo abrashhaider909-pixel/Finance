@@ -12,6 +12,7 @@ import {
   TAKAFUL,
   ZAKAT,
   exportLabel,
+  mortgageScheduleColumns,
   mortgageScheduleTitle,
   mortgageTotalProfit,
 } from "./glossary";
@@ -135,6 +136,8 @@ export function ijaraReport(inputs: Values, results: Values): ReportData {
 export function islamicMortgageReport(inputs: Values, results: Values): ReportData {
   const type = typeof inputs.type === "string" ? inputs.type : null;
   const oldMethod = type === "Ijara" && savedWithOldIjaraMethod(inputs, "profitRatePercent");
+  // Phase 141B: headings for the deal's type, the same as on the page.
+  const columns = mortgageScheduleColumns(type);
   return {
     title: "Islamic Mortgage Report",
     subtitle: type ? `Finance type: ${type}${oldMethod ? `. ${OLD_IJARA_METHOD_NOTE}` : ""}` : undefined,
@@ -155,11 +158,11 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       {
         title: mortgageScheduleTitle(type),
         columns: [
-          { key: "month", label: ISLAMIC_MORTGAGE.tables.schedule.columns.month, format: "number", decimals: 0 },
-          { key: "payment", label: ISLAMIC_MORTGAGE.tables.schedule.columns.payment, format: "money" },
-          { key: "principal", label: ISLAMIC_MORTGAGE.tables.schedule.columns.principal, format: "money" },
-          { key: "profit", label: ISLAMIC_MORTGAGE.tables.schedule.columns.profit, format: "money" },
-          { key: "balance", label: ISLAMIC_MORTGAGE.tables.schedule.columns.balance, format: "money" },
+          { key: "month", label: columns.month, format: "number", decimals: 0 },
+          { key: "payment", label: columns.payment, format: "money" },
+          { key: "principal", label: columns.principal, format: "money" },
+          { key: "profit", label: columns.profit, format: "money" },
+          { key: "balance", label: columns.balance, format: "money" },
         ],
         rows: scheduleRows(results.amortizationSchedule),
         minRowsOnPage: 10,

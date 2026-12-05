@@ -145,7 +145,7 @@ const mortgage = (type: string, years = "25"): Inputs => ({ price: "300000", dow
 describe("the Ijara page", () => {
   it("defaults: first payment 1,800.00, rent 150,500.00, paid 450,500.00, last row 803.33 and 0.00; same in every export", async () => {
     await runCalculator(spec("Ijara"), IJARA_DEFAULTS);
-    expect(screenMetric("Monthly Ijara payment")).toBe("1,800.00");
+    expect(screenMetric("First monthly payment")).toBe("1,800.00");
     expect(screenMetric("Total rent")).toBe("150,500.00");
     expect(screenMetric("Total paid")).toBe("450,500.00");
     expect(screenMetric("Financed amount")).toBe("240,000.00");
@@ -156,7 +156,7 @@ describe("the Ijara page", () => {
     expect([rows[299][2], rows[299][3], rows[299][6]]).toEqual(["803.33", "3.33", "0.00"]);
 
     const { data, out } = await exportsOf();
-    expectEverywhere(out, "Monthly Ijara payment (rent + equity)", "1,800.00");
+    expectEverywhere(out, "First monthly payment (rent + equity)", "1,800.00");
     expectEverywhere(out, "Total rent", "150,500.00");
     expectEverywhere(out, "Total paid (incl. down payment)", "450,500.00");
     expect(data.tables![0].rows.at(-1)!.remainingFinanced).toBe(0);
@@ -165,7 +165,7 @@ describe("the Ijara page", () => {
 
   it("15 years: first 2,333.33, last 1,338.89, rent 90,500.00, paid 390,500.00", async () => {
     await runCalculator(spec("Ijara"), { ...IJARA_DEFAULTS, years: "15" });
-    expect(screenMetric("Monthly Ijara payment")).toBe("2,333.33");
+    expect(screenMetric("First monthly payment")).toBe("2,333.33");
     expect(screenMetric("Total rent")).toBe("90,500.00");
     expect(screenMetric("Total paid")).toBe("390,500.00");
     expect(screenTableRows().at(-1)![2]).toBe("1,338.89");
