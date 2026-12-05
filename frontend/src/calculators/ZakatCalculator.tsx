@@ -13,6 +13,7 @@ import {
   OTHER_ASSETS,
   SCHOOLS,
   amountError,
+  assetBreakdown,
   calculateZakat,
   jewelleryError,
   metalValue,
@@ -62,6 +63,19 @@ type Amounts = {
 };
 
 type Entry = "value" | "weight";
+
+const BREAKDOWN_LABELS = {
+  goldValue: "Gold",
+  silverValue: "Silver",
+  cashSavings: ZAKAT.fields.cashSavings.label,
+  inventory: ZAKAT.fields.inventory.label,
+  receivables: ZAKAT.fields.receivables.label,
+  businessReceivables: ZAKAT.fields.businessReceivables.label,
+  shares: ZAKAT.fields.shares.label,
+  foreignCurrency: ZAKAT.fields.foreignCurrency.label,
+  crypto: ZAKAT.fields.crypto.label,
+  rentalIncome: ZAKAT.fields.rentalIncome.label,
+};
 const METALS: Metal[] = ["gold", "silver"];
 
 const amountFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -298,6 +312,9 @@ export default function ZakatCalculator() {
     };
   }
   const deal = roundedDeal(dealInputs, results);
+  // Worked out from the rounded amounts, so the saved shares match the saved amounts.
+  const breakdown = assetBreakdown(deal.inputs, BREAKDOWN_LABELS);
+  if (breakdown.length) deal.inputs.assetBreakdown = breakdown;
   const wornError =
     school === "hanafi" ? null : jewelleryError(values.jewellery, dealInputs.goldValue, dealInputs.silverValue);
   const wealth = dealInputs.jewellery ? ZAKAT.fields.wealthWithoutJewellery : ZAKAT.fields.zakatableWealth;
@@ -685,6 +702,24 @@ export default function ZakatCalculator() {
               {banner.detail ? <p>{banner.detail}</p> : null}
             </div>
           </section>
+
+          {breakdown.length ? (
+            <section className="panel zakat-breakdown" aria-label={ZAKAT.fields.assetBreakdown.label}>
+              <h2>{ZAKAT.fields.assetBreakdown.label}</h2>
+              <p className="zakat-help">Share of all assets entered, before jewellery and debts are taken off.</p>
+              <ul>
+                {breakdown.map(({ asset, percent }) => (
+                  <li key={asset}>
+                    <span className="zakat-bar-name">{asset}</span>
+                    <span className="zakat-bar-percent">{percent.toFixed(1)}%</span>
+                    <span className="zakat-bar" aria-hidden="true">
+                      <span style={{ width: `${percent}%` }} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <p className="zakat-note">
             Nisab based on {basis.note}. Religious rulings (school of thought, jewellery, bank deduction)

@@ -271,6 +271,7 @@ export const ZAKAT = {
     school: { label: "School of thought" },
     jewellery: { label: "Personal jewellery worn regularly" },
     eligible: { label: "Wealth meets nisab?" },
+    assetBreakdown: { label: "Your assets", note: "share of all assets entered, before jewellery and debts are taken off" },
     /** The note (for example "2.5% when eligible") comes from zakatRate in lib/zakat.ts. */
     zakatPayable: { label: "Zakat payable" },
     bankDeduction: { label: "Zakat already deducted by your bank this year" },

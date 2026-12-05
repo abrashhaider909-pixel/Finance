@@ -31,6 +31,9 @@ export type School = keyof typeof SCHOOLS;
 /** Assets added from Phase 138B on. Each is only saved when it is more than 0; businessReceivables only in business mode. */
 export const OTHER_ASSETS = ["businessReceivables", "shares", "foreignCurrency", "crypto", "rentalIncome"] as const;
 
+/** One asset's part of all the assets entered, as saved with a deal (Phase 140). */
+export type AssetShare = { asset: string; amount: number; percent: number };
+
 export type ZakatInputs = Partial<Record<(typeof OTHER_ASSETS)[number], number>> & {
   goldValue: number;
   silverValue: number;
@@ -66,6 +69,8 @@ export type ZakatInputs = Partial<Record<(typeof OTHER_ASSETS)[number], number>>
   /** Added in Phase 139B, as ready-made text. Only saved when live prices were used. */
   metalRateSource?: string;
   metalRateDate?: string;
+  /** Added in Phase 140, by roundedDeal. Only when some asset is above 0. */
+  assetBreakdown?: AssetShare[];
 };
 
 export type ZakatResults = {
@@ -141,6 +146,25 @@ export function jewelleryError(jewellery: number, goldValue: number, silverValue
   return jewellery > roundMoney(roundMoney(goldValue) + roundMoney(silverValue))
     ? "Jewellery cannot be more than the gold and silver entered above."
     : null;
+}
+
+const BREAKDOWN_ASSETS = [
+  "goldValue", "silverValue", "cashSavings", "inventory", "receivables", ...OTHER_ASSETS,
+] as const;
+
+/**
+ * Each asset above 0 with its share of all the assets entered, before jewellery and debts are taken off.
+ * `labels` gives the name to show for each asset.
+ */
+export function assetBreakdown(
+  inputs: ZakatInputs, labels: Record<(typeof BREAKDOWN_ASSETS)[number], string>,
+): AssetShare[] {
+  const assets = BREAKDOWN_ASSETS.flatMap((key) => {
+    const amount = inputs[key] ?? 0;
+    return amount > 0 ? [{ asset: labels[key], amount }] : [];
+  });
+  const total = assets.reduce((sum, { amount }) => sum + amount, 0);
+  return assets.map((share) => ({ ...share, percent: Math.round((share.amount / total) * 1000) / 10 }));
 }
 
 const MONEY_INPUTS = [

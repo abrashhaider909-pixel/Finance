@@ -99,7 +99,7 @@ export default function App() {
                   <PlanGate requiredLevel="pro">
                     <CalculatorLayout
                       title="Zakat Calculator"
-                      description="Estimate zakatable wealth against the gold nisab threshold."
+                      description="Calculate zakat with gold or silver Nisab, live prices, Hijri Hawl tracking, and personal or business modes."
                     >
                       <ZakatCalculator />
                     </CalculatorLayout>

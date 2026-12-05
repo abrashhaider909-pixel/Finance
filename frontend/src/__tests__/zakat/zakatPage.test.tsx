@@ -5,7 +5,7 @@ import ComparePage from "../../features/phase18/pages/ComparePage";
 import type { VaultDeal } from "../../features/phase18/hooks/useVault";
 import { captured } from "../helpers/capture";
 import { renderAll, pdfValueAfterLabel } from "../helpers/check";
-import { clickExports, exportsEnabled, runCalculator, saveToVault, screenMetric, spec } from "../helpers/calculators";
+import { CALCULATORS, clickExports, exportsEnabled, runCalculator, saveToVault, screenMetric, spec } from "../helpers/calculators";
 import { page } from "../helpers/page";
 import { BAD_TEXT } from "../helpers/readers";
 import { clickVaultExports, persisted, renderVault } from "../helpers/vault";
@@ -385,6 +385,68 @@ describe("Business mode", () => {
   });
 });
 
+describe("Phase 140: asset shares", () => {
+  const bars = () =>
+    [...document.querySelectorAll(".zakat-breakdown li")].map((li) => [
+      li.querySelector(".zakat-bar-name")!.textContent,
+      li.querySelector(".zakat-bar-percent")!.textContent,
+      (li.querySelector(".zakat-bar > span") as HTMLElement).style.width,
+    ]);
+
+  it("shows a bar with its percent as text for each asset above 0", async () => {
+    await runCalculator(zakat, DEFAULTS);
+    expect(bars()).toEqual([
+      ["Gold", "30.6%", "30.6%"], ["Silver", "8.7%", "8.7%"], ["Cash savings", "30.6%", "30.6%"], ["Business inventory", "30.1%", "30.1%"],
+    ]);
+    type(/^Shares and investments/, "10000");
+    expect(bars()).toContainEqual(["Shares and investments", "8.5%", "8.5%"]);
+    type(/^Shares and investments/, "0");
+    type(/^Zakat mode/, "business");
+    type(/^Business receivables/, "15000");
+    expect(bars()).toContainEqual(["Business receivables", "12.2%", "12.2%"]);
+    expect(screenMetric("Zakat payable")).toBe("3,065.00");
+  });
+
+  it("shows nothing when every asset is 0", async () => {
+    await runCalculator(zakat, { ...DEFAULTS, gold: "0", silver: "0", cash: "0", inventory: "0" });
+    expect(document.querySelector(".zakat-breakdown")).toBeNull();
+  });
+
+  it("adds a table to the PDF only: CSV and Excel are as before, and the Vault export matches", async () => {
+    await runCalculator(zakat, DEFAULTS, { submit: true });
+    const live = await clickExports();
+    const { deal, pdf } = await saveAndExport();
+    expect(deal.inputs.assetBreakdown).toEqual([
+      { asset: "Gold", amount: 32892, percent: 30.6 },
+      { asset: "Silver", amount: 9328, percent: 8.7 },
+      { asset: "Cash savings", amount: 32942, percent: 30.6 },
+      { asset: "Business inventory", amount: 32438, percent: 30.1 },
+    ]);
+    expect(Object.keys(deal.results).sort()).toEqual(["eligible", "nisab", "totalProfit", "zakatPayable", "zakatableWealth"]);
+    const text = pdf.pages.join("\n");
+    expect(text).toContain("Your assets");
+    expect(text).toMatch(/Gold\s+32,892\.00\s+30\.6%/);
+    expect(text).toMatch(/Business inventory\s+32,438\.00\s+30\.1%/);
+
+    expect(live.csv.data.tables).toBeUndefined();
+    expect(live.xlsx.data.tables).toBeUndefined();
+    const out = await renderAll(live.pdf, live.csv.data, live.csv.calculator, live.xlsx.data);
+    expect(out.csv.map(({ name }) => name.replace(/\d{4}-\d\d-\d\d/, "DAY"))).toEqual(["zakat-DAY-data.csv", "zakat-DAY-summary.csv"]);
+    expect(out.csv.map(({ raw }) => raw).join()).not.toContain("Your assets");
+    expect(out.xlsx.worksheets.map(({ name }) => name)).toEqual(["Summary"]);
+  });
+
+  it.each(CALCULATORS.filter(({ name }) => name !== "Zakat").map(({ name }) => name))(
+    "%s: its exports have no PDF-only table",
+    async (name) => {
+      const other = spec(name);
+      await runCalculator(other, other.cases.normal, { submit: true });
+      const live = await clickExports();
+      for (const data of [live.pdf, live.csv.data, live.xlsx.data]) expect(data.pdfOnlyTables).toBeUndefined();
+    },
+  );
+});
+
 // Exactly what the page saved before Phase 137.
 const OLD_DEAL: VaultDeal = {
   id: "old-zakat",
@@ -526,6 +588,17 @@ describe("Saved deals", () => {
       ["Zakat already deducted by your bank this year", 500],
     ]);
     expect(pdf.results.map(({ value }) => value)).toEqual([8500, 95600, true, 2390, 1890]);
+  });
+
+  it("deals from every earlier phase export with no breakdown table", async () => {
+    const phase137 = { ...OLD_DEAL.inputs, nisabStandard: "gold", nisabUnits: "international", currency: "PKR" };
+    for (const inputs of [OLD_DEAL.inputs, phase137, { ...phase137, zakatMode: "business", metalRateSource: "Frankfurter", metalRateDate: "4 Dec 2026" }]) {
+      cleanup();
+      renderVault([{ ...OLD_DEAL, inputs }]);
+      const vault = await clickVaultExports(OLD_DEAL.title);
+      expect(vault.pdf.pdfOnlyTables).toBeUndefined();
+      expect(vault.pdf.tables).toBeUndefined();
+    }
   });
 
   it("a Phase 139A deal exports the rows it was saved with: no live price row", async () => {

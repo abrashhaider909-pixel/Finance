@@ -277,6 +277,7 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
       otherAssets.push({ label: exportLabel(ZAKAT.fields[asset]), value: inputs[asset], format: "money" });
     }
   }
+  const breakdown = current && Array.isArray(inputs.assetBreakdown) ? inputs.assetBreakdown : null;
   const deducted = current && inputs.bankDeduction !== undefined;
   const jewelleryLeftOut = current && inputs.jewellery !== undefined;
   if (jewelleryLeftOut) {
@@ -312,6 +313,20 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
         ? [{ label: exportLabel(ZAKAT.fields.remainingZakatToPay), value: results.remainingZakatToPay, format: "money" } as const]
         : []),
     ],
+    ...(breakdown
+      ? {
+        pdfOnlyTables: [{
+          title: ZAKAT.fields.assetBreakdown.label,
+          note: `Share of all assets entered, before jewellery and debts are taken off.`,
+          columns: [
+            { key: "asset", label: "Asset" },
+            { key: "amount", label: "Amount", format: "money" },
+            { key: "percent", label: "Share", format: "percent", decimals: 1 },
+          ],
+          rows: breakdown.map((row) => (typeof row === "object" && row !== null ? row : {})),
+        }],
+      }
+      : {}),
     fileName: fileName("zakat"),
   };
 }
