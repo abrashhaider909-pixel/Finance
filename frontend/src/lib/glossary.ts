@@ -252,6 +252,27 @@ export const MORTGAGE_COMPARE_SCREEN = {
   costChart: { title: "Total paid", note: "Down payment + financed amount + total profit or rent." },
 } as const;
 
+/**
+ * Phase 143A: screen-only words for the Islamic Mortgage page's input checks and its two new
+ * cards (never saved or exported).
+ */
+export const MORTGAGE_LIVE_SCREEN = {
+  errors: {
+    propertyPrice: "Enter a property price above 0.",
+    downPaymentBlank: "Enter a down payment (0 for none).",
+    downPaymentRange: "The down payment must be between 0% and 100%.",
+    profitRateBlank: "Enter a profit rate (0 for none).",
+    profitRateRange: "The profit rate must be 0% or more.",
+    tenureYears: "The tenure must be a whole number of years, from 1 to 40.",
+  },
+  financed: { label: "Financed amount", note: "property price - down payment" },
+  ownershipYears: {
+    label: "Ownership after 5 / 10 / 15 years",
+    note: "your share of the home",
+    termEnded: "term ended",
+  },
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;

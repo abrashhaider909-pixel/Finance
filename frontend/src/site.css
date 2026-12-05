@@ -2709,6 +2709,19 @@ a {
   color: #781515;
 }
 
+/* Phase 143A: the Islamic Mortgage page lists one message per broken input rule. */
+.mortgage-validation-list {
+  margin: 16px 0 0;
+  padding-left: 34px;
+  display: grid;
+  gap: 4px;
+}
+
+/* Phase 143A: the Financed amount and Ownership after 5 / 10 / 15 years cards (screen only). */
+.home-finance-ownership-years strong {
+  font-size: clamp(1rem, 1.9vw, 1.3rem);
+}
+
 .mortgage-schedule-section {
   margin-top: 18px;
   padding: 21px;

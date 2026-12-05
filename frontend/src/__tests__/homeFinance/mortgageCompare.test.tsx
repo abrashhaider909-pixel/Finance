@@ -116,7 +116,7 @@ describe("the toggle", () => {
     expect(document.querySelector("table.cashflow-table")).toBeNull();
     expect(document.querySelector(".mortgage-ownership-section")).toBeNull();
     // The form and the type picker stay (Save and Export are checked with the toggle on below).
-    expect(page().getByRole("button", { name: "Calculate Schedule" })).toBeTruthy();
+    expect(page().getByRole("button", { name: "Save Calculation" })).toBeTruthy();
     expect((page().getByLabelText(spec("Islamic Mortgage").fields.type) as HTMLSelectElement).value).toBe("Diminishing Musharakah");
 
     act(() => {

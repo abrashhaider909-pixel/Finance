@@ -11,6 +11,8 @@
  * rent on the original financed amount every month.
  */
 
+import { MORTGAGE_LIVE_SCREEN } from "./glossary";
+
 export type HomeFinanceType = "Murabaha" | "Diminishing Musharakah" | "Ijara";
 
 export type HomeFinanceRow = {
@@ -184,4 +186,56 @@ export function compareAll(price: number, downPercent: number, annualRatePercent
     ...entry,
     lowest: Number.isFinite(entry.totalPaid) && entry.totalPaid - lowestPaid < 0.005,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Phase 143A: input checks and ownership at given months (screen only; never saved or exported).
+// ---------------------------------------------------------------------------
+
+export type MortgageInputText = {
+  propertyPrice: string;
+  downPaymentPercent: string;
+  profitRatePercent: string;
+  tenureYears: string;
+};
+
+/**
+ * One message for each broken rule, as the user typed the inputs, in form order; [] when all are
+ * usable. The same rules as the page before Phase 143A, except that a blank down payment or a
+ * blank profit rate is now an error (it used to count as 0).
+ */
+export function mortgageInputErrors(text: MortgageInputText): string[] {
+  const words = MORTGAGE_LIVE_SCREEN.errors;
+  const blank = (value: string) => value.trim() === "";
+  const price = Number(text.propertyPrice);
+  const down = Number(text.downPaymentPercent);
+  const rate = Number(text.profitRatePercent);
+  const years = Number(text.tenureYears);
+  const errors: string[] = [];
+  if (blank(text.propertyPrice) || !Number.isFinite(price) || !(price > 0)) errors.push(words.propertyPrice);
+  if (blank(text.downPaymentPercent)) errors.push(words.downPaymentBlank);
+  else if (!Number.isFinite(down) || down < 0 || down > 100) errors.push(words.downPaymentRange);
+  if (blank(text.profitRatePercent)) errors.push(words.profitRateBlank);
+  else if (!Number.isFinite(rate) || rate < 0) errors.push(words.profitRateRange);
+  if (blank(text.tenureYears) || !Number.isInteger(years) || years < 1 || years > 40) errors.push(words.tenureYears);
+  return errors;
+}
+
+export type OwnershipAt = OwnershipPoint & {
+  /** True when the month asked for is after the last payment: the customer then owns the end share. */
+  termEnded: boolean;
+};
+
+/**
+ * The ownership path (see ownershipPath) at each month asked for. A month after the end of the
+ * term gives the share at the end, marked termEnded. Returns [] when there is no path.
+ */
+export function ownershipAtMonths(points: OwnershipPoint[], months: number[]): OwnershipAt[] {
+  if (!points.length) return [];
+  const last = points.length - 1;
+  return months
+    .filter((month) => Number.isInteger(month) && month >= 0)
+    .map((month) => (month <= last
+      ? { ...points[month], termEnded: false }
+      : { ...points[last], month, termEnded: true }));
 }
