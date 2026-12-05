@@ -951,3 +951,103 @@ export function compareCosts(
     };
   });
 }
+
+// ---------------------------------------------------------------------------
+// Phase 145C: the yearly summary and the comparison summary for the PDF comparison report and
+// "Save comparison". Worked in whole cents; the rates and the income share to 2 decimals.
+// ---------------------------------------------------------------------------
+
+/** One year of a schedule: what was paid, split into unit purchase (or cost portion) and rent (or profit). */
+export type YearSummaryRow = {
+  year: number;
+  /** Unit purchase + rent of the year, to the cent. */
+  paid: number;
+  unit: number;
+  rent: number;
+  /** The bank's remaining share (or amount still owed) after the year's last payment. */
+  balance: number;
+};
+
+/** What yearlySummary reads from each schedule row. */
+export type SummaryRow = { unit: number; rent: number; balance: number };
+
+const toCentsNumber = (value: number) => (Number.isFinite(value) ? Math.round(value * 100) : 0);
+
+/**
+ * The schedule year by year (months 1-12 are year 1, and so on; a last, shorter year is kept).
+ * The unit purchases and the rent of each year are added up and taken to the cent; paid is their sum.
+ */
+export function yearlySummary(rows: SummaryRow[]): YearSummaryRow[] {
+  const years = Math.ceil(rows.length / 12);
+  return Array.from({ length: years }, (_, index) => {
+    const year = rows.slice(index * 12, index * 12 + 12);
+    const unitCents = toCentsNumber(year.reduce((sum, row) => sum + (Number.isFinite(row.unit) ? row.unit : 0), 0));
+    const rentCents = toCentsNumber(year.reduce((sum, row) => sum + (Number.isFinite(row.rent) ? row.rent : 0), 0));
+    return {
+      year: index + 1,
+      paid: (unitCents + rentCents) / 100,
+      unit: unitCents / 100,
+      rent: rentCents / 100,
+      balance: toCentsNumber(year.at(-1)!.balance) / 100,
+    };
+  });
+}
+
+/** The most points a payment chart has: one a year, and a term is at most 40 years. */
+export const CHART_MAX_POINTS = 40;
+
+/** The first payment of each year (months 1, 13, 25 ...), to the cent; at most 40 points. */
+export function yearlyFirstPayments(payments: number[]): number[] {
+  return Array.from({ length: Math.min(Math.ceil(payments.length / 12), CHART_MAX_POINTS) }, (_, index) => toCentsNumber(payments[index * 12]) / 100);
+}
+
+/** One finance type in a saved comparison. Cost and income keys only when they were used. */
+export type ComparisonSummaryEntry = {
+  type: HomeFinanceType;
+  first: number;
+  last: number;
+  totalRent: number;
+  totalPaid: number;
+  /** The two annual rates in percent (5.12 = 5.12%), or null when there is none. */
+  annualMonthlyPercent: number | null;
+  trueEffectivePercent: number | null;
+  lowest: boolean;
+  /** The first payment of each year, for the payment chart. */
+  yearlyFirstPayments: number[];
+  upfrontCosts?: number;
+  takafulTotal?: number;
+  totalCostOfOwnership?: number;
+  paymentToIncomePercent?: number;
+};
+
+const ratePercent = (fraction: number | undefined) =>
+  fraction !== undefined && Number.isFinite(fraction) ? Math.round(fraction * 10000) / 100 : null;
+
+/**
+ * The Compare all entries (and, when costs or income are used, their cost and income rows) as
+ * plain numbers in whole cents, ready to save and to print.
+ */
+export function comparisonSummary(entries: CompareEntry[], costRows: CompareCostEntry[]): ComparisonSummaryEntry[] {
+  return entries.map((entry) => {
+    const extra = costRows.find((row) => row.type === entry.type);
+    return {
+      type: entry.type,
+      first: toCentsNumber(entry.first) / 100,
+      last: toCentsNumber(entry.last) / 100,
+      totalRent: toCentsNumber(entry.totalRent) / 100,
+      totalPaid: toCentsNumber(entry.totalPaid) / 100,
+      annualMonthlyPercent: ratePercent(entry.rates?.annualMonthly),
+      trueEffectivePercent: ratePercent(entry.rates?.trueEffective),
+      lowest: entry.lowest,
+      yearlyFirstPayments: yearlyFirstPayments(entry.rows.map((row) => row.payment)),
+      ...(extra?.costs && extra.totalCost !== null
+        ? {
+          upfrontCosts: toCentsNumber(extra.costs.upfront) / 100,
+          takafulTotal: toCentsNumber(extra.costs.takaful) / 100,
+          totalCostOfOwnership: toCentsNumber(extra.totalCost) / 100,
+        }
+        : {}),
+      ...(extra?.income ? { paymentToIncomePercent: extra.income.percent } : {}),
+    };
+  });
+}

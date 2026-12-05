@@ -6,13 +6,14 @@ import { useVault } from "../features/phase18/hooks/useVault";
 import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
-import { islamicMortgageReport } from "../lib/calculatorReports";
+import { islamicMortgageReport, mortgageComparisonReport } from "../lib/calculatorReports";
 import MortgageOwnership from "../components/MortgageOwnership";
 import MortgageCompare from "../components/MortgageCompare";
 import MortgageRateByYear from "../components/MortgageRateByYear";
 import MortgagePayoff from "../components/MortgagePayoff";
 import MortgageExtra, { type ExtraSummary } from "../components/MortgageExtra";
 import MortgageCosts from "../components/MortgageCosts";
+import MortgageReportActions from "../components/MortgageReportActions";
 import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
@@ -34,6 +35,7 @@ import {
   compareAllFloating,
   compareAllFor,
   compareCosts,
+  comparisonSummary,
   costInputErrors,
   earlyPayoff,
   extraInputErrors,
@@ -483,6 +485,23 @@ export default function IslamicMortgageCalculator() {
     await downloadXlsx(data, xlsxFileName("islamic-mortgage"));
   }
 
+  // Phase 145C, Compare all view only: the comparison (whole cents, rates to 2 decimals). It is
+  // saved only by "Save comparison", added after every earlier key; the normal saves and the
+  // exports never include it.
+  const comparison = useMemo(
+    () => (compared.length ? comparisonSummary(compared, comparedCosts) : null),
+    [compared, comparedCosts],
+  );
+  const comparisonResults = useMemo(
+    () => (comparison ? { ...results, comparison } : null),
+    [results, comparison],
+  );
+
+  async function downloadComparisonReport() {
+    if (!valid || !comparisonResults) throw new Error("Enter valid mortgage values before downloading the PDF report.");
+    await downloadReport(mortgageComparisonReport(inputs, comparisonResults));
+  }
+
   async function exportReport() {
     const data = getReportData();
     if (!data) throw new Error("Enter valid mortgage values before exporting a PDF.");
@@ -722,7 +741,19 @@ export default function IslamicMortgageCalculator() {
               {MORTGAGE_COMPARE_SCREEN.toggle.compare}
             </button>
           </div>
-          {view === "compare" ? <MortgageCompare entries={compared} methodNote={compareNote} costRows={comparedCosts} /> : (
+          {view === "compare" ? (
+            <>
+              <MortgageCompare entries={compared} methodNote={compareNote} costRows={comparedCosts} />
+              {comparisonResults ? (
+                <MortgageReportActions
+                  inputs={inputs}
+                  results={comparisonResults}
+                  onDownload={downloadComparisonReport}
+                  disabled={!valid || (isFree && !hasCalculated)}
+                />
+              ) : null}
+            </>
+          ) : (
             <>
               <section className="special-calculator-summary" aria-label="Islamic mortgage calculation results">
                 <article className="panel special-calculator-metric"><span>{F.monthlyPayment.label}</span><strong>{money.format(monthlyPayment)}</strong></article>

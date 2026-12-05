@@ -496,6 +496,32 @@ export const MORTGAGE_INCOME_SCREEN = {
   },
 } as const;
 
+/**
+ * Phase 145C: the PDF comparison report (Download PDF report) and Save comparison, in the
+ * Compare all view of the Islamic Mortgage page; the comparison sections of a saved deal's PDF.
+ */
+export const MORTGAGE_REPORT_SCREEN = {
+  download: "Download PDF report",
+  preparing: "Preparing report…",
+  downloadError: "Unable to download the PDF report.",
+  save: "Save comparison",
+  saving: "Saving comparison…",
+  login: "Login to Save comparison",
+  saved: "Comparison saved.",
+  savedCloud: (scope: string) => `Comparison saved to your vault (${scope}).`,
+  saveError: "Unable to save this comparison.",
+  note:
+    "Download PDF report prints all three finance types, two charts, and the first 12 months and a yearly summary of the selected type. Save comparison saves this deal together with the comparison.",
+  title: "Islamic Mortgage Comparison Report",
+  subtitle: (type: string) => `Selected finance type: ${type}. All three finance types are worked out with the same inputs.`,
+  table: { title: "All three finance types", corner: "Finance type", lowest: "lowest total cost", above: "above 40%" },
+  paymentChart: { title: "Monthly payment by year", note: "The first monthly payment of each year.", start: "Year 1", end: (years: number) => `Year ${years}` },
+  costChart: { title: "Total paid", note: "Down payment + financed amount + total profit or rent." },
+  firstMonths: (title: string) => `${title}: first 12 months`,
+  yearly: { title: (type: string) => `Yearly summary: ${type}`, year: "Year", paid: "Paid", balance: "Balance at year end" },
+  advice: "For illustration only, not financial advice. Check all costs and terms with your bank.",
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;

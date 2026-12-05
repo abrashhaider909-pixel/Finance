@@ -38,6 +38,31 @@ export type ReportTable = {
   minRowsOnPage?: number;
 };
 
+/**
+ * Phase 145C: a chart drawn in the PDF only, with lines and boxes (CSV and Excel ignore it).
+ * `afterTable` is the index in [...tables, ...pdfOnlyTables] after which it is drawn; without it
+ * (or past the last table) it is drawn after every table.
+ */
+export type ReportLineChart = {
+  kind: "line";
+  title: string;
+  note?: string;
+  series: Array<{ label: string; values: number[]; dashed?: boolean }>;
+  startLabel: string;
+  endLabel: string;
+  afterTable?: number;
+};
+
+export type ReportBarChart = {
+  kind: "bar";
+  title: string;
+  note?: string;
+  bars: Array<{ label: string; value: number; highlight?: boolean }>;
+  afterTable?: number;
+};
+
+export type ReportChart = ReportLineChart | ReportBarChart;
+
 export type ReportAudit = {
   id: string;
   /** PNG data URL. When omitted, buildReport generates one locally for the ID; null means no QR. */
@@ -53,6 +78,8 @@ export type ReportData = {
   tables?: ReportTable[];
   /** Printed after `tables` in the PDF only; CSV and Excel ignore them. Optional, used by Zakat. */
   pdfOnlyTables?: ReportTable[];
+  /** Phase 145C: charts printed in the PDF only. Optional; without it the PDF is exactly as before. */
+  charts?: ReportChart[];
   audit?: ReportAudit | null;
   disclaimer?: string;
   fileName?: string;
@@ -75,6 +102,10 @@ const FOOTER_H = 22; // reserved space above bottom edge
 const CONTENT_TOP = HEADER_H + 8;
 // Schedule-table row height: 8pt text x 1.15 line height + 2 x 1.6mm padding, rounded up.
 const TABLE_ROW_H = 6.6;
+// Phase 145C: chart sizes (mm) and the series colours (brand green, gold, blue).
+const CHART_LINE_H = 62;
+const CHART_BAR_ROW_H = 8;
+const CHART_COLORS: Array<[number, number, number]> = [[26, 61, 46], [176, 125, 32], [45, 95, 160]];
 
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 function numberFormatter(decimals: number): Intl.NumberFormat {
@@ -277,7 +308,105 @@ export async function buildReport(data: ReportData): Promise<jsPDF> {
     }
   }
 
+  // Phase 145C: the charts, each after its table (none when data.charts is absent).
+  const allTables = [...(data.tables ?? []), ...(data.pdfOnlyTables ?? [])];
+  const charts = data.charts ?? [];
+  const chartNote = (note: string | undefined) => {
+    if (!note) return;
+    pdf.setFont("helvetica", "italic");
+    pdf.setFontSize(8);
+    pdf.setTextColor(...MUTED);
+    const lines = pdf.splitTextToSize(note, contentWidth) as string[];
+    pdf.text(lines, MARGIN, y + 2);
+    y += 1 + lines.length * 3.6;
+  };
+  const drawChart = (chart: ReportChart) => {
+    const rowCount = chart.kind === "bar" ? chart.bars.length : 0;
+    const height = chart.kind === "line" ? CHART_LINE_H + 6 + 5 * Math.ceil(chart.series.length / 3) : rowCount * CHART_BAR_ROW_H + 4;
+    ensureSpace(14 + height);
+    sectionHeading(chart.title);
+    y += 2;
+    chartNote(chart.note);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8);
+    if (chart.kind === "line") {
+      const values = chart.series.flatMap((series) => series.values).filter(Number.isFinite);
+      const max = Math.max(0, ...values);
+      const left = MARGIN + 22;
+      const width = contentWidth - 22;
+      const top = y + 3;
+      const bottom = top + CHART_LINE_H - 8;
+      const points = Math.max(0, ...chart.series.map((series) => series.values.length));
+      pdf.setDrawColor(...RULE);
+      pdf.setLineWidth(0.2);
+      pdf.line(left, top, left + width, top);
+      pdf.line(left, (top + bottom) / 2, left + width, (top + bottom) / 2);
+      pdf.setDrawColor(...MUTED);
+      pdf.line(left, bottom, left + width, bottom);
+      pdf.setTextColor(...MUTED);
+      pdf.text(formatValue(max, "money"), left - 2, top + 1, { align: "right" });
+      pdf.text(formatValue(0, "money"), left - 2, bottom + 1, { align: "right" });
+      pdf.text(chart.startLabel, left, bottom + 4.5);
+      pdf.text(chart.endLabel, left + width, bottom + 4.5, { align: "right" });
+      if (max > 0 && points > 0) {
+        const x = (index: number) => (points > 1 ? left + (index / (points - 1)) * width : left + width / 2);
+        const yAt = (value: number) => bottom - (Math.min(max, Math.max(0, Number.isFinite(value) ? value : 0)) / max) * (bottom - top);
+        chart.series.forEach((series, seriesIndex) => {
+          pdf.setDrawColor(...CHART_COLORS[seriesIndex % CHART_COLORS.length]);
+          pdf.setLineWidth(0.6);
+          if (series.dashed) pdf.setLineDashPattern([1.6, 1.2], 0);
+          if (series.values.length === 1) pdf.line(x(0) - 1.5, yAt(series.values[0]), x(0) + 1.5, yAt(series.values[0]));
+          for (let index = 1; index < series.values.length; index += 1) {
+            pdf.line(x(index - 1), yAt(series.values[index - 1]), x(index), yAt(series.values[index]));
+          }
+          if (series.dashed) pdf.setLineDashPattern([], 0);
+        });
+      }
+      // Legend, three to a line.
+      let legendY = bottom + 9;
+      chart.series.forEach((series, seriesIndex) => {
+        const column = seriesIndex % 3;
+        if (seriesIndex > 0 && column === 0) legendY += 5;
+        const legendX = MARGIN + column * (contentWidth / 3);
+        pdf.setFillColor(...CHART_COLORS[seriesIndex % CHART_COLORS.length]);
+        pdf.rect(legendX, legendY - 2.4, 3, 3, "F");
+        pdf.setTextColor(...INK);
+        pdf.text(`${series.label}${series.dashed ? " (dashed)" : ""}`, legendX + 4.5, legendY);
+      });
+      y = legendY + 8;
+      return;
+    }
+    const max = Math.max(0, ...chart.bars.map((bar) => bar.value).filter(Number.isFinite));
+    const labelWidth = 52;
+    const valueWidth = 32;
+    const track = contentWidth - labelWidth - valueWidth;
+    chart.bars.forEach((bar, index) => {
+      const rowY = y + 2 + index * CHART_BAR_ROW_H;
+      const share = max > 0 && Number.isFinite(bar.value) ? Math.min(1, Math.max(0, bar.value / max)) : 0;
+      pdf.setFont("helvetica", bar.highlight ? "bold" : "normal");
+      pdf.setTextColor(...INK);
+      pdf.text(bar.label, MARGIN, rowY + 3.6);
+      pdf.setFillColor(...STRIPE);
+      pdf.rect(MARGIN + labelWidth, rowY, track, 5, "F");
+      pdf.setFillColor(...CHART_COLORS[index % CHART_COLORS.length]);
+      if (share > 0) pdf.rect(MARGIN + labelWidth, rowY, track * share, 5, "F");
+      pdf.text(formatValue(bar.value, "money"), MARGIN + contentWidth, rowY + 3.6, { align: "right" });
+    });
+    pdf.setFont("helvetica", "normal");
+    y += 2 + chart.bars.length * CHART_BAR_ROW_H + 6;
+  };
+  const drawChartsAfter = (index: number) => {
+    for (const chart of charts) {
+      const at = chart.afterTable !== undefined && chart.afterTable < allTables.length ? chart.afterTable : allTables.length - 1;
+      if (at === index) drawChart(chart);
+    }
+  };
+  if (charts.length && !allTables.length) drawChartsAfter(-1);
+  let tableIndex = -1;
+
   for (const table of [...(data.tables ?? []), ...(data.pdfOnlyTables ?? [])]) {
+    tableIndex += 1;
+    if (charts.length && tableIndex > 0) drawChartsAfter(tableIndex - 1);
     if (table.minRowsOnPage && table.rows.length) {
       pdf.setFont("helvetica", "italic");
       pdf.setFontSize(8);
@@ -326,6 +455,7 @@ export async function buildReport(data: ReportData): Promise<jsPDF> {
     });
     y = lastTableY(pdf, y) + 8;
   }
+  if (charts.length && allTables.length) drawChartsAfter(allTables.length - 1);
 
   // Header and footer on every page, now that the page count is known.
   const disclaimer = data.disclaimer ?? DEFAULT_DISCLAIMER;

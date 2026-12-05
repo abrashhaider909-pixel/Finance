@@ -3782,3 +3782,25 @@ a {
 .mortgage-income-compare-note {
   margin: 12px 0 0;
 }
+
+/* Phase 145C: Islamic Mortgage, Compare all view: Download PDF report and Save comparison. */
+.mortgage-report-actions {
+  margin-top: 16px;
+  padding: 16px 18px;
+}
+
+.mortgage-report-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mortgage-report-message,
+.mortgage-report-error {
+  display: block;
+  margin-top: 10px;
+}
+
+.mortgage-report-note {
+  margin: 12px 0 0;
+}

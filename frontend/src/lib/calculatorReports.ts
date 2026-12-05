@@ -1,5 +1,5 @@
-import { formatValue, type ReportData, type ReportField, type ReportTable } from "./pdfReport";
-import { INCOME_WARNING_PERCENT, rentRateRows } from "./homeFinance";
+import { formatValue, type ReportChart, type ReportData, type ReportField, type ReportTable } from "./pdfReport";
+import { CHART_MAX_POINTS, INCOME_WARNING_PERCENT, rentRateRows, yearlySummary, type ComparisonSummaryEntry } from "./homeFinance";
 import { LOCAL_HIJRI_DATES, bothDatesText, gregorianText, type LocalHijriDate } from "./hijri";
 import { RECIPIENT_CATEGORIES, paymentTotals, savedPayments } from "./zakatPayments";
 import { OTHER_ASSETS, SCHOOLS, hasNisabChoice, nisabBasis, zakatRate, type School } from "./zakat";
@@ -7,12 +7,14 @@ import {
   IJARA,
   ISLAMIC_MORTGAGE,
   MUDARABA,
+  MORTGAGE_COMPARE_SCREEN,
   MORTGAGE_COSTS_SCREEN,
   MORTGAGE_FLOATING_SCREEN,
   MORTGAGE_INCOME_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
   MORTGAGE_EXTRA_SCREEN,
   MORTGAGE_PAYOFF_SCREEN,
+  MORTGAGE_REPORT_SCREEN,
   MURABAHA,
   MUSHARAKA,
   OLD_IJARA_METHOD_NOTE,
@@ -268,6 +270,127 @@ function incomeResultRows(results: Values): ReportField[] {
   ];
 }
 
+const FINANCE_TYPES = ["Murabaha", "Ijara", "Diminishing Musharakah"];
+const finiteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+/**
+ * Phase 145C: the saved comparison (one entry per finance type), or null when the deal has none
+ * or it is damaged (then nothing of it is printed).
+ */
+function savedComparison(results: Values): ComparisonSummaryEntry[] | null {
+  const value = results.comparison;
+  if (!Array.isArray(value) || !value.length || value.length > 3) return null;
+  const usable = value.every((entry) => {
+    if (typeof entry !== "object" || entry === null) return false;
+    const item = entry as Record<string, unknown>;
+    return FINANCE_TYPES.includes(item.type as string) &&
+      ["first", "last", "totalRent", "totalPaid"].every((key) => finiteNumber(item[key])) &&
+      Array.isArray(item.yearlyFirstPayments) && item.yearlyFirstPayments.length <= CHART_MAX_POINTS &&
+      item.yearlyFirstPayments.every(finiteNumber);
+  });
+  return usable ? (value as ComparisonSummaryEntry[]) : null;
+}
+
+/** Phase 145C: the lines under the comparison table, read from the saved inputs, then the advice line. */
+function comparisonNote(inputs: Values, comparison: ComparisonSummaryEntry[]): string {
+  return [
+    inputs.paymentMethod === "level" ? MORTGAGE_LEVEL_SCREEN.compareNote : "",
+    inputs.rentBasis === "floating" ? MORTGAGE_FLOATING_SCREEN.compareNote(formatValue(inputs.profitRatePercent, "percent")) : "",
+    finiteNumber(inputs.payoffMonth) || savedWithExtras(inputs) ? MORTGAGE_PAYOFF_SCREEN.compareNote : "",
+    comparison.some((entry) => finiteNumber(entry.totalCostOfOwnership) || finiteNumber(entry.paymentToIncomePercent))
+      ? MORTGAGE_INCOME_SCREEN.compare.note
+      : "",
+    MORTGAGE_REPORT_SCREEN.advice,
+  ].filter(Boolean).join(" ");
+}
+
+/** Phase 145C: the comparison table: a row per figure, a column per finance type (all text, as printed). */
+function comparisonTable(inputs: Values, comparison: ComparisonSummaryEntry[]): ReportTable {
+  const rows = MORTGAGE_COMPARE_SCREEN.rows;
+  const words = MORTGAGE_REPORT_SCREEN.table;
+  const income = MORTGAGE_INCOME_SCREEN.compare;
+  const money = (value: unknown) => formatValue(value, "money");
+  const percent = (value: unknown) => formatValue(value, "percent");
+  const line = (label: string, cell: (entry: ComparisonSummaryEntry) => string) =>
+    Object.fromEntries([["label", label], ...comparison.map((entry, index) => [`type${index}`, cell(entry)])]);
+  const withCosts = comparison.some((entry) => finiteNumber(entry.totalCostOfOwnership));
+  const withIncome = comparison.some((entry) => finiteNumber(entry.paymentToIncomePercent));
+  const asEntered = (type: string) => (type === "Ijara" || type === "Diminishing Musharakah" ? ` ${income.asEntered}` : "");
+  return {
+    title: words.title,
+    note: comparisonNote(inputs, comparison),
+    columns: [
+      { key: "label", label: words.corner },
+      ...comparison.map((entry, index) => ({ key: `type${index}`, label: entry.type })),
+    ],
+    rows: [
+      line(rows.first, (entry) => money(entry.first)),
+      line(rows.last, (entry) => money(entry.last)),
+      line(rows.totalRent, (entry) => money(entry.totalRent)),
+      line(rows.totalPaid, (entry) => `${money(entry.totalPaid)}${entry.lowest ? ` (${words.lowest})` : ""}`),
+      line(rows.annualMonthly, (entry) => percent(entry.annualMonthlyPercent)),
+      line(rows.trueEffective, (entry) => percent(entry.trueEffectivePercent)),
+      ...(withCosts
+        ? [
+          line(income.upfront, (entry) => money(entry.upfrontCosts)),
+          line(income.takaful, (entry) => `${money(entry.takafulTotal)}${asEntered(entry.type)}`),
+          line(income.totalCost, (entry) => money(entry.totalCostOfOwnership)),
+        ]
+        : []),
+      ...(withIncome
+        ? [line(income.income, (entry) => `${percent(entry.paymentToIncomePercent)}${(entry.paymentToIncomePercent ?? 0) > INCOME_WARNING_PERCENT ? ` (${words.above})` : ""}`)]
+        : []),
+    ],
+    minRowsOnPage: 6,
+  };
+}
+
+/** Phase 145C: the yearly summary of the deal's own (selected type's) schedule. */
+function yearlySummaryTable(type: string | null, results: Values): ReportTable {
+  const columns = mortgageScheduleColumns(type);
+  const words = MORTGAGE_REPORT_SCREEN.yearly;
+  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+  const rows = yearlySummary(scheduleRows(results.amortizationSchedule).map((row) => ({
+    unit: number(row.principal), rent: number(row.profit), balance: number(row.balance),
+  })));
+  return {
+    title: words.title(type ?? "selected type"),
+    columns: [
+      { key: "year", label: words.year, format: "number", decimals: 0 },
+      { key: "paid", label: words.paid, format: "money" },
+      { key: "unit", label: columns.principal, format: "money" },
+      { key: "rent", label: columns.profit, format: "money" },
+      { key: "balance", label: words.balance, format: "money" },
+    ],
+    rows,
+    minRowsOnPage: 10,
+  };
+}
+
+/** Phase 145C: the payment chart (first payment of each year) and the total paid chart. */
+function comparisonCharts(comparison: ComparisonSummaryEntry[], afterTable: number): ReportChart[] {
+  const words = MORTGAGE_REPORT_SCREEN;
+  const years = Math.max(0, ...comparison.map((entry) => entry.yearlyFirstPayments.length));
+  return [
+    {
+      kind: "line",
+      title: words.paymentChart.title,
+      note: words.paymentChart.note,
+      series: comparison.map((entry) => ({ label: entry.type, values: entry.yearlyFirstPayments, ...(entry.type === "Ijara" ? { dashed: true } : {}) })),
+      startLabel: words.paymentChart.start,
+      endLabel: words.paymentChart.end(years),
+      afterTable,
+    },
+    {
+      kind: "bar",
+      title: words.costChart.title,
+      note: words.costChart.note,
+      bars: comparison.map((entry) => ({ label: entry.type, value: entry.totalPaid, highlight: entry.lowest })),
+      afterTable,
+    },
+  ];
+}
+
 export function islamicMortgageReport(inputs: Values, results: Values): ReportData {
   const type = typeof inputs.type === "string" ? inputs.type : null;
   const oldMethod = type === "Ijara" && savedWithOldIjaraMethod(inputs, "profitRatePercent");
@@ -281,6 +404,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
   const withCosts = savedWithCosts(results);
   // Phase 145B: deals saved with an income only.
   const withIncome = savedWithIncome(inputs, results);
+  // Phase 145C: deals saved with "Save comparison" only.
+  const comparison = savedComparison(results);
   // Phase 141B: headings for the deal's type, the same as on the page.
   const columns = mortgageScheduleColumns(type);
   return {
@@ -334,8 +459,56 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       },
     ],
     // Phase 144A: printed in the PDF only, so the CSV and Excel keep one data table.
-    ...(floatingKibor ? { pdfOnlyTables: [floatingRateTable(inputs, floatingKibor, results)] } : {}),
+    // Phase 145C: a deal saved with "Save comparison" also gets the comparison table, the two
+    // charts and the yearly summary, in the PDF only (CSV and Excel are unchanged).
+    ...(comparison
+      ? {
+        pdfOnlyTables: [
+          ...(floatingKibor ? [floatingRateTable(inputs, floatingKibor, results)] : []),
+          comparisonTable(inputs, comparison),
+          yearlySummaryTable(type, results),
+        ],
+        charts: comparisonCharts(comparison, floatingKibor ? 2 : 1),
+      }
+      : floatingKibor ? { pdfOnlyTables: [floatingRateTable(inputs, floatingKibor, results)] } : {}),
     fileName: fileName("islamic-mortgage"),
+  };
+}
+
+/**
+ * Phase 145C: the PDF comparison report of the Compare all view (Download PDF report): the inputs
+ * and key results of the selected type, the comparison table, the two charts, the first 12 months
+ * and the yearly summary of the selected type. PDF only.
+ */
+export function mortgageComparisonReport(inputs: Values, results: Values): ReportData {
+  const base = islamicMortgageReport(inputs, results);
+  const type = typeof inputs.type === "string" ? inputs.type : null;
+  const comparison = savedComparison(results) ?? [];
+  const columns = mortgageScheduleColumns(type);
+  const words = MORTGAGE_REPORT_SCREEN;
+  return {
+    title: words.title,
+    subtitle: type ? words.subtitle(type) : undefined,
+    inputs: base.inputs,
+    results: base.results,
+    tables: [
+      comparisonTable(inputs, comparison),
+      {
+        title: words.firstMonths(mortgageScheduleTitle(type)),
+        columns: [
+          { key: "month", label: columns.month, format: "number", decimals: 0 },
+          { key: "payment", label: columns.payment, format: "money" },
+          { key: "principal", label: columns.principal, format: "money" },
+          { key: "profit", label: columns.profit, format: "money" },
+          { key: "balance", label: columns.balance, format: "money" },
+        ],
+        rows: scheduleRows(results.amortizationSchedule).slice(0, 12),
+        minRowsOnPage: 12,
+      },
+      yearlySummaryTable(type, results),
+    ],
+    charts: comparisonCharts(comparison, 0),
+    fileName: fileName("islamic-mortgage-comparison"),
   };
 }
 

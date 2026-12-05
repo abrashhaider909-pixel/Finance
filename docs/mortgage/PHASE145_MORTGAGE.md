@@ -1,6 +1,6 @@
 # Phase 145: Islamic Mortgage total cost of ownership, affordability and comparison report
 
-Phase 145 is built in four stages: 145A costs and total cost of ownership (Single type view), 145B monthly income and the Compare all rows, 145C the PDF comparison report, 145D wording and final checks. 145A and 145B are built so far.
+Phase 145 is built in four stages: 145A costs and total cost of ownership (Single type view), 145B monthly income and the Compare all rows, 145C the PDF comparison report, 145D wording and final checks. 145A, 145B and 145C are built so far.
 
 ## What changed (145A): costs and total cost of ownership
 
@@ -136,3 +136,55 @@ Compare all with Takaful 0.5% and fees 2,400 + 9,000 + 1,500 (upfront 12,900.00 
 - The Vault, its exports, the Compare page and share links work with income deals.
 
 Code: `INCOME_MAX`, `INCOME_WARNING_PERCENT`, `IncomeShare`, `highestPayment`, `paymentToIncome`, `incomeInputErrors`, `CompareCostEntry` and `compareCosts` in `frontend/src/lib/homeFinance.ts` (added; no existing function changed, including `compareAll`, `compareAllFor` and `compareAllFloating`), `MORTGAGE_INCOME_SCREEN` in `frontend/src/lib/glossary.ts`, the optional `costRows` of `frontend/src/components/MortgageCompare.tsx` (not given: the table is exactly as before), the income rows in `islamicMortgageReport` (`frontend/src/lib/calculatorReports.ts`), the field, card and warning in `frontend/src/calculators/IslamicMortgageCalculator.tsx`, and the `mortgage-income-*` classes in `frontend/src/site.css`. Tests: `frontend/src/__tests__/homeFinance/mortgageIncome.test.tsx`, `frontend/src/__tests__/account/mortgageIncomeFreePlan.test.tsx` and `frontend/src/__tests__/shareLinks/sharedIncomeMortgage.test.tsx`.
+
+## What changed (145C): the PDF comparison report and Save comparison
+
+Two new buttons in the **Compare all** view only (both `type="button"`, never the calculate button's class): **Download PDF report** and **Save comparison**. They follow the same free-plan rule as the exports: nothing before the one free calculation, then both work. The normal **Save to Dashboard**, **Save to Vault** and the existing **Export PDF**, **CSV** and **Excel** are exactly as before in both views.
+
+### Download PDF report
+
+A PDF only (no CSV or Excel), "Islamic Mortgage Comparison Report":
+
+1. The inputs and key results of the selected finance type (as in its normal PDF).
+2. **All three finance types**: first and last monthly payment, total profit or rent, total paid ("(lowest total cost)" on the lowest), the two annual rates, and, when used, upfront costs, Takaful over the term ("(as entered)" for Ijara and Diminishing Musharakah), total cost of ownership and payment as % of income ("(above 40%)"). Under it: the Level, floating-rent and early payoff lines when they apply, and "For illustration only, not financial advice. Check all costs and terms with your bank."
+3. Two charts drawn with jsPDF lines and boxes (no new package): **Monthly payment by year** (the first monthly payment of each year, at most 40 points; Ijara dashed) and **Total paid** (one bar per type, the lowest in bold).
+4. The selected type's **first 12 months** and a **yearly summary** (year, paid, unit purchase or cost portion, rent or profit, balance at year end) instead of the full schedule.
+
+### Save comparison
+
+Saves the same deal as **Save to Dashboard** (same Vault save, sign-in handling and plan rule) plus one more result key, `comparison`, after every earlier key (including the 145A and 145B keys). Messages: "Comparison saved." (or "Comparison saved to your vault (...)." in cloud mode) and "Unable to save this comparison."; signed out it is a "Login to Save comparison" link. **Only this button** saves `comparison`.
+
+`comparison` is one entry per finance type: `type`, `first`, `last`, `totalRent`, `totalPaid` (whole cents), `annualMonthlyPercent` and `trueEffectivePercent` (percent to 2 decimals, or null when there is none, as with 100% down), `lowest`, `yearlyFirstPayments` (whole cents, at most 40), and `upfrontCosts`, `takafulTotal`, `totalCostOfOwnership`, `paymentToIncomePercent` only when costs or an income were used.
+
+- The **Vault PDF** of a deal with `comparison` adds the comparison table, the two charts and the yearly summary (PDF only). Its CSV and Excel are exactly those of the same deal without it; the 145A and 145B rows stay as they are. The Vault card shows the plain figures only.
+- The **live Export PDF** never includes the comparison.
+- The **share link** page shows the report's inputs, results and main table only (it has no PDF button), so it shows the deal as before and never the comparison raw. The share code is unchanged.
+- Old deals, and deals with a damaged `comparison`, export exactly as before. The PDFs of the Ijara, Murabaha, Musharaka, Takaful, Zakat and Bond reports are byte-identical to before (checked by hash).
+
+### Checked values
+
+Checked with a separate script outside the app and against the app's own functions before the tests were written (defaults: 300,000, 20% down, 5%, 25 years).
+
+| Yearly summary | Paid | Unit purchase | Rent | Balance at year end |
+|---|---|---|---|---|
+| Diminishing Musharakah, Equal, year 1 | 21,380.00 | 9,600.00 | 11,780.00 | 230,400.00 |
+| Diminishing Musharakah, Equal, year 25 | 9,860.00 | 9,600.00 | 260.00 | 0.00 |
+| Level, year 1 | 16,836.24 | 4,948.63 | 11,887.61 | 235,051.37 |
+| Level, year 25 | 16,833.86 | 16,386.73 | 447.13 | 0.00 |
+| Murabaha, every year | 21,600.00 | 9,600.00 | 12,000.00 | |
+| 1 year, year 1 | 246,500.00 | 240,000.00 | 6,500.00 | 0.00 |
+| 40 years, year 1 / year 40 | 17,862.50 / 6,162.50 | 6,000.00 | 11,862.50 / 162.50 | 234,000.00 / 0.00 |
+
+| Comparison | Murabaha | Ijara and Diminishing Musharakah |
+|---|---|---|
+| Equal: first / last | 1,800.00 / 1,800.00 | 1,800.00 / 803.33 |
+| Equal: total paid | 600,000.00 | 450,500.00 (lowest) |
+| Equal: rates | 7.67% / 7.94% | 5.00% / 5.12% |
+| Equal: payment chart | 1,800.00 every year | 1,800.00 falling by 40.00 a year to 840.00 (25 points) |
+| Level: first / last / total paid | unchanged | 1,403.02 / 1,400.64 / 480,903.62 |
+| 1 year: total paid | 312,000.00 (9.10% / 9.49%) | 306,500.00 (1 point) |
+| 40 years: total paid | 780,000.00 (7.05% / 7.28%) | 540,500.00 (40 points) |
+| 0% rate | 300,000.00, 0.00% | 300,000.00, 0.00% |
+| 100% down | 300,000.00, rates "-" | the same |
+
+Code: `YearSummaryRow`, `yearlySummary`, `CHART_MAX_POINTS`, `yearlyFirstPayments`, `ComparisonSummaryEntry` and `comparisonSummary` in `frontend/src/lib/homeFinance.ts` (added; no existing function changed), the optional `charts` field of `ReportData` in `frontend/src/lib/pdfReport.ts` (without it the PDF is exactly as before), `MORTGAGE_REPORT_SCREEN` in `frontend/src/lib/glossary.ts`, `mortgageComparisonReport` and the comparison sections of `islamicMortgageReport` in `frontend/src/lib/calculatorReports.ts`, `frontend/src/components/MortgageReportActions.tsx` (new), the Compare all view of `frontend/src/calculators/IslamicMortgageCalculator.tsx`, and the `mortgage-report-*` classes in `frontend/src/site.css`. Tests: `frontend/src/__tests__/homeFinance/mortgageReport.test.tsx`, `frontend/src/__tests__/pdf/pdfReportUnchanged.test.ts`, `frontend/src/__tests__/account/mortgageReportFreePlan.test.tsx`, `frontend/src/__tests__/account/mortgageReportSignedOut.test.tsx` and `frontend/src/__tests__/shareLinks/sharedComparisonMortgage.test.tsx`.
