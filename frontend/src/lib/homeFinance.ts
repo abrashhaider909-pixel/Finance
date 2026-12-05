@@ -127,3 +127,61 @@ export function ownershipPath(price: number, downAmount: number, units: number[]
   });
   return points;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 142B: the Compare all view (screen only; never saved or exported).
+// ---------------------------------------------------------------------------
+
+/** The order of the Compare all columns. */
+export const COMPARE_TYPES: readonly HomeFinanceType[] = ["Murabaha", "Ijara", "Diminishing Musharakah"];
+
+export type CompareEntry = {
+  type: HomeFinanceType;
+  rows: HomeFinanceRow[];
+  /** The first and last monthly payments. */
+  first: number;
+  last: number;
+  /** Total profit (Murabaha) or total rent. */
+  totalRent: number;
+  /** Down payment + financed amount + total profit or rent, as on the page. */
+  totalPaid: number;
+  rates: RateSummary | null;
+  /** True for every type whose total paid is the lowest (to the cent); ties are all marked. */
+  lowest: boolean;
+};
+
+/**
+ * The same price, down payment, rate and term worked out for each finance type, with the same
+ * steps as the page. Returns [] when the inputs are not usable.
+ */
+export function compareAll(price: number, downPercent: number, annualRatePercent: number, years: number): CompareEntry[] {
+  const usable =
+    Number.isFinite(price) && price > 0 &&
+    Number.isFinite(downPercent) && downPercent >= 0 && downPercent <= 100 &&
+    Number.isFinite(annualRatePercent) && annualRatePercent >= 0 &&
+    Number.isInteger(years) && years >= 1;
+  if (!usable) return [];
+  const downAmount = price * downPercent / 100;
+  const financed = price * (1 - downPercent / 100);
+  const entries = COMPARE_TYPES.map((type) => {
+    const rows = homeFinanceSchedule(financed, annualRatePercent, years, type);
+    const rent = totalRent(rows);
+    return {
+      type,
+      rows,
+      first: rows[0]?.payment ?? 0,
+      last: rows.at(-1)?.payment ?? 0,
+      totalRent: rent,
+      totalPaid: downAmount + financed + rent,
+      rates: rows.length ? rateSummary(financed, rows.map((row) => row.payment)) : null,
+      lowest: false,
+    };
+  });
+  const finite = entries.map(({ totalPaid }) => totalPaid).filter(Number.isFinite);
+  if (!finite.length) return entries;
+  const lowestPaid = Math.min(...finite);
+  return entries.map((entry) => ({
+    ...entry,
+    lowest: Number.isFinite(entry.totalPaid) && entry.totalPaid - lowestPaid < 0.005,
+  }));
+}

@@ -225,6 +225,33 @@ export const MORTGAGE_RATES_SCREEN = {
   },
 } as const;
 
+/** Phase 142B: screen-only words for the Compare all view (never saved or exported). */
+export const MORTGAGE_COMPARE_SCREEN = {
+  toggle: { label: "Mortgage view", single: "Single type", compare: "Compare all" },
+  eyebrow: "COMPARE",
+  title: "All three finance types",
+  intro: "The same price, down payment, rate and term, worked out for each finance type.",
+  exportNote: "Save and Export use the selected finance type.",
+  corner: "Finance type",
+  rows: {
+    first: "First monthly payment",
+    last: "Last monthly payment",
+    totalRent: "Total profit or rent",
+    totalPaid: "Total paid",
+    annualMonthly: "Annual rate (monthly compounding)",
+    trueEffective: "True effective annual rate",
+    ownership: "Ownership",
+  },
+  lowest: "Lowest total cost",
+  ownership: {
+    Murabaha: "You own the home from the start and pay the bank an agreed price in instalments.",
+    Ijara: "The bank owns the home and leases it to you; you buy it in units and own it at the end.",
+    "Diminishing Musharakah": "You and the bank own the home together; your share grows each month.",
+  } as Record<string, string>,
+  paymentChart: { title: "Monthly payment", matchNote: "Ijara and Diminishing Musharakah match here" },
+  costChart: { title: "Total paid", note: "Down payment + financed amount + total profit or rent." },
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;
