@@ -8,11 +8,12 @@ import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { islamicMortgageReport } from "../lib/calculatorReports";
 import { ISLAMIC_MORTGAGE, formLabel, mortgageScheduleTitle, mortgageTotalProfit } from "../lib/glossary";
+import { homeFinanceSchedule, type HomeFinanceType } from "../lib/homeFinance";
 
 const F = ISLAMIC_MORTGAGE.fields;
 const COLUMNS = ISLAMIC_MORTGAGE.tables.schedule.columns;
 
-type FinanceType = "Murabaha" | "Diminishing Musharakah" | "Ijara";
+type FinanceType = HomeFinanceType;
 type PaymentRow = {
   month: number;
   payment: number;
@@ -23,22 +24,11 @@ type PaymentRow = {
 
 const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** The shared schedule (lib/homeFinance.ts), with this page's row keys as saved before Phase 141A. */
 function buildSchedule(principal: number, annualRatePercent: number, years: number, type: FinanceType): PaymentRow[] {
-  const months = years * 12;
-  const principalPerMonth = principal / months;
-  const flatProfitPerMonth = principal * annualRatePercent / 100 / 12;
-  let balance = principal;
-  return Array.from({ length: months }, (_, index) => {
-    const month = index + 1;
-    const profit = type === "Murabaha"
-      ? principal * annualRatePercent / 100 * years / months
-      : type === "Ijara"
-        ? flatProfitPerMonth
-        : balance * annualRatePercent / 100 / 12;
-    const paidPrincipal = Math.min(principalPerMonth, balance);
-    balance = Math.max(0, balance - paidPrincipal);
-    return { month, payment: paidPrincipal + profit, principal: paidPrincipal, profit, balance };
-  });
+  return homeFinanceSchedule(principal, annualRatePercent, years, type).map(({ month, payment, unit, rent, balance }) => ({
+    month, payment, principal: unit, profit: rent, balance,
+  }));
 }
 
 export default function IslamicMortgageCalculator() {
@@ -70,7 +60,11 @@ export default function IslamicMortgageCalculator() {
   const totalPaid = price * downPercent / 100 + financed + totalProfit;
   const monthlyPayment = schedule[0]?.payment ?? 0;
   const inputs = useMemo(
-    () => ({ propertyPrice: price, downPaymentPercent: downPercent, profitRatePercent: rate, tenureYears: years, type }),
+    () => ({
+      propertyPrice: price, downPaymentPercent: downPercent, profitRatePercent: rate, tenureYears: years, type,
+      // Phase 141A: Ijara deals saved from now on charge rent on the remaining share.
+      ...(type === "Ijara" ? { rentOnRemaining: true } : {}),
+    }),
     [price, downPercent, rate, years, type],
   );
   const results = useMemo(
@@ -165,7 +159,7 @@ export default function IslamicMortgageCalculator() {
             </div>
           </section>
           <p className="calculator-assumption">
-            Illustrative estimate, not a bank quote. Murabaha uses fixed simple profit on the original financed amount over the full term. Ijara uses a flat rent on the original balance plus equal monthly equity. Diminishing Musharakah uses equal monthly equity buyouts and rent on the declining balance. Fees, taxes, insurance, residual value, and contract-specific terms are excluded.
+            Illustrative estimate, not a bank quote. Murabaha uses fixed simple profit on the original financed amount over the full term. Ijara and Diminishing Musharakah use equal monthly equity buyouts and rent on the bank's remaining share, so the payment falls each month. Fees, taxes, insurance, residual value, and contract-specific terms are excluded.
           </p>
         </>
       )}

@@ -8,6 +8,7 @@ import {
   MUDARABA,
   MURABAHA,
   MUSHARAKA,
+  OLD_IJARA_METHOD_NOTE,
   TAKAFUL,
   ZAKAT,
   exportLabel,
@@ -37,6 +38,23 @@ function scheduleRows(value: unknown): Record<string, unknown>[] {
 function fileName(slug: string): string {
   return `noorfinance-${slug}-${new Date().toISOString().slice(0, 10)}`;
 }
+
+/** A finite number above 0 (numbers, or numeric text as some old deals saved). */
+function positive(value: unknown): boolean {
+  const number = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+  return Number.isFinite(number) && number > 0;
+}
+
+/**
+ * Phase 141A: an Ijara deal saved before rent was charged on the remaining share. New deals
+ * save rentOnRemaining: true. At a rate of 0 the old and new numbers are the same, so no note.
+ */
+function savedWithOldIjaraMethod(inputs: Values, rateKey: string): boolean {
+  return inputs.rentOnRemaining !== true && positive(inputs[rateKey]);
+}
+
+/** The note as one extra row, so the CSV (which prints no subtitle) carries it too. */
+const OLD_IJARA_NOTE_ROW: ReportField = { label: "Note", value: OLD_IJARA_METHOD_NOTE, format: "text" };
 
 export function murabahaReport(inputs: Values, results: Values): ReportData {
   return {
@@ -73,9 +91,11 @@ export function murabahaReport(inputs: Values, results: Values): ReportData {
 }
 
 export function ijaraReport(inputs: Values, results: Values): ReportData {
+  const oldMethod = savedWithOldIjaraMethod(inputs, "ijaraRate");
+  const subtitle = "The bank owns the property and leases it to you; each payment is rent plus an equity purchase.";
   return {
     title: "Ijara Lease-to-Own Report",
-    subtitle: "The bank owns the property and leases it to you; each payment is rent plus an equity purchase.",
+    subtitle: oldMethod ? `${subtitle} ${OLD_IJARA_METHOD_NOTE}` : subtitle,
     inputs: [
       { label: exportLabel(IJARA.fields.propertyPrice), value: inputs.propertyPrice, format: "money" },
       { label: exportLabel(IJARA.fields.downPaymentPercent), value: inputs.downPaymentPercent, format: "percent" },
@@ -90,6 +110,7 @@ export function ijaraReport(inputs: Values, results: Values): ReportData {
       { label: exportLabel(IJARA.fields.downAmount), value: results.downAmount, format: "money" },
       { label: exportLabel(IJARA.fields.financed), value: results.financed, format: "money" },
       { label: exportLabel(IJARA.fields.residualValue), value: results.residualValue, format: "money" },
+      ...(oldMethod ? [OLD_IJARA_NOTE_ROW] : []),
     ],
     tables: [
       {
@@ -113,9 +134,10 @@ export function ijaraReport(inputs: Values, results: Values): ReportData {
 
 export function islamicMortgageReport(inputs: Values, results: Values): ReportData {
   const type = typeof inputs.type === "string" ? inputs.type : null;
+  const oldMethod = type === "Ijara" && savedWithOldIjaraMethod(inputs, "profitRatePercent");
   return {
     title: "Islamic Mortgage Report",
-    subtitle: type ? `Finance type: ${type}` : undefined,
+    subtitle: type ? `Finance type: ${type}${oldMethod ? `. ${OLD_IJARA_METHOD_NOTE}` : ""}` : undefined,
     inputs: [
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.propertyPrice), value: inputs.propertyPrice, format: "money" },
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.downPaymentPercent), value: inputs.downPaymentPercent, format: "percent" },
@@ -127,6 +149,7 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.monthlyPayment), value: results.monthlyPayment, format: "money" },
       { label: exportLabel(mortgageTotalProfit(type)), value: results.totalProfit, format: "money" },
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.totalPaid), value: results.totalPaid, format: "money" },
+      ...(oldMethod ? [OLD_IJARA_NOTE_ROW] : []),
     ],
     tables: [
       {

@@ -9,6 +9,7 @@ import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { ijaraReport } from "../lib/calculatorReports";
 import { IJARA, formLabel } from "../lib/glossary";
+import { homeFinanceSchedule } from "../lib/homeFinance";
 
 const F = IJARA.fields;
 const COLUMNS = IJARA.tables.schedule.columns;
@@ -41,23 +42,23 @@ const initialInputs: Inputs = {
   residualValuePercent: "0",
 };
 
+/**
+ * Phase 141A: the shared schedule (lib/homeFinance.ts). Rent is charged on the bank's remaining
+ * share, so it falls each month. The row keys are the same as before.
+ */
 function buildPaymentRows(financed: number, ratePercent: number, termYears: number): PaymentRow[] {
-  const months = termYears * 12;
-  const rent = financed * (ratePercent / 100) / 12;
-  const equity = financed / months;
   let cumulativeEquity = 0;
   let cumulativeRent = 0;
 
-  return Array.from({ length: months }, (_, index) => {
-    const month = index + 1;
-    cumulativeEquity += equity;
+  return homeFinanceSchedule(financed, ratePercent, termYears, "Ijara").map(({ month, payment, unit, rent }) => {
+    cumulativeEquity += unit;
     cumulativeRent += rent;
     return {
       month,
       year: Math.ceil(month / 12),
-      monthlyPayment: rent + equity,
+      monthlyPayment: payment,
       rent,
-      equity,
+      equity: unit,
       cumulativeEquity: Math.min(financed, cumulativeEquity),
       remainingFinanced: Math.max(0, financed - cumulativeEquity),
       cumulativeRent,
@@ -114,11 +115,6 @@ export default function IjaraCalculator() {
   const downAmount = propertyPrice * downPaymentPercent / 100;
   const financed = propertyPrice * (1 - downPaymentPercent / 100);
   const monthCount = termYears * 12;
-  const monthlyRent = financed * (rate / 100 / 12);
-  const monthlyPrincipal = monthCount > 0 ? financed / monthCount : 0;
-  const monthlyPayment = monthlyRent + monthlyPrincipal;
-  const totalPaid = monthlyPayment * monthCount + downAmount;
-  const totalRent = totalPaid - propertyPrice;
   const residualValue = propertyPrice * residualPercent / 100;
   const valid =
     Number.isFinite(propertyPrice) &&
@@ -139,6 +135,10 @@ export default function IjaraCalculator() {
     () => valid ? buildPaymentRows(financed, rate, termYears) : [],
     [financed, rate, termYears, valid],
   );
+  // Phase 141A: from the schedule, so rent is on the remaining share. Total paid includes the down payment.
+  const monthlyPayment = rows[0]?.monthlyPayment ?? 0;
+  const totalRent = rows.reduce((sum, row) => sum + row.rent, 0);
+  const totalPaid = downAmount + financed + totalRent;
   const maxCumulativePaid = totalPaid;
   const rentValues = rows.map((row) => row.cumulativeRent);
   const equityValues = rows.map((row) => row.cumulativeEquity);
@@ -200,6 +200,7 @@ export default function IjaraCalculator() {
         ijaraRate: rate,
         leaseTermYears: termYears,
         residualValuePercent: residualPercent,
+        rentOnRemaining: true,
       },
       { monthlyPayment, totalPaid, totalRent, downAmount, financed, residualValue, amortizationSchedule: rows },
     );
@@ -382,6 +383,7 @@ export default function IjaraCalculator() {
           ijaraRate: rate,
           leaseTermYears: termYears,
           residualValuePercent: residualPercent,
+          rentOnRemaining: true,
         }}
         results={{ monthlyPayment, totalPaid, totalRent, totalProfit: totalRent, downAmount, financed, residualValue, amortizationSchedule: rows }}
       />
@@ -395,6 +397,7 @@ export default function IjaraCalculator() {
             ijaraRate: rate,
             leaseTermYears: termYears,
             residualValuePercent: residualPercent,
+            rentOnRemaining: true,
           }}
           results={{ monthlyPayment, totalPaid, totalRent, totalProfit: totalRent, yield: rate, downAmount, financed, residualValue, amortizationSchedule: rows }}
         />
