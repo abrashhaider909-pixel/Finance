@@ -7,11 +7,17 @@ import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { islamicMortgageReport } from "../lib/calculatorReports";
-import { ISLAMIC_MORTGAGE, formLabel, mortgageScheduleTitle, mortgageTotalProfit } from "../lib/glossary";
+import {
+  HOME_FINANCE_SCREEN,
+  ISLAMIC_MORTGAGE,
+  formLabel,
+  mortgageScheduleColumns,
+  mortgageScheduleTitle,
+  mortgageTotalProfit,
+} from "../lib/glossary";
 import { homeFinanceSchedule, type HomeFinanceType } from "../lib/homeFinance";
 
 const F = ISLAMIC_MORTGAGE.fields;
-const COLUMNS = ISLAMIC_MORTGAGE.tables.schedule.columns;
 
 type FinanceType = HomeFinanceType;
 type PaymentRow = {
@@ -59,6 +65,11 @@ export default function IslamicMortgageCalculator() {
   const totalProfit = schedule.reduce((sum, row) => sum + row.profit, 0);
   const totalPaid = price * downPercent / 100 + financed + totalProfit;
   const monthlyPayment = schedule[0]?.payment ?? 0;
+  // Phase 141B, screen only (never saved or exported): the last payment and how total paid splits.
+  const lastMonthlyPayment = schedule.at(-1)?.payment ?? 0;
+  const monthlyPaymentsTotal = schedule.reduce((sum, row) => sum + row.payment, 0);
+  const downAmount = price * downPercent / 100;
+  const COLUMNS = mortgageScheduleColumns(type);
   const inputs = useMemo(
     () => ({
       propertyPrice: price, downPaymentPercent: downPercent, profitRatePercent: rate, tenureYears: years, type,
@@ -133,8 +144,12 @@ export default function IslamicMortgageCalculator() {
         <>
           <section className="special-calculator-summary" aria-label="Islamic mortgage calculation results">
             <article className="panel special-calculator-metric"><span>{F.monthlyPayment.label}</span><strong>{money.format(monthlyPayment)}</strong></article>
+            <article className="panel special-calculator-metric"><span>{HOME_FINANCE_SCREEN.lastMonthlyPayment.label}</span><strong>{money.format(lastMonthlyPayment)}</strong></article>
             <article className="panel special-calculator-metric"><span>{mortgageTotalProfit(type).label}</span><strong>{money.format(totalProfit)}</strong></article>
-            <article className="panel special-calculator-metric"><span>{F.totalPaid.label}</span><strong>{money.format(totalPaid)}</strong><small>{F.totalPaid.note}</small></article>
+            <article className="panel special-calculator-metric">
+              <span>{F.totalPaid.label}</span><strong>{money.format(totalPaid)}</strong><small>{F.totalPaid.note}</small>
+              <small className="home-finance-split">{HOME_FINANCE_SCREEN.paidSplit(money.format(monthlyPaymentsTotal), money.format(downAmount))}</small>
+            </article>
           </section>
           <section className="panel mortgage-schedule-section">
             <div className="mortgage-schedule-heading">
@@ -158,8 +173,9 @@ export default function IslamicMortgageCalculator() {
               </table>
             </div>
           </section>
+          <p className="calculator-assumption home-finance-type-note">{HOME_FINANCE_SCREEN.notes[type]}</p>
           <p className="calculator-assumption">
-            Illustrative estimate, not a bank quote. Murabaha uses fixed simple profit on the original financed amount over the full term. Ijara and Diminishing Musharakah use equal monthly equity buyouts and rent on the bank's remaining share, so the payment falls each month. Fees, taxes, insurance, residual value, and contract-specific terms are excluded.
+            Illustrative estimate, not a bank quote. Fees, taxes, insurance, residual value, and contract-specific terms are excluded.
           </p>
         </>
       )}
