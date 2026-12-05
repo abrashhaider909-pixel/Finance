@@ -174,6 +174,20 @@ export async function listVaultDeals(organizationId: string | null, userId: stri
   return deals;
 }
 
+/** One deal by id, as RLS lets this person see it (Phase 140C: the latest copy before a change). */
+export async function getVaultDeal(id: string): Promise<VaultDeal> {
+  let result: { data: unknown; error: unknown };
+  try {
+    result = await client().from("vault_deals").select(COLUMNS).eq("id", id).maybeSingle();
+  } catch (cause) {
+    throw toVaultError(cause);
+  }
+  if (result.error) throw toVaultError(result.error);
+  const deal = toVaultDeal(result.data);
+  if (!deal) throw new VaultError("not_found");
+  return deal;
+}
+
 export type NewVaultDeal = {
   organizationId: string | null;
   calculatorType: string;

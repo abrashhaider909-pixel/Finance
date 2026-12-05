@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { saveCalculation } from "./history";
 import SaveCalculationButton from "../components/SaveCalculationButton";
+import ZakatHistory from "../components/ZakatHistory";
 import { useCalculatorAccess } from "../hooks/useCalculatorAccess";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
@@ -203,7 +204,9 @@ function ChoiceField({ label, value, options, disabled, onChange, help }: Choice
 
 export default function ZakatCalculator() {
   const { consumeFreeCalculation, freeCalculationsUsed, isFree } = useCalculatorAccess();
-  const { deals: vaultDeals } = useVault();
+  const {
+    deals: vaultDeals, loading: vaultLoading, error: vaultError, canEdit: canEditDeal, updateDeal, mode: vaultMode,
+  } = useVault();
   const freeLimitReached = isFree && freeCalculationsUsed >= 1;
   const [hasCalculated, setHasCalculated] = useState(false);
   const [inputs, setInputs] = useState<Amounts>(initialInputs);
@@ -744,6 +747,14 @@ export default function ZakatCalculator() {
           results={{ ...deal.results, totalProfit: deal.results.zakatPayable }}
         />
       ) : null}
+      <ZakatHistory
+        deals={vaultDeals}
+        loading={vaultLoading}
+        error={vaultError}
+        canEdit={canEditDeal}
+        updateDeal={updateDeal}
+        mode={vaultMode}
+      />
     </div>
   );
 }

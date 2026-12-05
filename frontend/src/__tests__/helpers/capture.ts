@@ -14,6 +14,10 @@ export const captured = {
   savedDeals: [] as VaultDeal[],
   /** Deals the mocked useVault() returns (what the Vault page lists). */
   vaultDeals: [] as VaultDeal[],
+  /** Calls to the mocked useVault().updateDeal, in order (Phase 140C). */
+  updatedDeals: [] as { id: string; changes: Record<string, unknown> }[],
+  /** Deal ids the mocked useVault().canEdit refuses, like an organization viewer (Phase 140C). */
+  readOnlyDeals: [] as string[],
   /** Calls to the old key/value deal PDF (generateDealPDF). */
   genericPdf: 0,
 };
@@ -24,6 +28,8 @@ export function resetCaptured(): void {
   captured.xlsx.length = 0;
   captured.savedDeals.length = 0;
   captured.vaultDeals.length = 0;
+  captured.updatedDeals.length = 0;
+  captured.readOnlyDeals.length = 0;
   captured.genericPdf = 0;
 }
 

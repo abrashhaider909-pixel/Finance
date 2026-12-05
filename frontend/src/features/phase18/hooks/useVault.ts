@@ -38,7 +38,7 @@ export type VaultApi = {
     scope?: string,
   ) => Promise<VaultDeal>;
   deleteDeal: (id: string) => Promise<void>;
-  updateDeal: (id: string, changes: Pick<VaultDealChanges, "title" | "tags">) => Promise<void>;
+  updateDeal: (id: string, changes: Pick<VaultDealChanges, "title" | "tags" | "inputs">) => Promise<void>;
   duplicateDeal: (id: string) => Promise<VaultDeal>;
   /** "personal" or an organization id (always "personal" in local mode). */
   scope: string;

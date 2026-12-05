@@ -2047,6 +2047,133 @@ a {
   background: var(--site-green);
 }
 
+.zakat-history {
+  padding: 18px;
+}
+
+.zakat-history h2 {
+  margin: 0;
+  font-family: Syne, sans-serif;
+  font-size: 1.1rem;
+  color: var(--site-green);
+}
+
+.zakat-history ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Year, amount and date on one line when there is room; they move under each other on a phone. */
+.zakat-history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--site-line);
+}
+
+.zakat-history li strong {
+  min-width: 3.5em;
+  color: var(--site-green);
+}
+
+.zakat-history-amount {
+  white-space: nowrap;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.zakat-history li small {
+  color: var(--site-muted);
+}
+
+/* Phase 140C: payments. The button's visible word is drawn here so each year row keeps its text. */
+.zakat-history-paid {
+  color: var(--site-green);
+}
+
+.zakat-payments-toggle {
+  margin-left: auto;
+  padding: 4px 12px;
+}
+
+.zakat-payments-toggle::before {
+  content: "Payments";
+}
+
+.zakat-payments-wrap {
+  flex-basis: 100%;
+}
+
+.zakat-payments {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+
+.zakat-payments p {
+  margin: 0;
+}
+
+.zakat-payments-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.zakat-payments-totals strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.zakat-history .zakat-payments-list {
+  margin: 0;
+}
+
+.zakat-history .zakat-payments-list li {
+  gap: 4px 12px;
+  padding: 8px 0;
+}
+
+.zakat-payments-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.zakat-payments-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.zakat-payments-form label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 150px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.zakat-payments-form input,
+.zakat-payments-form select {
+  width: 100%;
+  min-width: 0;
+}
+
+.zakat-payments-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .zakat-note {
   margin: 0;
   padding: 15px 18px;
