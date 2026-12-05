@@ -7,15 +7,17 @@ import { downloadReport, type ReportData } from "../lib/pdfReport";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import { islamicMortgageReport } from "../lib/calculatorReports";
+import MortgageOwnership from "../components/MortgageOwnership";
 import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
+  MORTGAGE_RATES_SCREEN,
   formLabel,
   mortgageScheduleColumns,
   mortgageScheduleTitle,
   mortgageTotalProfit,
 } from "../lib/glossary";
-import { homeFinanceSchedule, type HomeFinanceType } from "../lib/homeFinance";
+import { homeFinanceSchedule, ownershipPath, rateSummary, type HomeFinanceType } from "../lib/homeFinance";
 
 const F = ISLAMIC_MORTGAGE.fields;
 
@@ -29,6 +31,9 @@ type PaymentRow = {
 };
 
 const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** A rate given as a fraction (0.05) as "5.00%", or "-" when there is none. Never "-0.00%". */
+const rateText = (value: number | undefined) =>
+  value === undefined || !Number.isFinite(value) ? "-" : `${money.format(Math.abs(value) < 0.00005 ? 0 : value * 100)}%`;
 
 /** The shared schedule (lib/homeFinance.ts), with this page's row keys as saved before Phase 141A. */
 function buildSchedule(principal: number, annualRatePercent: number, years: number, type: FinanceType): PaymentRow[] {
@@ -70,6 +75,18 @@ export default function IslamicMortgageCalculator() {
   const monthlyPaymentsTotal = schedule.reduce((sum, row) => sum + row.payment, 0);
   const downAmount = price * downPercent / 100;
   const COLUMNS = mortgageScheduleColumns(type);
+  // Phase 142A, screen only (never saved or exported): the two annual rates and, for Diminishing
+  // Musharakah, the customer's ownership over time.
+  const rates = useMemo(
+    () => (schedule.length ? rateSummary(financed, schedule.map((row) => row.payment)) : null),
+    [financed, schedule],
+  );
+  const ownership = useMemo(
+    () => (type === "Diminishing Musharakah" && schedule.length
+      ? ownershipPath(price, downAmount, schedule.map((row) => row.principal))
+      : []),
+    [type, schedule, price, downAmount],
+  );
   const inputs = useMemo(
     () => ({
       propertyPrice: price, downPaymentPercent: downPercent, profitRatePercent: rate, tenureYears: years, type,
@@ -150,7 +167,14 @@ export default function IslamicMortgageCalculator() {
               <span>{F.totalPaid.label}</span><strong>{money.format(totalPaid)}</strong><small>{F.totalPaid.note}</small>
               <small className="home-finance-split">{HOME_FINANCE_SCREEN.paidSplit(money.format(monthlyPaymentsTotal), money.format(downAmount))}</small>
             </article>
+            <article className="panel special-calculator-metric home-finance-rate">
+              <span>{MORTGAGE_RATES_SCREEN.annualMonthly.label}</span><strong>{rateText(rates?.annualMonthly)}</strong><small>{MORTGAGE_RATES_SCREEN.annualMonthly.note}</small>
+            </article>
+            <article className="panel special-calculator-metric home-finance-rate">
+              <span>{MORTGAGE_RATES_SCREEN.trueEffective.label}</span><strong>{rateText(rates?.trueEffective)}</strong><small>{MORTGAGE_RATES_SCREEN.trueEffective.note}</small>
+            </article>
           </section>
+          <p className="calculator-assumption home-finance-rate-note">{MORTGAGE_RATES_SCREEN.rateNote}</p>
           <section className="panel mortgage-schedule-section">
             <div className="mortgage-schedule-heading">
               <div><p className="eyebrow">PAYMENT PLAN</p><h2>{mortgageScheduleTitle(type)}</h2></div>
@@ -173,6 +197,7 @@ export default function IslamicMortgageCalculator() {
               </table>
             </div>
           </section>
+          {ownership.length ? <MortgageOwnership points={ownership} /> : null}
           <p className="calculator-assumption home-finance-type-note">{HOME_FINANCE_SCREEN.notes[type]}</p>
           <p className="calculator-assumption">
             Illustrative estimate, not a bank quote. Fees, taxes, insurance, residual value, and contract-specific terms are excluded.

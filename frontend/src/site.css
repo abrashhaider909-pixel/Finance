@@ -2722,6 +2722,54 @@ a {
   gap: 15px;
 }
 
+/* Phase 142A: the ownership section (Diminishing Musharakah, screen only). */
+.mortgage-ownership-section {
+  margin-top: 18px;
+  padding: 21px;
+}
+
+.mortgage-ownership-intro {
+  margin: 0 0 12px;
+  color: var(--site-muted);
+}
+
+.mortgage-ownership-line {
+  fill: none;
+  stroke: var(--site-green);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.mortgage-ownership-scroll {
+  margin-top: 14px;
+  overflow-x: auto;
+}
+
+.mortgage-ownership-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.mortgage-ownership-table th,
+.mortgage-ownership-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--site-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mortgage-ownership-table th:first-child,
+.mortgage-ownership-table td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+
+.mortgage-ownership-table th {
+  color: var(--site-green);
+  font-weight: 700;
+}
+
 .mortgage-schedule-heading .eyebrow {
   margin-bottom: 6px;
 }
