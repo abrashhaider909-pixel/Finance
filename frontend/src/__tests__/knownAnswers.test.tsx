@@ -95,14 +95,14 @@ const CASES: KnownCase[] = [
     inputs: { price: "300000", down: "20", rate: "5", years: "25", residual: "0" },
     screen: [
       ["Monthly Ijara payment", "1,800.00"],
-      ["Total rent", "300,000.00"],
-      ["Total paid", "600,000.00"],
+      ["Total rent", "150,500.00"],
+      ["Total paid", "450,500.00"],
       ["Financed amount", "240,000.00"],
     ],
     report: [
       ["Monthly Ijara payment (rent + equity)", "1,800.00"],
-      ["Total rent", "300,000.00"],
-      ["Total paid (incl. down payment)", "600,000.00"],
+      ["Total rent", "150,500.00"],
+      ["Total paid (incl. down payment)", "450,500.00"],
       ["Financed amount", "240,000.00"],
     ],
     extra: (data) => {

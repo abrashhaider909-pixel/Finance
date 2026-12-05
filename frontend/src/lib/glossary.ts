@@ -164,6 +164,13 @@ export const ISLAMIC_MORTGAGE = {
   },
 } as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
 
+/**
+ * Phase 141A: shown in the exports of Ijara deals saved before rent was charged on the
+ * remaining share (no rentOnRemaining marker, rate above 0). Their numbers stay as saved.
+ */
+export const OLD_IJARA_METHOD_NOTE =
+  "Saved with the earlier Ijara method (rent on the original amount). These totals are as saved and are higher than the calculator now gives for the same inputs.";
+
 /** Murabaha earns profit; Ijara and Diminishing Musharakah charge rent. Unknown type (old deals): both. */
 export function mortgageTotalProfit(type: string | null): Term {
   return { label: type === "Murabaha" ? "Total profit" : type ? "Total rent" : "Total profit / rent" };
