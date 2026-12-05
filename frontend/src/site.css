@@ -3546,3 +3546,109 @@ a {
 .mortgage-payoff-card small {
   color: var(--site-muted);
 }
+
+/* Phase 144C: extra payments on the Islamic Mortgage page. */
+.mortgage-extra-toggle {
+  display: flex;
+  min-width: 0;
+}
+
+.mortgage-extra-inputs {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mortgage-extra-hint {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
+
+.mortgage-extra-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mortgage-extra-mode-label {
+  font-weight: 700;
+}
+
+.mortgage-extra-mode-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mortgage-extra-toggle button,
+.mortgage-extra-mode button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-extra-toggle button.is-on,
+.mortgage-extra-mode button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-extra-toggle button:disabled,
+.mortgage-extra-mode button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mortgage-extra-toggle button:focus-visible,
+.mortgage-extra-mode button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-extra-section {
+  margin-top: 18px;
+  padding: 21px;
+}
+
+.mortgage-extra-intro {
+  margin: 0 0 12px;
+  color: var(--site-muted);
+}
+
+.mortgage-extra-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.mortgage-extra-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--site-line);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.mortgage-extra-card strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mortgage-extra-cut {
+  margin: 12px 0 0;
+}
+
+.cashflow-table .mortgage-extra-col {
+  color: var(--site-green);
+}

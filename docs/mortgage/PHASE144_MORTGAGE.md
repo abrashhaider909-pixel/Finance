@@ -1,6 +1,6 @@
 # Phase 144: Islamic Mortgage floating rent, early payoff and extra payments
 
-Page: `/calculators/islamic-mortgage`. **144A (floating rent) and 144B (early payoff) are built.** 144C (extra payments) is not built yet.
+Page: `/calculators/islamic-mortgage`. **144A (floating rent), 144B (early payoff) and 144C (extra payments) are built.**
 
 ## What changed (144A): floating rent
 
@@ -135,3 +135,71 @@ Checked outside the app two ways (floating point in JavaScript, exact fractions 
 - The Vault, its exports, the Compare page and share links work with payoff deals.
 
 Code: `PayoffRow`, `EarlyPayoff`, `earlyPayoff` and `payoffInputErrors` in `frontend/src/lib/homeFinance.ts` (added; no existing function changed), `MORTGAGE_PAYOFF_SCREEN` in `frontend/src/lib/glossary.ts`, `frontend/src/components/MortgagePayoff.tsx`, the payoff rows in `islamicMortgageReport` (`frontend/src/lib/calculatorReports.ts`), the toggle, field and results in `frontend/src/calculators/IslamicMortgageCalculator.tsx`, and the `mortgage-payoff-*` classes in `frontend/src/site.css`. Tests: `frontend/src/__tests__/homeFinance/mortgagePayoff.test.tsx`, `frontend/src/__tests__/account/mortgagePayoffFreePlan.test.tsx` and `frontend/src/__tests__/shareLinks/sharedPayoffMortgage.test.tsx`.
+
+## What changed (144C): extra payments
+
+An **Extra payments** toggle for Ijara and Diminishing Musharakah, off by default. It is hidden for Murabaha, whose price is fixed at the start; the choice is kept and comes back when switching back. It works with fixed and floating rent and with Equal unit purchase and Level, and together with early payoff.
+
+### Inputs
+
+- **One-time extra payment** and **Month of one-time extra payment** (1 to the term's last month - 1).
+- **Yearly extra payment**, paid at the end of months 12, 24 and so on, never in the last month.
+- **After an extra payment**: **Reduce term** (the default) or **Reduce payment**.
+
+| Rule broken | Message |
+|---|---|
+| Both amounts blank | Enter a one-time or yearly extra payment. |
+| An amount of 0 or less | An extra payment must be above 0. |
+| A one-time amount with no month | Enter the month of the one-time extra payment. |
+| A month that is not a whole number from 1 to n - 1 | The month of the one-time extra payment must be from 1 to 299. |
+
+An extra payment larger than what is still owed is **not an error**: it is cut to the whole remaining share, the schedule ends that month, later yearly extras are dropped, and a note says so ("The extra payment in month 60 was cut to 212,592.16, the whole remaining share; the home is fully yours at month 60.").
+
+On the free plan the toggle, the fields and the two buttons work before the one free calculation and are disabled once the limit is reached.
+
+### The maths
+
+An extra payment is made at the end of its month, after that month's payment, and buys more of the bank's share. It is inside that row's payment and unit purchase, so every row still adds up and the unit purchases still total the financed amount.
+
+| Method | Reduce term | Reduce payment |
+|---|---|---|
+| Equal unit purchase | The unit stays the same, so the schedule ends earlier | The unit becomes the remaining share / the months left |
+| Level (whole cents) | The payment stays the same; the planned end moves to the fewest months that still pay off the share (a later rate change works the payment out over the months to that end) | The payment is worked out again over the months left |
+
+With no extra payments the schedule is exactly the one before 144C (tested). **Rent saved by extra payments** is measured against the same deal (same rent basis and method) without extra payments. Early payoff is worked out on the schedule with extras; if that schedule ends at or before the payoff month the page says "The home is already fully yours by month E."
+
+### What it shows
+
+- An **Extra payments** section: **Extra payments made**, **Rent saved by extra payments**, and **Term** ("288 months (12 fewer)") for Reduce term or **Monthly payment after the extra payment** for Reduce payment; plus the cut note when an extra payment was cut.
+- The schedule gets a screen-only **Extra payment** column, and its heading's "N monthly payments" follows the new length.
+- The **First** and **Last monthly payment** cards show the regular payment, without the extra. At a fixed rent the two rate cards stay 5.00% / 5.12%. Diminishing Musharakah ownership reaches 100% at the new end.
+- **Compare all** is unchanged and gets the line "Early payoff and extra payments are not included here."
+
+### Checked values
+
+Checked outside the app two ways (floating point in JavaScript, exact fractions in Python; every value the same to the cent), and the app's code gives the same numbers. In every case the unit purchases add up exactly to the financed amount and the final balance is 0.00.
+
+| Inputs | Months | Payment after the extra | Last payment | Extras paid | Total rent | Rent saved | Total paid |
+|---|---|---|---|---|---|---|---|
+| Defaults (300,000, 20% down, 5%, 25 years), Equal, once 10,000 at month 12, Reduce term | 288 | 1,718.33 | 401.67 | 10,000.00 | 138,740.00 | 11,760.00 | 438,740.00 |
+| Same, Reduce payment | 300 | 1,683.61 | 768.47 | 10,000.00 | 144,479.17 | 6,020.83 | 444,479.17 |
+| Defaults, Level, once 10,000 at month 12, Reduce term | 278 | 1,403.02 | 612.94 | 10,000.00 | 159,249.48 | 21,654.14 | 459,249.48 |
+| Same, Reduce payment | 300 | 1,343.33 | 1,341.11 | 10,000.00 | 173,713.06 | 7,190.56 | 473,713.06 |
+| Defaults, Equal, yearly 5,000, Reduce term | 200 | 1,739.17 | 803.33 | 80,000.00 | 101,000.00 | 49,500.00 | 401,000.00 |
+| Defaults, Level, yearly 5,000, Reduce term | 194 | 1,403.02 | 1,018.90 | 80,000.00 | 111,801.76 | 69,101.86 | 411,801.76 |
+| Defaults, Level, yearly 5,000, Reduce payment (the year-23 extra is cut to 4,516.51) | 276 | 1,373.17 | 198.15 | 114,516.51 | 138,297.63 | 42,605.99 | 438,297.63 |
+| Defaults, Level, once 1,000,000 at month 60 (cut to 212,592.16) | 60 | - | 1,403.02 | 212,592.16 | 56,773.36 | 124,130.26 | 356,773.36 |
+| 0% rate, Equal, once 10,000 at month 12, Reduce term | 288 | 800.00 | 400.00 | 10,000.00 | 0.00 | 0.00 | 300,000.00 |
+| 50,000, 10% down, 3%, 1 year, Level, once 5,000 at month 6, Reduce payment | 12 | 2,970.57 | 2,970.58 | 5,000.00 | 690.75 | 43.82 | 50,690.75 |
+| Defaults, rising KIBOR (3.0 + 0.5 a year, margin 1.5), Level, yearly 5,000, Reduce term | 197 | 1,396.62 | 1,459.96 | 80,000.00 | 167,602.24 | 192,543.32 | 467,602.24 |
+| 1,000,000,000,000, 0% down, 50%, 1 year, Level, once 100,000,000,000 at month 6, Reduce term | 11 | 107,585,118,538.98 | 88,223,530,329.42 | 100,000,000,000.00 | 264,074,715,719.22 | 26,946,706,748.55 | 1,264,074,715,719.22 |
+
+"Payment after the extra" is the regular payment of the month after the (first) extra payment.
+
+### Saved deals and exports
+
+- A deal saves the inputs `extraOnce` and `extraOnceMonth` (when a one-time extra is typed), `extraYearly` (when a yearly extra is typed) and `extraMode` (`"term"` or `"payment"`) **only when extra payments are used**, after every earlier key (including the 144A and 144B keys). The result `extraSaving` (whole cents) goes after every earlier result key, so the Vault card still shows the same four items. Deals with extras save every result in whole cents. The schedule rows get no new key. Deals without extras, old deals and every other deal save exactly what they saved before.
+- The PDF, CSV and Excel of an extras deal have more input rows, **One-time extra payment** ("10,000.00 in month 12"), **Yearly extra payment** and **After an extra payment** (Reduce term / Reduce payment), and one more result row, **Rent saved by extra payments**. The Extra payment column is screen-only. Other deals export exactly as before.
+- The Vault, its exports, the Compare page and share links work with extras deals.
+
+Code: `ExtraMode`, `ExtraPayments`, `ExtrasRow`, `extraRequestedAt`, `extraInputErrors` and `homeFinanceExtrasSchedule` in `frontend/src/lib/homeFinance.ts` (added; no existing function changed), `MORTGAGE_EXTRA_SCREEN` in `frontend/src/lib/glossary.ts`, `frontend/src/components/MortgageExtra.tsx`, the extra rows in `islamicMortgageReport` (`frontend/src/lib/calculatorReports.ts`), the toggle, fields, column and results in `frontend/src/calculators/IslamicMortgageCalculator.tsx`, and the `mortgage-extra-*` classes in `frontend/src/site.css`. Tests: `frontend/src/__tests__/homeFinance/mortgageExtra.test.tsx`, `frontend/src/__tests__/account/mortgageExtraFreePlan.test.tsx` and `frontend/src/__tests__/shareLinks/sharedExtraMortgage.test.tsx`.

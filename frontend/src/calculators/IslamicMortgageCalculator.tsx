@@ -11,10 +11,12 @@ import MortgageOwnership from "../components/MortgageOwnership";
 import MortgageCompare from "../components/MortgageCompare";
 import MortgageRateByYear from "../components/MortgageRateByYear";
 import MortgagePayoff from "../components/MortgagePayoff";
+import MortgageExtra, { type ExtraSummary } from "../components/MortgageExtra";
 import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
   MORTGAGE_COMPARE_SCREEN,
+  MORTGAGE_EXTRA_SCREEN,
   MORTGAGE_FLOATING_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
   MORTGAGE_LIVE_SCREEN,
@@ -29,7 +31,10 @@ import {
   compareAllFloating,
   compareAllFor,
   earlyPayoff,
+  extraInputErrors,
+  extraRequestedAt,
   floatingInputErrors,
+  homeFinanceExtrasSchedule,
   homeFinanceFloatingSchedule,
   homeFinanceScheduleFor,
   kiborByYear,
@@ -40,6 +45,8 @@ import {
   rateSummary,
   rentRateRows,
   yearlyRentRates,
+  type ExtraMode,
+  type ExtraPayments,
   type HomeFinanceType,
   type PaymentMethod,
   type RentBasis,
@@ -48,6 +55,7 @@ import {
 const F = ISLAMIC_MORTGAGE.fields;
 const FLOAT = MORTGAGE_FLOATING_SCREEN;
 const PAYOFF = MORTGAGE_PAYOFF_SCREEN;
+const EXTRA = MORTGAGE_EXTRA_SCREEN;
 /** Phase 144A: the KIBOR fields for years 2 to 40 (the longest term). */
 const LATER_YEARS = 39;
 
@@ -114,6 +122,14 @@ export default function IslamicMortgageCalculator() {
   // Phase 144B: early payoff (all three finance types), off by default.
   const [payoffOn, setPayoffOn] = useState(false);
   const [payoffMonthText, setPayoffMonthText] = useState("");
+  // Phase 144C: extra payments, Ijara and Diminishing Musharakah only, off by default. The choice
+  // is kept while Murabaha is selected (hidden and ignored there).
+  const [extrasOn, setExtrasOn] = useState(false);
+  const [extraOnceText, setExtraOnceText] = useState("");
+  const [extraOnceMonthText, setExtraOnceMonthText] = useState("");
+  const [extraYearlyText, setExtraYearlyText] = useState("");
+  const [extraMode, setExtraMode] = useState<ExtraMode>("term");
+  const extrasUsed = extrasOn && type !== "Murabaha";
 
   const price = Number(propertyPrice);
   const downPercent = Number(downPaymentPercent);
@@ -143,6 +159,13 @@ export default function IslamicMortgageCalculator() {
   const rate = floating ? yearOneRate : Number(profitRatePercent);
   const payoffErrors = payoffOn ? payoffInputErrors(payoffMonthText, years) : [];
   const payoffMonth = Number(payoffMonthText);
+  // Phase 144C: the extra payment values (checked by extraInputErrors before they are used).
+  const extraErrors = extrasUsed
+    ? extraInputErrors({ once: extraOnceText, onceMonth: extraOnceMonthText, yearly: extraYearlyText }, years)
+    : [];
+  const extraOnce = extraOnceText.trim() ? Number(extraOnceText) : null;
+  const extraOnceMonth = Number(extraOnceMonthText);
+  const extraYearly = extraYearlyText.trim() ? Number(extraYearlyText) : null;
   const financed = price * (1 - downPercent / 100);
   // Phase 143A: one message per broken rule. A blank down payment or rate is an error (it used to count as 0).
   // Phase 144A: with floating rent the profit rate field is not typed, so it is checked through the
@@ -156,6 +179,7 @@ export default function IslamicMortgageCalculator() {
     }),
     ...floatingErrors,
     ...payoffErrors,
+    ...extraErrors,
   ];
   const valid =
     inputErrors.length === 0 &&
@@ -163,16 +187,45 @@ export default function IslamicMortgageCalculator() {
     Number.isFinite(downPercent) && downPercent >= 0 && downPercent <= 100 &&
     Number.isFinite(rate) && rate >= 0 &&
     Number.isInteger(years) && years >= 1 && years <= 40;
-  const schedule = useMemo(
+  // The schedule without extra payments (every deal before 144C).
+  const plainSchedule = useMemo(
     () => (!valid ? [] : floating
       ? buildFloatingSchedule(financed, yearRates, years, usedMethod)
       : buildSchedule(financed, rate, years, type, usedMethod)),
     [financed, rate, years, type, usedMethod, valid, floating, yearRates],
   );
+  // Phase 144C: the schedule with extra payments (fixed rent uses the same rate every year).
+  const extras = useMemo<ExtraPayments | null>(
+    () => (extrasUsed && valid
+      ? {
+        once: extraOnce !== null ? { month: extraOnceMonth, amount: extraOnce } : null,
+        yearly: extraYearly ?? 0,
+        mode: extraMode,
+      }
+      : null),
+    [extrasUsed, valid, extraOnce, extraOnceMonth, extraYearly, extraMode],
+  );
+  const extraRows = useMemo(
+    () => (extras
+      ? homeFinanceExtrasSchedule(financed, floating ? yearRates : Array.from({ length: years }, () => rate), years, usedMethod, extras)
+      : []),
+    [extras, financed, floating, yearRates, years, rate, usedMethod],
+  );
+  const schedule: PaymentRow[] = useMemo(
+    () => (extras
+      ? extraRows.map(({ month, payment, unit, rent, balance }) => ({ month, payment, principal: unit, profit: rent, balance }))
+      : plainSchedule),
+    [extras, extraRows, plainSchedule],
+  );
+  // Phase 144C: the payment of each month without its extra payment (the same as the payment when there are none).
+  const regularPayments = useMemo(
+    () => schedule.map((row, index) => row.payment - (extras ? extraRows[index].extra : 0)),
+    [schedule, extras, extraRows],
+  );
   // Phase 144A, screen only: the Rent rate by year rows and the Rent rate range card.
   const rentRows = useMemo(
-    () => (floating && valid ? rentRateRows(kibor, marginNumber, capNumber, floorNumber, schedule.map((row) => row.payment)) : []),
-    [floating, valid, kibor, marginNumber, capNumber, floorNumber, schedule],
+    () => (floating && valid ? rentRateRows(kibor, marginNumber, capNumber, floorNumber, regularPayments) : []),
+    [floating, valid, kibor, marginNumber, capNumber, floorNumber, regularPayments],
   );
   const rateRangeText = (() => {
     if (!rentRows.length) return "";
@@ -182,9 +235,10 @@ export default function IslamicMortgageCalculator() {
   })();
   const totalProfit = schedule.reduce((sum, row) => sum + row.profit, 0);
   const totalPaid = price * downPercent / 100 + financed + totalProfit;
-  const monthlyPayment = schedule[0]?.payment ?? 0;
+  // Phase 144C: with extra payments, the first and last monthly payments are the regular payments.
+  const monthlyPayment = regularPayments[0] ?? 0;
   // Phase 141B, screen only (never saved or exported): the last payment and how total paid splits.
-  const lastMonthlyPayment = schedule.at(-1)?.payment ?? 0;
+  const lastMonthlyPayment = regularPayments.at(-1) ?? 0;
   const monthlyPaymentsTotal = schedule.reduce((sum, row) => sum + row.payment, 0);
   const downAmount = price * downPercent / 100;
   const COLUMNS = mortgageScheduleColumns(type);
@@ -207,6 +261,25 @@ export default function IslamicMortgageCalculator() {
       : null),
     [payoffOn, valid, schedule, payoffMonth, type, downAmount],
   );
+  // Phase 144C: what the extra payments did, compared with the same deal without them.
+  const extraSummary = useMemo<ExtraSummary | null>(() => {
+    if (!extras || !extraRows.length) return null;
+    const plainRent = plainSchedule.reduce((sum, row) => sum + row.profit, 0);
+    const extraRent = extraRows.reduce((sum, row) => sum + row.rent, 0);
+    const months = years * 12;
+    const first = extraRows.findIndex((row) => row.extra > 0);
+    // An extra payment is cut when less than asked was paid (the share left was smaller).
+    const cutRow = extraRows.find((row) => row.extra > 0 && extraRequestedAt(extras, row.month, months) - row.extra >= 0.005);
+    return {
+      mode: extras.mode,
+      made: extraRows.reduce((sum, row) => sum + row.extra, 0),
+      saving: plainRent - extraRent,
+      months: extraRows.length,
+      fewer: months - extraRows.length,
+      paymentAfter: first >= 0 && first + 1 < regularPayments.length ? regularPayments[first + 1] : null,
+      cut: cutRow ? { month: cutRow.month, amount: cutRow.extra } : null,
+    };
+  }, [extras, extraRows, plainSchedule, years, regularPayments]);
   // Phase 143A, screen only (never saved or exported): Diminishing Musharakah ownership after 5, 10 and 15 years.
   const ownershipYears = useMemo(() => ownershipAtMonths(ownership, OWNERSHIP_YEAR_MONTHS), [ownership]);
   const ownershipYearsText = ownershipYears
@@ -223,7 +296,7 @@ export default function IslamicMortgageCalculator() {
   const compareNote = [
     usedMethod === "level" ? MORTGAGE_LEVEL_SCREEN.compareNote : "",
     floating ? FLOAT.compareNote(rateText(yearOneRate / 100)) : "",
-    payoffOn ? PAYOFF.compareNote : "",
+    payoffOn || extrasUsed ? PAYOFF.compareNote : "",
   ].filter(Boolean).join(" ") || undefined;
   const inputs = useMemo(
     () => ({
@@ -244,16 +317,26 @@ export default function IslamicMortgageCalculator() {
         : {}),
       // Phase 144B: saved only when early payoff is used.
       ...(payoffOn ? { payoffMonth } : {}),
+      // Phase 144C: saved only when extra payments are used, each amount only when typed.
+      ...(extrasUsed
+        ? {
+          ...(extraOnce !== null ? { extraOnce, extraOnceMonth } : {}),
+          ...(extraYearly !== null ? { extraYearly } : {}),
+          extraMode,
+        }
+        : {}),
     }),
-    [price, downPercent, rate, years, type, usedMethod, floating, kibor, marginNumber, capNumber, floorNumber, payoffOn, payoffMonth],
+    [price, downPercent, rate, years, type, usedMethod, floating, kibor, marginNumber, capNumber, floorNumber, payoffOn, payoffMonth,
+      extrasUsed, extraOnce, extraOnceMonth, extraYearly, extraMode],
   );
   // Phase 143C: a Level deal's saved results are rounded to whole cents, so a running total such
   // as 180903.6199999999 is saved as 180903.62. Every saved result key the same way (the schedule
   // rows are already whole cents, so rounding them changes nothing). Equal unit purchase and
   // Murabaha are saved exactly as before.
   // Phase 144A: floating-rent deals (Equal or Level) are saved in whole cents the same way.
+  // Phase 144C: deals with extra payments are saved in whole cents the same way.
   const baseResults = useMemo(
-    () => (usedMethod === "level" || floating
+    () => (usedMethod === "level" || floating || extrasUsed
       ? {
         monthlyPayment: toCents(monthlyPayment),
         totalProfit: toCents(totalProfit),
@@ -263,7 +346,7 @@ export default function IslamicMortgageCalculator() {
         })),
       }
       : { monthlyPayment, totalProfit, totalPaid, amortizationSchedule: schedule }),
-    [usedMethod, floating, monthlyPayment, totalProfit, totalPaid, schedule],
+    [usedMethod, floating, extrasUsed, monthlyPayment, totalProfit, totalPaid, schedule],
   );
   // Phase 144B: saved only when early payoff is used, in whole cents. Murabaha saves the remaining
   // amount only (its price is fixed, so there is no saving figure).
@@ -276,7 +359,15 @@ export default function IslamicMortgageCalculator() {
       : {}),
     [payoff],
   );
-  const results = useMemo(() => ({ ...baseResults, ...payoffResults }), [baseResults, payoffResults]);
+  // Phase 144C: saved only when extra payments are used, in whole cents.
+  const extraResults = useMemo(
+    () => (extraSummary ? { extraSaving: toCents(extraSummary.saving) } : {}),
+    [extraSummary],
+  );
+  const results = useMemo(
+    () => ({ ...baseResults, ...payoffResults, ...extraResults }),
+    [baseResults, payoffResults, extraResults],
+  );
 
   function getReportData(): ReportData | null {
     if (!valid) return null;
@@ -440,6 +531,50 @@ export default function IslamicMortgageCalculator() {
             <input type="number" min="1" step="1" value={payoffMonthText} disabled={freeLimitReached} onChange={(event) => setPayoffMonthText(event.target.value)} />
           </label>
         ) : null}
+        {type !== "Murabaha" ? (
+          <div className="mortgage-extra-toggle">
+            <button
+              type="button"
+              aria-pressed={extrasOn}
+              className={extrasOn ? "is-on" : undefined}
+              disabled={freeLimitReached}
+              onClick={() => setExtrasOn(!extrasOn)}
+            >
+              {EXTRA.toggle}
+            </button>
+          </div>
+        ) : null}
+        {extrasUsed ? (
+          <div className="mortgage-extra-inputs">
+            <label>{EXTRA.fields.once}
+              <input type="number" min="0.01" step="0.01" value={extraOnceText} disabled={freeLimitReached} onChange={(event) => setExtraOnceText(event.target.value)} />
+            </label>
+            <label>{EXTRA.fields.onceMonth}
+              <input type="number" min="1" step="1" value={extraOnceMonthText} disabled={freeLimitReached} onChange={(event) => setExtraOnceMonthText(event.target.value)} />
+            </label>
+            <label>{EXTRA.fields.yearly}
+              <input type="number" min="0.01" step="0.01" value={extraYearlyText} disabled={freeLimitReached} onChange={(event) => setExtraYearlyText(event.target.value)} />
+            </label>
+            <small className="mortgage-extra-hint">{EXTRA.yearlyHint}</small>
+            <div className="mortgage-extra-mode" role="group" aria-label={EXTRA.mode.label}>
+              <span className="mortgage-extra-mode-label">{EXTRA.mode.label}</span>
+              <div className="mortgage-extra-mode-buttons">
+                {(["term", "payment"] as const).map((choice) => (
+                  <button
+                    key={choice}
+                    type="button"
+                    aria-pressed={extraMode === choice}
+                    className={extraMode === choice ? "is-on" : undefined}
+                    disabled={freeLimitReached}
+                    onClick={() => setExtraMode(choice)}
+                  >
+                    {EXTRA.mode[choice]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
         <button className="go" type="submit" disabled={!valid || freeLimitReached}>Save Calculation</button>
       </form>
 
@@ -498,12 +633,19 @@ export default function IslamicMortgageCalculator() {
                 </div>
                 <div className="cashflow-scroll">
                   <table className="cashflow-table">
-                    <thead><tr><th>{COLUMNS.month}</th><th>{COLUMNS.payment}</th><th>{COLUMNS.principal}</th><th>{COLUMNS.profit}</th><th>{COLUMNS.balance}</th></tr></thead>
+                    <thead>
+                      <tr>
+                        <th>{COLUMNS.month}</th><th>{COLUMNS.payment}</th>
+                        {extras ? <th className="mortgage-extra-col">{EXTRA.column}</th> : null}
+                        <th>{COLUMNS.principal}</th><th>{COLUMNS.profit}</th><th>{COLUMNS.balance}</th>
+                      </tr>
+                    </thead>
                     <tbody>
-                      {schedule.map((row) => (
+                      {schedule.map((row, index) => (
                         <tr key={row.month}>
                           <td>{row.month}</td>
                           <td>{money.format(row.payment)}</td>
+                          {extras ? <td className="mortgage-extra-col">{money.format(extraRows[index]?.extra ?? 0)}</td> : null}
                           <td>{money.format(row.principal)}</td>
                           <td>{money.format(row.profit)}</td>
                           <td>{money.format(row.balance)}</td>
@@ -513,6 +655,8 @@ export default function IslamicMortgageCalculator() {
                   </table>
                 </div>
               </section>
+              {extraSummary ? <MortgageExtra summary={extraSummary} /> : null}
+              {extraSummary ? <p className="calculator-assumption mortgage-extra-note">{EXTRA.note}</p> : null}
               {rentRows.length ? <MortgageRateByYear rows={rentRows} /> : null}
               {payoff ? <MortgagePayoff type={type} payoff={payoff} nothingFinanced={!(financed > 0)} /> : null}
               {ownership.length ? <MortgageOwnership points={ownership} /> : null}
@@ -543,8 +687,8 @@ export default function IslamicMortgageCalculator() {
           dealType="Islamic Mortgage"
           vaultDealCount={vaultDeals.length}
           inputs={inputs}
-          // Phase 144B: the payoff results go after the earlier keys, so the Vault card shows the same four items.
-          results={{ ...baseResults, totalProfit: baseResults.totalProfit, totalProfitOrRent: baseResults.totalProfit, yield: rate, ...payoffResults }}
+          // Phase 144B and 144C: the payoff and extra results go after the earlier keys, so the Vault card shows the same four items.
+          results={{ ...baseResults, totalProfit: baseResults.totalProfit, totalProfitOrRent: baseResults.totalProfit, yield: rate, ...payoffResults, ...extraResults }}
         />
       ) : null}
     </div>

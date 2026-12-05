@@ -372,6 +372,45 @@ export const MORTGAGE_PAYOFF_SCREEN = {
   },
 } as const;
 
+/**
+ * Phase 144C: extra payments on the Islamic Mortgage page (Ijara and Diminishing Musharakah). An
+ * extra payment buys more of the bank's share at the end of its month, after that month's payment.
+ */
+export const MORTGAGE_EXTRA_SCREEN = {
+  toggle: "Extra payments",
+  fields: {
+    once: "One-time extra payment",
+    onceMonth: "Month of one-time extra payment",
+    yearly: "Yearly extra payment",
+  },
+  yearlyHint: "Paid at the end of months 12, 24 and so on, never in the last month.",
+  mode: { label: "After an extra payment", term: "Reduce term", payment: "Reduce payment" },
+  errors: {
+    none: "Enter a one-time or yearly extra payment.",
+    positive: "An extra payment must be above 0.",
+    month: "Enter the month of the one-time extra payment.",
+    monthRange: (last: number) => `The month of the one-time extra payment must be from 1 to ${last}.`,
+  },
+  eyebrow: "EXTRA PAYMENTS",
+  title: "Extra payments",
+  intro: "Each extra payment buys more of the bank's share, so later rent is lower. Compared with the same deal without extra payments.",
+  made: "Extra payments made",
+  rentSaved: "Rent saved by extra payments",
+  term: { label: "Term", value: (months: number, fewer: number) => `${months} months${fewer > 0 ? ` (${fewer} fewer)` : ""}` },
+  paymentAfter: "Monthly payment after the extra payment",
+  cut: (month: number, amount: string) =>
+    `The extra payment in month ${month} was cut to ${amount}, the whole remaining share; the home is fully yours at month ${month}.`,
+  column: "Extra payment",
+  note: "Extra payments are included in that month's payment and unit purchase. The first and last monthly payments shown are the regular payments, without extras.",
+  exportRows: {
+    once: "One-time extra payment",
+    onceValue: (amount: string, month: number) => `${amount} in month ${month}`,
+    yearly: "Yearly extra payment",
+    mode: "After an extra payment",
+    rentSaved: "Rent saved by extra payments",
+  },
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;

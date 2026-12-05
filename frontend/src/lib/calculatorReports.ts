@@ -9,6 +9,7 @@ import {
   MUDARABA,
   MORTGAGE_FLOATING_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
+  MORTGAGE_EXTRA_SCREEN,
   MORTGAGE_PAYOFF_SCREEN,
   MURABAHA,
   MUSHARAKA,
@@ -198,6 +199,25 @@ function payoffResultRows(type: string | null, month: number, results: Values): 
   ];
 }
 
+/** Phase 144C: true for a deal saved with extra payments. */
+function savedWithExtras(inputs: Values): boolean {
+  return inputs.extraMode === "term" || inputs.extraMode === "payment";
+}
+
+/** Phase 144C: the input rows of a deal saved with extra payments (each amount only when saved). */
+function extraInputRows(inputs: Values): ReportField[] {
+  const words = MORTGAGE_EXTRA_SCREEN.exportRows;
+  const once = inputs.extraOnce;
+  const month = inputs.extraOnceMonth;
+  return [
+    ...(typeof once === "number" && typeof month === "number"
+      ? [{ label: words.once, value: words.onceValue(formatValue(once, "money"), month), format: "text" } as const]
+      : []),
+    ...(typeof inputs.extraYearly === "number" ? [{ label: words.yearly, value: inputs.extraYearly, format: "money" } as const] : []),
+    { label: words.mode, value: MORTGAGE_EXTRA_SCREEN.mode[inputs.extraMode === "payment" ? "payment" : "term"], format: "text" },
+  ];
+}
+
 export function islamicMortgageReport(inputs: Values, results: Values): ReportData {
   const type = typeof inputs.type === "string" ? inputs.type : null;
   const oldMethod = type === "Ijara" && savedWithOldIjaraMethod(inputs, "profitRatePercent");
@@ -205,6 +225,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
   const floatingKibor = savedFloatingKibor(inputs);
   // Phase 144B: deals saved with an early payoff only.
   const payoffMonth = savedPayoffMonth(inputs, results);
+  // Phase 144C: deals saved with extra payments only.
+  const withExtras = savedWithExtras(inputs);
   // Phase 141B: headings for the deal's type, the same as on the page.
   const columns = mortgageScheduleColumns(type);
   return {
@@ -224,6 +246,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       ...(payoffMonth !== null
         ? [{ label: MORTGAGE_PAYOFF_SCREEN.exportRows.month, value: payoffMonth, format: "number", decimals: 0 } as const]
         : []),
+      // Phase 144C: only deals saved with extra payments carry these rows.
+      ...(withExtras ? extraInputRows(inputs) : []),
     ],
     results: [
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.monthlyPayment), value: results.monthlyPayment, format: "money" },
@@ -231,6 +255,9 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.totalPaid), value: results.totalPaid, format: "money" },
       ...(oldMethod ? [OLD_IJARA_NOTE_ROW] : []),
       ...(payoffMonth !== null ? payoffResultRows(type, payoffMonth, results) : []),
+      ...(withExtras && typeof results.extraSaving === "number"
+        ? [{ label: MORTGAGE_EXTRA_SCREEN.exportRows.rentSaved, value: results.extraSaving, format: "money" } as const]
+        : []),
     ],
     tables: [
       {

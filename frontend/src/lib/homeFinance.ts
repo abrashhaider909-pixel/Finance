@@ -11,7 +11,7 @@
  * rent on the original financed amount every month.
  */
 
-import { MORTGAGE_FLOATING_SCREEN, MORTGAGE_LIVE_SCREEN, MORTGAGE_PAYOFF_SCREEN } from "./glossary";
+import { MORTGAGE_EXTRA_SCREEN, MORTGAGE_FLOATING_SCREEN, MORTGAGE_LIVE_SCREEN, MORTGAGE_PAYOFF_SCREEN } from "./glossary";
 
 export type HomeFinanceType = "Murabaha" | "Diminishing Musharakah" | "Ijara";
 
@@ -622,4 +622,161 @@ export function payoffInputErrors(text: string, years: number): string[] {
   const month = Number(text);
   if (!Number.isInteger(month) || month < 1 || month > last) return [words.range(last)];
   return [];
+}
+
+// ---------------------------------------------------------------------------
+// Phase 144C: extra payments (Ijara and Diminishing Musharakah), with fixed or floating rent and
+// Equal unit purchase or Level. An extra payment is made at the end of its month, after that
+// month's payment, and buys more of the bank's share. It is never more than the remaining share.
+// ---------------------------------------------------------------------------
+
+/** After an extra payment: keep the payment and end earlier ("term"), or keep the end and pay less ("payment"). */
+export type ExtraMode = "term" | "payment";
+
+export type ExtraPayments = {
+  /** One extra payment at the end of a month from 1 to the term's last month - 1, or null. */
+  once: { month: number; amount: number } | null;
+  /** An extra payment at the end of months 12, 24 and so on (never in the last month); 0 for none. */
+  yearly: number;
+  mode: ExtraMode;
+};
+
+/** A schedule row with the extra payment made that month (already inside payment and unit). */
+export type ExtrasRow = HomeFinanceRow & { extra: number };
+
+const usableExtras = (extras: ExtraPayments) =>
+  (!!extras.once && Number.isFinite(extras.once.amount) && extras.once.amount > 0) ||
+  (Number.isFinite(extras.yearly) && extras.yearly > 0);
+
+/** The extra payment asked for at the end of a month (before it is cut to the remaining share). */
+export function extraRequestedAt(extras: ExtraPayments, month: number, months: number): number {
+  if (month >= months) return 0;
+  let requested = 0;
+  if (extras.once && extras.once.month === month && Number.isFinite(extras.once.amount) && extras.once.amount > 0) {
+    requested += extras.once.amount;
+  }
+  if (Number.isFinite(extras.yearly) && extras.yearly > 0 && month % 12 === 0) requested += extras.yearly;
+  return requested;
+}
+
+export type ExtraInputText = { once: string; onceMonth: string; yearly: string };
+
+/**
+ * The extra payment rules, one message per broken rule. The month range is checked only when the
+ * term is usable (the tenure message covers the rest). An amount larger than what is still owed is
+ * not an error: the schedule cuts it to the remaining share.
+ */
+export function extraInputErrors(text: ExtraInputText, years: number): string[] {
+  const words = MORTGAGE_EXTRA_SCREEN.errors;
+  const blank = (value: string) => value.trim() === "";
+  if (blank(text.once) && blank(text.yearly)) return [words.none];
+  const errors: string[] = [];
+  const positive = (value: string) => {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0;
+  };
+  if ((!blank(text.once) && !positive(text.once)) || (!blank(text.yearly) && !positive(text.yearly))) errors.push(words.positive);
+  if (!blank(text.once)) {
+    if (blank(text.onceMonth)) {
+      errors.push(words.month);
+    } else if (Number.isInteger(years) && years >= 1 && years <= 40) {
+      const last = years * 12 - 1;
+      const month = Number(text.onceMonth);
+      if (!Number.isInteger(month) || month < 1 || month > last) errors.push(words.monthRange(last));
+    }
+  }
+  return errors;
+}
+
+/**
+ * The schedule with extra payments, a rate for each year (one rate every year for fixed rent).
+ * With no extra payments it gives exactly homeFinanceFloatingSchedule's rows (with extra 0).
+ * - "equal": an equal unit each month. Reduce term keeps the unit, so the schedule ends earlier;
+ *   Reduce payment makes the unit the remaining share / the months left.
+ * - "level": in whole cents, as homeFinanceFloatingSchedule. Reduce term keeps the payment and
+ *   moves the planned end E to the fewest months that still pay off the share (a later rate change
+ *   works the payment out over the months to E); Reduce payment works the payment out again over
+ *   the months left. Month E buys the whole remaining share; no extra payment is made in month E.
+ * The schedule stops in the month the bank's share reaches 0. Returns [] when there is no rate or
+ * the term is not usable.
+ */
+export function homeFinanceExtrasSchedule(
+  financed: number,
+  rates: number[],
+  years: number,
+  method: PaymentMethod,
+  extras: ExtraPayments,
+): ExtrasRow[] {
+  const months = years * 12;
+  if (!Number.isInteger(months) || months < 1 || !rates.length || !rates.every((rate) => Number.isFinite(rate) && rate >= 0)) return [];
+  const used = usableExtras(extras);
+  const rows: ExtrasRow[] = [];
+  if (method !== "level") {
+    let unitNow = financed / months;
+    let balance = financed;
+    const tiny = 1e-9 * Math.max(1, Math.abs(financed));
+    for (let month = 1; month <= months; month += 1) {
+      const rent = balance * rateForMonth(rates, month) / 100 / 12;
+      const unit = month === months && used ? balance : Math.min(unitNow, balance);
+      balance = Math.max(0, balance - unit);
+      let extra = Math.min(extraRequestedAt(extras, month, months), balance);
+      balance = Math.max(0, balance - extra);
+      // A share left over only by floating-point noise is bought with the extra payment.
+      if (used && balance <= tiny) {
+        extra += balance;
+        balance = 0;
+      }
+      rows.push({ month, payment: unit + extra + rent, unit: unit + extra, rent, balance, extra });
+      if (extra > 0 && extras.mode === "payment" && month < months) unitNow = balance / (months - month);
+      if (used && balance === 0) break;
+    }
+    return rows;
+  }
+  const annuityCents = (balanceCents: number, annual: number, left: number) => {
+    const r = annual / 12 / 100;
+    return Math.round(r === 0 ? balanceCents / left : balanceCents * r / (1 - (1 + r) ** -left));
+  };
+  // The fewest months that pay off balanceCents at paymentCents a month (null when it never does).
+  const monthsToPay = (balanceCents: number, annual: number, paymentCents: number) => {
+    const r = annual / 12 / 100;
+    if (!(paymentCents > 0)) return null;
+    if (r === 0) return Math.ceil(balanceCents / paymentCents);
+    const x = 1 - balanceCents * r / paymentCents;
+    if (!(x > 0)) return null;
+    const count = Math.ceil(-Math.log(x) / Math.log(1 + r) - 1e-9);
+    return Number.isFinite(count) ? count : null;
+  };
+  let end = months;
+  let paymentCents = Math.round(levelMonthlyPayment(financed, rates[0], years) * 100);
+  let balanceCents = Number.isFinite(financed) && financed > 0 ? Math.round(financed * 100) : 0;
+  for (let month = 1; month <= months; month += 1) {
+    const annual = rateForMonth(rates, month);
+    const r = annual / 12 / 100;
+    if (month > 1 && (month - 1) % 12 === 0 && annual !== rateForMonth(rates, month - 1) && balanceCents > 0) {
+      paymentCents = annuityCents(balanceCents, annual, end - month + 1);
+    }
+    const rentCents = balanceCents > 0 ? Math.round(balanceCents * r) : 0;
+    const unitCents = month === end ? balanceCents : Math.max(0, Math.min(paymentCents - rentCents, balanceCents));
+    balanceCents -= unitCents;
+    const extraCents = month < end ? Math.min(Math.round(extraRequestedAt(extras, month, months) * 100), balanceCents) : 0;
+    balanceCents -= extraCents;
+    rows.push({
+      month,
+      payment: (unitCents + extraCents + rentCents) / 100,
+      unit: (unitCents + extraCents) / 100,
+      rent: rentCents / 100,
+      balance: balanceCents / 100,
+      extra: extraCents / 100,
+    });
+    if (used && balanceCents === 0) break;
+    if (extraCents > 0 && balanceCents > 0) {
+      if (extras.mode === "payment") {
+        paymentCents = annuityCents(balanceCents, annual, end - month);
+      } else {
+        const count = monthsToPay(balanceCents, annual, paymentCents);
+        if (count !== null) end = Math.min(end, month + count);
+      }
+    }
+  }
+  return rows;
 }
