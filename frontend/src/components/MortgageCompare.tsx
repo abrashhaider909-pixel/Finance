@@ -1,5 +1,5 @@
-import { MORTGAGE_COMPARE_SCREEN, MORTGAGE_RATES_SCREEN } from "../lib/glossary";
-import type { CompareEntry, HomeFinanceType } from "../lib/homeFinance";
+import { MORTGAGE_COMPARE_SCREEN, MORTGAGE_INCOME_SCREEN, MORTGAGE_RATES_SCREEN } from "../lib/glossary";
+import type { CompareCostEntry, CompareEntry, HomeFinanceType } from "../lib/homeFinance";
 
 /**
  * The Compare all view of the Islamic Mortgage page (Phase 142B). Screen only: a table with a
@@ -111,10 +111,66 @@ type Props = {
   entries: CompareEntry[];
   /** Phase 143B: one line under the export note (the Level payment method). Not given: nothing. */
   methodNote?: string;
+  /**
+   * Phase 145B: the cost and income rows, one per entry in the same order. Not given or empty:
+   * the table is exactly as before. The cost rows show only when costs are used, the income row
+   * only when an income is used.
+   */
+  costRows?: CompareCostEntry[];
 };
 
-export default function MortgageCompare({ entries, methodNote }: Props) {
+const INCOME = MORTGAGE_INCOME_SCREEN;
+
+/** Phase 145B: the cost and income rows of the table, after the ownership row. */
+function CostRows({ entries, costRows }: { entries: CompareEntry[]; costRows: CompareCostEntry[] }) {
+  const byType = (type: HomeFinanceType) => costRows.find((row) => row.type === type);
+  const withCosts = costRows.some((row) => row.costs);
+  const withIncome = costRows.some((row) => row.income);
+  const asEntered = (type: HomeFinanceType) => type === "Ijara" || type === "Diminishing Musharakah";
+  return (
+    <>
+      {withCosts ? (
+        <>
+          <tr className="mortgage-income-compare-row">
+            <th scope="row">{INCOME.compare.upfront}</th>
+            {entries.map(({ type }) => <td key={type}>{moneyText(byType(type)?.costs?.upfront)}</td>)}
+          </tr>
+          <tr className="mortgage-income-compare-row">
+            <th scope="row">{INCOME.compare.takaful}</th>
+            {entries.map(({ type }) => (
+              <td key={type}>
+                <span className="mortgage-compare-value">{moneyText(byType(type)?.costs?.takaful)}</span>
+                {asEntered(type) ? <small className="mortgage-income-as-entered"> {INCOME.compare.asEntered}</small> : null}
+              </td>
+            ))}
+          </tr>
+          <tr className="mortgage-income-compare-row mortgage-income-total-row">
+            <th scope="row">{INCOME.compare.totalCost}</th>
+            {entries.map(({ type }) => <td key={type}>{moneyText(byType(type)?.totalCost ?? undefined)}</td>)}
+          </tr>
+        </>
+      ) : null}
+      {withIncome ? (
+        <tr className="mortgage-income-compare-row mortgage-income-share-row">
+          <th scope="row">{INCOME.compare.income}</th>
+          {entries.map(({ type }) => {
+            const share = byType(type)?.income;
+            return (
+              <td key={type} className={share?.above ? "is-above" : undefined}>
+                <span className="mortgage-compare-value">{share ? `${money.format(share.percent)}%` : "-"}</span>
+                {share?.above ? <span className="mortgage-income-above">{INCOME.compare.above}</span> : null}
+              </td>
+            );
+          })}
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
+export default function MortgageCompare({ entries, methodNote, costRows = [] }: Props) {
   if (!entries.length) return null;
+  const anyAbove = costRows.some((row) => row.income?.above);
   const rows: Array<{ label: string; cell: (entry: CompareEntry) => string }> = [
     { label: WORDS.rows.first, cell: (entry) => moneyText(entry.first) },
     { label: WORDS.rows.last, cell: (entry) => moneyText(entry.last) },
@@ -166,9 +222,12 @@ export default function MortgageCompare({ entries, methodNote }: Props) {
               <th scope="row">{WORDS.rows.ownership}</th>
               {entries.map(({ type }) => <td key={type}>{WORDS.ownership[type]}</td>)}
             </tr>
+            {costRows.length ? <CostRows entries={entries} costRows={costRows} /> : null}
           </tbody>
         </table>
       </div>
+      {costRows.length ? <p className="calculator-assumption mortgage-income-compare-note">{`${INCOME.compare.note} ${INCOME.note}`}</p> : null}
+      {anyAbove ? <p className="mortgage-income-warning" role="status">{INCOME.warning}</p> : null}
       <p className="calculator-assumption mortgage-compare-rate-note">{MORTGAGE_RATES_SCREEN.rateNote}</p>
       <PaymentChart entries={entries} />
       <CostChart entries={entries} />

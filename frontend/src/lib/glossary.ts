@@ -285,6 +285,243 @@ export const MORTGAGE_LEVEL_SCREEN = {
   exportRow: { label: "Payment method", value: "Level monthly payment" },
 } as const;
 
+/**
+ * Phase 144A: words for floating rent (KIBOR + margin) on the Islamic Mortgage page, Ijara and
+ * Diminishing Musharakah only. The export rows are used only for deals saved with floating rent.
+ */
+export const MORTGAGE_FLOATING_SCREEN = {
+  toggle: { label: "Rent basis", fixed: "Fixed rate", floating: "Floating (KIBOR + margin)" },
+  fields: {
+    startingKibor: "Starting KIBOR (%)",
+    margin: "Margin over KIBOR (%)",
+    cap: "Cap (%, optional)",
+    floor: "Floor (%, optional)",
+    year: (year: number) => `KIBOR year ${year} (%)`,
+  },
+  yearsTitle: "KIBOR by year",
+  yearsHint: "Year 1 is the starting KIBOR. Leave a year blank to use the year before.",
+  yearOne: "Starting KIBOR",
+  errors: {
+    startingKiborBlank: "Enter the starting KIBOR (0 or more).",
+    startingKiborRange: "The starting KIBOR must be 0% or more.",
+    marginBlank: "Enter a margin (0 for none).",
+    marginRange: "The margin must be 0% or more.",
+    capRange: "The cap must be 0% or more.",
+    floorRange: "The floor must be 0% or more.",
+    floorAboveCap: "The floor must not be above the cap.",
+    yearsRange: (years: number[]) => `KIBOR must be 0% or more in year ${years.join(", ")}.`,
+  },
+  profitRateNote: "With floating rent this shows the year-1 rate (KIBOR + margin).",
+  range: { label: "Rent rate range", note: "lowest to highest yearly rate" },
+  rateNote:
+    "With floating rent these two rates are an average over the whole term, worked out from the KIBOR values you typed. The rate used each year is in the Rent rate by year table.",
+  note:
+    "Floating rent: the rate for each year is KIBOR plus the margin, kept within the cap and floor if you set them. A new rate starts in month 13, 25 and so on, on the bank's remaining share.",
+  table: {
+    eyebrow: "FLOATING RENT",
+    title: "Rent rate by year",
+    columns: { year: "Year", kibor: "KIBOR", margin: "Margin", rate: "Rate used", limit: "Limit", payment: "First payment that year" },
+    cap: "cap",
+    floor: "floor",
+  },
+  compareNote: (yearOne: string) =>
+    `Ijara and Diminishing Musharakah use the floating rent here. Murabaha's price is fixed at the start, so it uses the year-1 rate (${yearOne}).`,
+  exportRows: {
+    basis: { label: "Rent basis", value: "Floating (KIBOR + margin)" },
+    margin: "Margin over KIBOR",
+    cap: "Cap",
+    floor: "Floor",
+    kibor: "KIBOR by year",
+  },
+} as const;
+
+/**
+ * Phase 144B: words for early payoff on the Islamic Mortgage page (all three finance types). The
+ * export rows are used only for deals saved with an early payoff.
+ */
+export const MORTGAGE_PAYOFF_SCREEN = {
+  toggle: "Early payoff",
+  field: "Early payoff month",
+  errors: {
+    blank: (last: number) => `Enter the month you would pay off (1 to ${last}).`,
+    range: (last: number) => `The payoff month must be a whole number from 1 to ${last}.`,
+  },
+  eyebrow: "PAYING OFF EARLY",
+  title: "Early payoff",
+  intro: (month: number) =>
+    `Paying off at the end of month ${month}, after that month's payment, compared with keeping the same deal to the end.`,
+  payoffAmount: (month: number) => `Payoff amount at month ${month}`,
+  rentSaved: "Rent saved",
+  paidTo: (month: number) => `Paid up to month ${month}`,
+  totalWithPayoff: { label: "Total paid with payoff", note: "incl. down payment" },
+  remaining: (month: number) => `Remaining amount at month ${month}`,
+  costPortion: "Cost portion",
+  profitPortion: "Profit portion",
+  murabahaNote:
+    "In Murabaha the sale price is fixed. Any discount (ibra) for paying early is at the bank's choice and is not included here.",
+  nothingFinanced: "Nothing is financed.",
+  ended: (month: number) => `The home is already fully yours by month ${month}.`,
+  ownership: (month: number) => `With early payoff at month ${month} you own 100% of the home from month ${month}.`,
+  compareNote: "Early payoff and extra payments are not included here.",
+  exportRows: {
+    month: "Early payoff after month",
+    payoffAmount: (month: number) => `Payoff amount at month ${month}`,
+    rentSaved: "Rent saved by paying off early",
+    remaining: (month: number) => `Remaining amount at month ${month}`,
+    note: "Note",
+  },
+} as const;
+
+/**
+ * Phase 144C: extra payments on the Islamic Mortgage page (Ijara and Diminishing Musharakah). An
+ * extra payment buys more of the bank's share at the end of its month, after that month's payment.
+ */
+export const MORTGAGE_EXTRA_SCREEN = {
+  toggle: "Extra payments",
+  fields: {
+    once: "One-time extra payment",
+    onceMonth: "Month of one-time extra payment",
+    yearly: "Yearly extra payment",
+  },
+  yearlyHint: "Paid at the end of months 12, 24 and so on, never in the last month.",
+  mode: { label: "After an extra payment", term: "Reduce term", payment: "Reduce payment" },
+  errors: {
+    none: "Enter a one-time or yearly extra payment.",
+    positive: "An extra payment must be above 0.",
+    month: "Enter the month of the one-time extra payment.",
+    monthRange: (last: number) => `The month of the one-time extra payment must be from 1 to ${last}.`,
+  },
+  eyebrow: "EXTRA PAYMENTS",
+  title: "Extra payments",
+  intro: "Each extra payment buys more of the bank's share, so later rent is lower. Compared with the same deal without extra payments.",
+  made: "Extra payments made",
+  rentSaved: "Rent saved by extra payments",
+  term: { label: "Term", value: (months: number, fewer: number) => `${months} months${fewer > 0 ? ` (${fewer} fewer)` : ""}` },
+  paymentAfter: "Monthly payment after the extra payment",
+  cut: (month: number, amount: string) =>
+    `The extra payment in month ${month} was cut to ${amount}, the whole remaining share; the home is fully yours at month ${month}.`,
+  column: "Extra payment",
+  note: "Extra payments are included in that month's payment and unit purchase. The first and last monthly payments shown are the regular payments, without extras.",
+  exportRows: {
+    once: "One-time extra payment",
+    onceValue: (amount: string, month: number) => `${amount} in month ${month}`,
+    yearly: "Yearly extra payment",
+    mode: "After an extra payment",
+    rentSaved: "Rent saved by extra payments",
+  },
+} as const;
+
+/**
+ * Phase 145A: "Takaful" for Murabaha (and deals with no type); "Takaful (as entered)" for Ijara and
+ * Diminishing Musharakah, where who bears the Takaful depends on the contract.
+ */
+export function takafulName(type: string | null): string {
+  return type === "Ijara" || type === "Diminishing Musharakah" ? "Takaful (as entered)" : "Takaful";
+}
+
+/**
+ * Phase 145A: costs and total cost of ownership on the Islamic Mortgage page (all three finance
+ * types). The export rows are used only for deals saved with costs.
+ */
+export const MORTGAGE_COSTS_SCREEN = {
+  toggle: "Costs",
+  fields: {
+    takaful: (type: string | null) => `${takafulName(type)} per year (% of property price)`,
+    processingFee: "Processing fee",
+    registrationFee: "Registration and stamp duty",
+    otherUpfrontCosts: "Other upfront costs",
+  },
+  hint: "All optional. Takaful is charged monthly for the months the finance runs.",
+  errors: {
+    none: "Enter at least one cost, or turn Costs off.",
+    takaful: "Takaful must be from 0% to 100% of the property price a year.",
+    money: (name: string) => `${name} must be from 0 to 1,000,000,000,000.`,
+  },
+  eyebrow: "COSTS",
+  title: "Total cost of ownership",
+  intro: "Total paid plus the costs you entered.",
+  upfront: { label: "Upfront costs", note: "processing fee + registration and stamp duty + other upfront costs" },
+  takafulTotal: (type: string | null) => `${takafulName(type)} over the term`,
+  takafulNote: (yearly: string, months: number) => (months > 0 ? `${yearly} a year for ${months} months` : "nothing is financed"),
+  totalCost: { label: "Total cost of ownership", note: "total paid + upfront costs + Takaful" },
+  totalCostWithPayoff: {
+    label: "Total cost of ownership with payoff",
+    note: (month: number) => `total paid with payoff + upfront costs + Takaful for ${month} months`,
+  },
+  note: "For illustration only, not financial advice. Check all costs and terms with your bank.",
+  /** Replaces the page's last line when costs are used (it otherwise says fees are excluded). */
+  assumption:
+    "Illustrative estimate, not a bank quote. Only the costs you entered are included; taxes, other fees, residual value, and contract-specific terms are excluded.",
+  exportRows: {
+    takaful: (type: string | null) => `${takafulName(type)} per year (% of property price)`,
+    processingFee: "Processing fee",
+    registrationFee: "Registration and stamp duty",
+    otherUpfrontCosts: "Other upfront costs",
+    upfront: "Upfront costs",
+    takafulTotal: (type: string | null) => `${takafulName(type)} over the term`,
+    totalCost: "Total cost of ownership",
+    totalCostWithPayoff: (month: number) => `Total cost of ownership with payoff at month ${month}`,
+  },
+} as const;
+
+/**
+ * Phase 145B: monthly income on the Islamic Mortgage page and the cost and income rows of Compare
+ * all. The export rows are used only for deals saved with an income.
+ */
+export const MORTGAGE_INCOME_SCREEN = {
+  field: "Monthly income (optional)",
+  errors: {
+    positive: "The monthly income must be above 0, or leave it blank.",
+    max: "The monthly income must be at most 1,000,000,000,000.",
+  },
+  card: {
+    label: "Payment as % of income",
+    note: (payment: string, income: string) => `highest monthly payment ${payment} of ${income} income`,
+  },
+  warning: "Your monthly payment is above 40% of your income. Check affordability with your bank.",
+  note: "For illustration only, not financial advice. Check all costs and terms with your bank.",
+  compare: {
+    upfront: "Upfront costs",
+    takaful: "Takaful over the term",
+    asEntered: "(as entered)",
+    totalCost: "Total cost of ownership",
+    income: "Payment as % of income",
+    above: "Above 40%",
+    note: "Costs and income here use each type's full term, so Takaful runs every month and the highest monthly payment is used.",
+  },
+  exportRows: {
+    income: "Monthly income",
+    percent: "Payment as % of income",
+    note: "Note",
+  },
+} as const;
+
+/**
+ * Phase 145C: the PDF comparison report (Download PDF report) and Save comparison, in the
+ * Compare all view of the Islamic Mortgage page; the comparison sections of a saved deal's PDF.
+ */
+export const MORTGAGE_REPORT_SCREEN = {
+  download: "Download PDF report",
+  preparing: "Preparing report…",
+  downloadError: "Unable to download the PDF report.",
+  save: "Save comparison",
+  saving: "Saving comparison…",
+  login: "Login to Save comparison",
+  saved: "Comparison saved.",
+  savedCloud: (scope: string) => `Comparison saved to your vault (${scope}).`,
+  saveError: "Unable to save this comparison.",
+  note:
+    "Download PDF report prints all three finance types, two charts, and the first 12 months and a yearly summary of the selected type. Save comparison saves this deal together with the comparison.",
+  title: "Islamic Mortgage Comparison Report",
+  subtitle: (type: string) => `Selected finance type: ${type}. All three finance types are worked out with the same inputs.`,
+  table: { title: "All three finance types", corner: "Finance type", lowest: "lowest total cost", above: "above 40%" },
+  paymentChart: { title: "Monthly payment by year", note: "The first monthly payment of each year.", start: "Year 1", end: (years: number) => `Year ${years}` },
+  costChart: { title: "Total paid", note: "Down payment + financed amount + total profit or rent." },
+  firstMonths: (title: string) => `${title}: first 12 months`,
+  yearly: { title: (type: string) => `Yearly summary: ${type}`, year: "Year", paid: "Paid", balance: "Balance at year end" },
+  advice: "For illustration only, not financial advice. Check all costs and terms with your bank.",
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;

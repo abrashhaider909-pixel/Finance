@@ -3357,3 +3357,450 @@ a {
   line-height: 1.5;
   text-align: center;
 }
+
+/* Phase 144A: floating rent (KIBOR + margin) on the Islamic Mortgage page. */
+.mortgage-floating-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mortgage-floating-toggle-label,
+.mortgage-floating-years-title {
+  font-weight: 700;
+}
+
+.mortgage-floating-toggle-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mortgage-floating-toggle button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-floating-toggle button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-floating-toggle button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mortgage-floating-toggle button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-floating-inputs {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mortgage-floating-rate-hint,
+.mortgage-floating-years-hint {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
+
+.mortgage-floating-years {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mortgage-floating-years-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.mortgage-floating-year-one {
+  margin: 0;
+  align-self: end;
+  color: var(--site-muted);
+}
+
+.mortgage-floating-section {
+  margin-top: 18px;
+  padding: 21px;
+}
+
+.mortgage-floating-scroll {
+  overflow-x: auto;
+}
+
+.mortgage-floating-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.mortgage-floating-table th,
+.mortgage-floating-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--site-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mortgage-floating-table th:first-child,
+.mortgage-floating-table td:first-child {
+  text-align: left;
+}
+
+.mortgage-floating-table th {
+  color: var(--site-green);
+  font-weight: 700;
+}
+
+.mortgage-floating-limit {
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
+
+/* Phase 144B: early payoff on the Islamic Mortgage page. */
+.mortgage-payoff-toggle {
+  display: flex;
+  min-width: 0;
+}
+
+.mortgage-payoff-toggle button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-payoff-toggle button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-payoff-toggle button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mortgage-payoff-toggle button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-payoff-section {
+  margin-top: 18px;
+  padding: 21px;
+}
+
+.mortgage-payoff-intro,
+.mortgage-payoff-nothing {
+  margin: 0 0 12px;
+  color: var(--site-muted);
+}
+
+.mortgage-payoff-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.mortgage-payoff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--site-line);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.mortgage-payoff-card strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mortgage-payoff-card small {
+  color: var(--site-muted);
+}
+
+/* Phase 144C: extra payments on the Islamic Mortgage page. */
+.mortgage-extra-toggle {
+  display: flex;
+  min-width: 0;
+}
+
+.mortgage-extra-inputs {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mortgage-extra-hint {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
+
+.mortgage-extra-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mortgage-extra-mode-label {
+  font-weight: 700;
+}
+
+.mortgage-extra-mode-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mortgage-extra-toggle button,
+.mortgage-extra-mode button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-extra-toggle button.is-on,
+.mortgage-extra-mode button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-extra-toggle button:disabled,
+.mortgage-extra-mode button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mortgage-extra-toggle button:focus-visible,
+.mortgage-extra-mode button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-extra-section {
+  margin-top: 18px;
+  padding: 21px;
+}
+
+.mortgage-extra-intro {
+  margin: 0 0 12px;
+  color: var(--site-muted);
+}
+
+.mortgage-extra-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.mortgage-extra-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--site-line);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.mortgage-extra-card strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mortgage-extra-cut {
+  margin: 12px 0 0;
+}
+
+.cashflow-table .mortgage-extra-col {
+  color: var(--site-green);
+}
+
+/* Phase 145A: costs and total cost of ownership on the Islamic Mortgage page. */
+.mortgage-costs-toggle {
+  display: flex;
+  min-width: 0;
+}
+
+.mortgage-costs-inputs {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mortgage-costs-hint {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.85rem;
+}
+
+.mortgage-costs-toggle button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-costs-toggle button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-costs-toggle button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mortgage-costs-toggle button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-costs-section {
+  margin-top: 18px;
+  padding: 21px;
+}
+
+.mortgage-costs-intro {
+  margin: 0 0 12px;
+  color: var(--site-muted);
+}
+
+.mortgage-costs-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.mortgage-costs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--site-line);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.mortgage-costs-card strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mortgage-costs-card small {
+  color: var(--site-muted);
+}
+
+.mortgage-costs-note {
+  margin: 12px 0 0;
+}
+
+/* Phase 145B: monthly income on the Islamic Mortgage page and the Compare all cost and income rows. */
+.mortgage-income-field {
+  min-width: 0;
+}
+
+.mortgage-income-card.is-above strong {
+  color: var(--site-danger, #b42318);
+}
+
+.mortgage-income-warning {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--site-danger, #b42318);
+  border-radius: 6px;
+  color: var(--site-danger, #b42318);
+  font-weight: 700;
+}
+
+.mortgage-income-compare-row th {
+  font-weight: 700;
+}
+
+.mortgage-income-total-row td {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mortgage-income-as-entered {
+  color: var(--site-muted);
+}
+
+.mortgage-income-share-row td.is-above {
+  color: var(--site-danger, #b42318);
+}
+
+.mortgage-income-above {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.mortgage-income-compare-note {
+  margin: 12px 0 0;
+}
+
+/* Phase 145C: Islamic Mortgage, Compare all view: Download PDF report and Save comparison. */
+.mortgage-report-actions {
+  margin-top: 16px;
+  padding: 16px 18px;
+}
+
+.mortgage-report-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mortgage-report-message,
+.mortgage-report-error {
+  display: block;
+  margin-top: 10px;
+}
+
+.mortgage-report-note {
+  margin: 12px 0 0;
+}
