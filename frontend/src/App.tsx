@@ -50,6 +50,8 @@ const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 // Phase 130: customer billing pages. Loaded only if their routes exist (flag on).
 const Billing = lazy(() => import("./pages/Billing"));
 const BillingThanks = lazy(() => import("./pages/BillingThanks"));
+// QUANT-1A: the Risk Lab (simulations run in the browser), loaded only when opened.
+const RiskLab = lazy(() => import("./calculators/RiskLab"));
 
 export default function App() {
   // Read on every render so tests can switch it; in a build it is a fixed value.
@@ -167,6 +169,19 @@ export default function App() {
                       description="Compare Murabaha, Ijara and Diminishing Musharakah home finance side by side, with effective rates, ownership and total cost."
                     >
                       <IslamicMortgageCalculator />
+                    </CalculatorLayout>
+                  </PlanGate>
+                }
+              />
+              <Route
+                path="/calculators/risk-lab"
+                element={
+                  <PlanGate>
+                    <CalculatorLayout
+                      title="Risk Lab"
+                      description="Simulate how rates could move and what that means for a Sukuk's value, with Value at Risk and expected shortfall."
+                    >
+                      <RiskLab />
                     </CalculatorLayout>
                   </PlanGate>
                 }

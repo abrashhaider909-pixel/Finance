@@ -639,3 +639,55 @@ export const ZAKAT = {
   },
   tables: {},
 } as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
+
+/**
+ * QUANT-1A: the Risk Lab page (/calculators/risk-lab) and its Sukuk rate risk tab (screen only).
+ */
+export const RISK_LAB_SCREEN = {
+  tabs: { label: "Risk Lab tools", sukuk: "Sukuk rate risk" },
+  sukuk: {
+    intro:
+      "Simulate how the value of a fixed-rental Sukuk could change over a horizon if rates move as in the Vasicek short-rate model. The value at the horizon includes rentals received by then.",
+    fields: {
+      face: "Face value",
+      rentalRate: "Rental rate (% a year)",
+      currentYield: "Current yield (% a year)",
+      years: "Years to maturity",
+      frequency: "Payment frequency",
+      meanReversion: "Mean reversion speed (a)",
+      longRunRate: "Long-run rate (b, % a year)",
+      volatility: "Rate volatility (sigma, % a year)",
+      horizon: "Horizon",
+      confidence: "Confidence level",
+      paths: "Paths",
+      seed: "Seed",
+    },
+    frequencies: { 1: "Annual", 2: "Semiannual", 4: "Quarterly", 12: "Monthly" } as Readonly<Record<number, string>>,
+    horizons: { 1: "1 month", 3: "3 months", 12: "1 year" } as Readonly<Record<number, string>>,
+    advanced: "Advanced",
+    longRunHelp: "Starts equal to the current yield until you change it.",
+    seedHelp: "The same seed and inputs give the same results.",
+    run: "Run",
+    running: "Running…",
+    freeFirst: "Run once to use your free calculation.",
+    freeUsed: "The free plan includes one calculation. Upgrade to continue.",
+    stale: "The inputs have changed since this run. Press Run to update.",
+    cards: {
+      base: "Base value today",
+      mean: "Mean value at the horizon",
+      valueAtRisk: (confidence: number) => `Value at Risk (${confidence}%)`,
+      expectedShortfall: (confidence: number) => `Expected shortfall (${confidence}%)`,
+      p5: "5th percentile value (P5)",
+      p50: "Median value (P50)",
+      p95: "95th percentile value (P95)",
+    },
+    noLoss: (confidence: number) => `No loss at ${confidence}%`,
+    lossNote: "Largest loss from today's value in all but the worst outcomes.",
+    shortfallNote: "Average loss in the worst outcomes.",
+    runSummary: (paths: string, seed: string, horizon: string) => `${paths} paths, seed ${seed}, horizon ${horizon}.`,
+    fanChart: { title: "Short rate paths: 5th, 50th and 95th percentiles", x: "Months from today", y: "Short rate (%)", p5: "5th percentile", p50: "Median", p95: "95th percentile" },
+    histogramChart: { title: "Value at the horizon", x: "Value at the horizon", y: "Number of paths", base: "Base value today" },
+    advice:
+      "Simulation for education only. Not financial, investment or Shariah advice. Results depend entirely on the assumptions you enter, and real rates and prices can move outside every simulated range.",
+  },
+} as const;

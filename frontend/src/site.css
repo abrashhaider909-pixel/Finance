@@ -3804,3 +3804,157 @@ a {
 .mortgage-report-note {
   margin: 12px 0 0;
 }
+
+/* QUANT-1A: the Risk Lab page and its Sukuk rate risk tab (screen only). */
+.risk-lab {
+  display: grid;
+  gap: 16px;
+}
+
+.risk-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.risk-tabs button {
+  min-height: 38px;
+  padding: 7px 15px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+}
+
+.risk-tabs button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.risk-tab {
+  display: grid;
+  gap: 14px;
+}
+
+.risk-intro,
+.risk-summary,
+.risk-stale,
+.risk-advice,
+.risk-free-note {
+  margin: 0;
+  color: var(--site-muted);
+  line-height: 1.6;
+}
+
+.risk-stale {
+  font-weight: 700;
+}
+
+.risk-inputs {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.risk-input-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.risk-help {
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--site-muted);
+}
+
+.risk-advanced summary {
+  cursor: pointer;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.risk-run {
+  justify-self: start;
+  min-height: 42px;
+  padding: 9px 22px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: var(--site-green);
+  color: var(--site-paper);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.risk-run:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.risk-run:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.risk-running {
+  margin: 0;
+  font-weight: 700;
+}
+
+.risk-validation-list {
+  margin: 0;
+  padding-left: 34px;
+  display: grid;
+  gap: 4px;
+}
+
+.risk-results {
+  display: grid;
+  gap: 14px;
+}
+
+.risk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.risk-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.risk-card span {
+  font-size: 0.8rem;
+  color: var(--site-muted);
+}
+
+.risk-card strong {
+  font-size: 1.25rem;
+}
+
+.risk-card small {
+  font-size: 0.75rem;
+  color: var(--site-muted);
+}
+
+.risk-card-loss strong {
+  color: var(--site-danger, #b42318);
+}
+
+.risk-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+.risk-chart {
+  padding: 8px;
+  min-width: 0;
+}
