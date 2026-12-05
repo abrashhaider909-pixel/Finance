@@ -13,13 +13,22 @@ import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
   MORTGAGE_COMPARE_SCREEN,
+  MORTGAGE_LIVE_SCREEN,
   MORTGAGE_RATES_SCREEN,
   formLabel,
   mortgageScheduleColumns,
   mortgageScheduleTitle,
   mortgageTotalProfit,
 } from "../lib/glossary";
-import { compareAll, homeFinanceSchedule, ownershipPath, rateSummary, type HomeFinanceType } from "../lib/homeFinance";
+import {
+  compareAll,
+  homeFinanceSchedule,
+  mortgageInputErrors,
+  ownershipAtMonths,
+  ownershipPath,
+  rateSummary,
+  type HomeFinanceType,
+} from "../lib/homeFinance";
 
 const F = ISLAMIC_MORTGAGE.fields;
 
@@ -36,6 +45,8 @@ const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximum
 /** A rate given as a fraction (0.05) as "5.00%", or "-" when there is none. Never "-0.00%". */
 const rateText = (value: number | undefined) =>
   value === undefined || !Number.isFinite(value) ? "-" : `${money.format(Math.abs(value) < 0.00005 ? 0 : value * 100)}%`;
+/** Phase 143A: the months of the "Ownership after 5 / 10 / 15 years" card. */
+const OWNERSHIP_YEAR_MONTHS = [60, 120, 180];
 
 /** The shared schedule (lib/homeFinance.ts), with this page's row keys as saved before Phase 141A. */
 function buildSchedule(principal: number, annualRatePercent: number, years: number, type: FinanceType): PaymentRow[] {
@@ -62,7 +73,10 @@ export default function IslamicMortgageCalculator() {
   const rate = Number(profitRatePercent);
   const years = Number(tenureYears);
   const financed = price * (1 - downPercent / 100);
+  // Phase 143A: one message per broken rule. A blank down payment or rate is an error (it used to count as 0).
+  const inputErrors = mortgageInputErrors({ propertyPrice, downPaymentPercent, profitRatePercent, tenureYears });
   const valid =
+    inputErrors.length === 0 &&
     Number.isFinite(price) && price > 0 &&
     Number.isFinite(downPercent) && downPercent >= 0 && downPercent <= 100 &&
     Number.isFinite(rate) && rate >= 0 &&
@@ -91,6 +105,11 @@ export default function IslamicMortgageCalculator() {
       : []),
     [type, schedule, price, downAmount],
   );
+  // Phase 143A, screen only (never saved or exported): Diminishing Musharakah ownership after 5, 10 and 15 years.
+  const ownershipYears = useMemo(() => ownershipAtMonths(ownership, OWNERSHIP_YEAR_MONTHS), [ownership]);
+  const ownershipYearsText = ownershipYears
+    .map(({ percent, termEnded }) => `${money.format(Math.abs(percent) < 0.005 ? 0 : percent)}%${termEnded ? ` (${MORTGAGE_LIVE_SCREEN.ownershipYears.termEnded})` : ""}`)
+    .join(" / ");
   // Phase 142B, screen only (never saved or exported): every finance type with the same inputs.
   const compared = useMemo(
     () => (view === "compare" && valid ? compareAll(price, downPercent, rate, years) : []),
@@ -161,12 +180,16 @@ export default function IslamicMortgageCalculator() {
             <option value="Ijara">Ijara</option>
           </select>
         </label>
-        <button className="go" type="submit" disabled={!valid || freeLimitReached}>Calculate Schedule</button>
+        <button className="go" type="submit" disabled={!valid || freeLimitReached}>Save Calculation</button>
       </form>
 
       {isFree && !hasCalculated ? (
         <p className="calculator-validation">Calculate once to use your free calculation.</p>
-      ) : !valid ? <p className="calculator-validation" role="alert">Enter a positive property price, a down payment from 0–100%, a non-negative profit rate, and a tenure from 1–40 whole years.</p> : (
+      ) : !valid ? (
+        <ul className="calculator-validation mortgage-validation-list" role="alert">
+          {inputErrors.map((message) => <li key={message}>{message}</li>)}
+        </ul>
+      ) : (
         <>
           <div className="mortgage-view-toggle" role="group" aria-label={MORTGAGE_COMPARE_SCREEN.toggle.label}>
             <button type="button" aria-pressed={view === "single"} className={view === "single" ? "is-on" : undefined} onClick={() => setView("single")}>
@@ -186,12 +209,20 @@ export default function IslamicMortgageCalculator() {
                   <span>{F.totalPaid.label}</span><strong>{money.format(totalPaid)}</strong><small>{F.totalPaid.note}</small>
                   <small className="home-finance-split">{HOME_FINANCE_SCREEN.paidSplit(money.format(monthlyPaymentsTotal), money.format(downAmount))}</small>
                 </article>
+                <article className="panel special-calculator-metric home-finance-financed">
+                  <span>{MORTGAGE_LIVE_SCREEN.financed.label}</span><strong>{money.format(financed)}</strong><small>{MORTGAGE_LIVE_SCREEN.financed.note}</small>
+                </article>
                 <article className="panel special-calculator-metric home-finance-rate">
                   <span>{MORTGAGE_RATES_SCREEN.annualMonthly.label}</span><strong>{rateText(rates?.annualMonthly)}</strong><small>{MORTGAGE_RATES_SCREEN.annualMonthly.note}</small>
                 </article>
                 <article className="panel special-calculator-metric home-finance-rate">
                   <span>{MORTGAGE_RATES_SCREEN.trueEffective.label}</span><strong>{rateText(rates?.trueEffective)}</strong><small>{MORTGAGE_RATES_SCREEN.trueEffective.note}</small>
                 </article>
+                {ownershipYears.length ? (
+                  <article className="panel special-calculator-metric home-finance-ownership-years">
+                    <span>{MORTGAGE_LIVE_SCREEN.ownershipYears.label}</span><strong>{ownershipYearsText}</strong><small>{MORTGAGE_LIVE_SCREEN.ownershipYears.note}</small>
+                  </article>
+                ) : null}
               </section>
               <p className="calculator-assumption home-finance-rate-note">{MORTGAGE_RATES_SCREEN.rateNote}</p>
               <section className="panel mortgage-schedule-section">

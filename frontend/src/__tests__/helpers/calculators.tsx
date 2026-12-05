@@ -96,7 +96,7 @@ export const CALCULATORS: CalcSpec[] = [
     Component: IslamicMortgageCalculator,
     vaultType: "Islamic Mortgage",
     fields: { price: /^Property price/, down: /^Down payment/, rate: /^Profit rate/, years: /^Tenure \(years\)/, type: /^Finance type/ },
-    submit: /^Calculate Schedule$/,
+    submit: /^Save Calculation$/,
     submitRequired: false,
     metrics: [
       ["First monthly payment", "First monthly payment"],
