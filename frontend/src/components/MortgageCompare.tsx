@@ -107,9 +107,13 @@ function CostChart({ entries }: { entries: CompareEntry[] }) {
   );
 }
 
-type Props = { entries: CompareEntry[] };
+type Props = {
+  entries: CompareEntry[];
+  /** Phase 143B: one line under the export note (the Level payment method). Not given: nothing. */
+  methodNote?: string;
+};
 
-export default function MortgageCompare({ entries }: Props) {
+export default function MortgageCompare({ entries, methodNote }: Props) {
   if (!entries.length) return null;
   const rows: Array<{ label: string; cell: (entry: CompareEntry) => string }> = [
     { label: WORDS.rows.first, cell: (entry) => moneyText(entry.first) },
@@ -127,6 +131,7 @@ export default function MortgageCompare({ entries }: Props) {
       </div>
       <p className="mortgage-compare-intro">{WORDS.intro}</p>
       <p className="mortgage-compare-export-note">{WORDS.exportNote}</p>
+      {methodNote ? <p className="mortgage-compare-method-note">{methodNote}</p> : null}
       <div className="mortgage-compare-scroll">
         <table className="mortgage-compare-table">
           <thead>

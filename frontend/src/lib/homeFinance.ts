@@ -239,3 +239,109 @@ export function ownershipAtMonths(points: OwnershipPoint[], months: number[]): O
       ? { ...points[month], termEnded: false }
       : { ...points[last], month, termEnded: true }));
 }
+
+// ---------------------------------------------------------------------------
+// Phase 143B: the Level monthly payment for Ijara and Diminishing Musharakah. Murabaha has no
+// payment method. Equal unit purchase (the functions above) stays the default.
+// ---------------------------------------------------------------------------
+
+/** "equal": an equal unit purchase each month (the default). "level": the same payment each month. */
+export type PaymentMethod = "equal" | "level";
+
+/**
+ * The exact (unrounded) level payment: financed x r / (1 - (1 + r)^-n), with r = rate / 12 / 100
+ * and n = years x 12; financed / n at a 0% rate. 0 when nothing is financed or the inputs are
+ * not usable.
+ */
+export function levelMonthlyPayment(financed: number, annualRatePercent: number, years: number): number {
+  const months = years * 12;
+  if (!Number.isFinite(financed) || !(financed > 0) || !Number.isInteger(months) || months < 1 ||
+    !Number.isFinite(annualRatePercent) || annualRatePercent < 0) return 0;
+  const r = annualRatePercent / 12 / 100;
+  return r === 0 ? financed / months : financed * r / (1 - (1 + r) ** -months);
+}
+
+/**
+ * The Level schedule, worked in whole cents so every row adds up exactly:
+ * - the payment is the level payment rounded to the cent;
+ * - each month the rent is the bank's remaining share x r, rounded to the cent, and the unit
+ *   purchase is the payment minus the rent;
+ * - in the last month the customer buys the whole remaining share, so the rounding lands in the
+ *   last payment and the final balance is exactly 0.00.
+ * The financed amount is taken to the nearest cent. Nothing financed: a row of zeros each month.
+ */
+export function homeFinanceLevelSchedule(financed: number, annualRatePercent: number, years: number): HomeFinanceRow[] {
+  const months = years * 12;
+  if (!Number.isInteger(months) || months < 1) return [];
+  const r = annualRatePercent / 12 / 100;
+  const paymentCents = Math.round(levelMonthlyPayment(financed, annualRatePercent, years) * 100);
+  let balanceCents = Number.isFinite(financed) && financed > 0 ? Math.round(financed * 100) : 0;
+  return Array.from({ length: months }, (_, index) => {
+    const month = index + 1;
+    const rentCents = balanceCents > 0 ? Math.round(balanceCents * r) : 0;
+    const unitCents = month === months
+      ? balanceCents
+      : Math.max(0, Math.min(paymentCents - rentCents, balanceCents));
+    balanceCents -= unitCents;
+    return {
+      month,
+      payment: (unitCents + rentCents) / 100,
+      unit: unitCents / 100,
+      rent: rentCents / 100,
+      balance: balanceCents / 100,
+    };
+  });
+}
+
+/** The schedule for a type and payment method: Level only for Ijara and Diminishing Musharakah. */
+export function homeFinanceScheduleFor(
+  financed: number,
+  annualRatePercent: number,
+  years: number,
+  type: HomeFinanceType,
+  method: PaymentMethod,
+): HomeFinanceRow[] {
+  return method === "level" && type !== "Murabaha"
+    ? homeFinanceLevelSchedule(financed, annualRatePercent, years)
+    : homeFinanceSchedule(financed, annualRatePercent, years, type);
+}
+
+/**
+ * compareAll with a payment method. "equal" returns compareAll exactly. "level" works out Ijara
+ * and Diminishing Musharakah with the Level schedule (Murabaha unchanged) and marks the lowest
+ * total paid again. Returns [] when the inputs are not usable.
+ */
+export function compareAllFor(
+  price: number,
+  downPercent: number,
+  annualRatePercent: number,
+  years: number,
+  method: PaymentMethod,
+): CompareEntry[] {
+  const entries = compareAll(price, downPercent, annualRatePercent, years);
+  if (method !== "level" || !entries.length) return entries;
+  const downAmount = price * downPercent / 100;
+  const financed = price * (1 - downPercent / 100);
+  const level = entries.map((entry) => {
+    if (entry.type === "Murabaha") return entry;
+    const rows = homeFinanceLevelSchedule(financed, annualRatePercent, years);
+    const rent = totalRent(rows);
+    return {
+      type: entry.type,
+      rows,
+      first: rows[0]?.payment ?? 0,
+      last: rows.at(-1)?.payment ?? 0,
+      totalRent: rent,
+      totalPaid: downAmount + financed + rent,
+      rates: rows.length ? rateSummary(financed, rows.map((row) => row.payment)) : null,
+      lowest: false,
+    };
+  });
+  const finite = level.map(({ totalPaid }) => totalPaid).filter(Number.isFinite);
+  if (!finite.length) return level.map((entry) => ({ ...entry, lowest: false }));
+  const lowestPaid = Math.min(...finite);
+  return level.map((entry) => ({
+    ...entry,
+    lowest: Number.isFinite(entry.totalPaid) && entry.totalPaid - lowestPaid < 0.005,
+  }));
+}
