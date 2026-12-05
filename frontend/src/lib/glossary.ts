@@ -273,6 +273,18 @@ export const MORTGAGE_LIVE_SCREEN = {
   },
 } as const;
 
+/**
+ * Phase 143B: words for the payment method (Ijara and Diminishing Musharakah on the Islamic
+ * Mortgage page). Only the export row is ever exported, and only for Level deals.
+ */
+export const MORTGAGE_LEVEL_SCREEN = {
+  toggle: { label: "Payment method", equal: "Equal unit purchase", level: "Level monthly payment" },
+  note:
+    "Level monthly payment: you pay the same amount every month (the last payment takes the rounding). Early payments are mostly rent, so you buy the bank's share more slowly and pay more rent in total than with Equal unit purchase at the same rate.",
+  compareNote: "Ijara and Diminishing Musharakah use the Level monthly payment here. Murabaha is unchanged.",
+  exportRow: { label: "Payment method", value: "Level monthly payment" },
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;

@@ -2813,6 +2813,57 @@ a {
   outline-offset: 2px;
 }
 
+/* Phase 143B: the payment method toggle in the Islamic Mortgage form (Ijara and Diminishing Musharakah). */
+.mortgage-method-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mortgage-method-toggle-label {
+  font-weight: 700;
+}
+
+.mortgage-method-toggle-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mortgage-method-toggle button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mortgage-method-toggle button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.mortgage-method-toggle button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mortgage-method-toggle button:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.mortgage-compare-method-note {
+  margin: 0 0 10px;
+  color: var(--site-muted);
+  font-weight: 700;
+}
+
 .mortgage-compare-section {
   margin-top: 18px;
   padding: 21px;

@@ -13,6 +13,7 @@ import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
   MORTGAGE_COMPARE_SCREEN,
+  MORTGAGE_LEVEL_SCREEN,
   MORTGAGE_LIVE_SCREEN,
   MORTGAGE_RATES_SCREEN,
   formLabel,
@@ -21,13 +22,14 @@ import {
   mortgageTotalProfit,
 } from "../lib/glossary";
 import {
-  compareAll,
-  homeFinanceSchedule,
+  compareAllFor,
+  homeFinanceScheduleFor,
   mortgageInputErrors,
   ownershipAtMonths,
   ownershipPath,
   rateSummary,
   type HomeFinanceType,
+  type PaymentMethod,
 } from "../lib/homeFinance";
 
 const F = ISLAMIC_MORTGAGE.fields;
@@ -48,9 +50,12 @@ const rateText = (value: number | undefined) =>
 /** Phase 143A: the months of the "Ownership after 5 / 10 / 15 years" card. */
 const OWNERSHIP_YEAR_MONTHS = [60, 120, 180];
 
-/** The shared schedule (lib/homeFinance.ts), with this page's row keys as saved before Phase 141A. */
-function buildSchedule(principal: number, annualRatePercent: number, years: number, type: FinanceType): PaymentRow[] {
-  return homeFinanceSchedule(principal, annualRatePercent, years, type).map(({ month, payment, unit, rent, balance }) => ({
+/**
+ * The shared schedule (lib/homeFinance.ts), with this page's row keys as saved before Phase 141A.
+ * Phase 143B: Level only for Ijara and Diminishing Musharakah; Equal unit purchase otherwise.
+ */
+function buildSchedule(principal: number, annualRatePercent: number, years: number, type: FinanceType, method: PaymentMethod): PaymentRow[] {
+  return homeFinanceScheduleFor(principal, annualRatePercent, years, type, method).map(({ month, payment, unit, rent, balance }) => ({
     month, payment, principal: unit, profit: rent, balance,
   }));
 }
@@ -67,6 +72,10 @@ export default function IslamicMortgageCalculator() {
   const [type, setType] = useState<FinanceType>("Diminishing Musharakah");
   // Phase 142B: which view the results show. Plain page state: never saved, resets on reload.
   const [view, setView] = useState<"single" | "compare">("single");
+  // Phase 143B: the payment method for Ijara and Diminishing Musharakah. Kept while Murabaha is
+  // selected (hidden and ignored there), so it comes back when switching back.
+  const [method, setMethod] = useState<PaymentMethod>("equal");
+  const usedMethod: PaymentMethod = type === "Murabaha" ? "equal" : method;
 
   const price = Number(propertyPrice);
   const downPercent = Number(downPaymentPercent);
@@ -82,8 +91,8 @@ export default function IslamicMortgageCalculator() {
     Number.isFinite(rate) && rate >= 0 &&
     Number.isInteger(years) && years >= 1 && years <= 40;
   const schedule = useMemo(
-    () => valid ? buildSchedule(financed, rate, years, type) : [],
-    [financed, rate, years, type, valid],
+    () => valid ? buildSchedule(financed, rate, years, type, usedMethod) : [],
+    [financed, rate, years, type, usedMethod, valid],
   );
   const totalProfit = schedule.reduce((sum, row) => sum + row.profit, 0);
   const totalPaid = price * downPercent / 100 + financed + totalProfit;
@@ -112,16 +121,18 @@ export default function IslamicMortgageCalculator() {
     .join(" / ");
   // Phase 142B, screen only (never saved or exported): every finance type with the same inputs.
   const compared = useMemo(
-    () => (view === "compare" && valid ? compareAll(price, downPercent, rate, years) : []),
-    [view, valid, price, downPercent, rate, years],
+    () => (view === "compare" && valid ? compareAllFor(price, downPercent, rate, years, usedMethod) : []),
+    [view, valid, price, downPercent, rate, years, usedMethod],
   );
   const inputs = useMemo(
     () => ({
       propertyPrice: price, downPaymentPercent: downPercent, profitRatePercent: rate, tenureYears: years, type,
       // Phase 141A: Ijara deals saved from now on charge rent on the remaining share.
       ...(type === "Ijara" ? { rentOnRemaining: true } : {}),
+      // Phase 143B: saved only for Level (Ijara and Diminishing Musharakah). No key means Equal unit purchase.
+      ...(usedMethod === "level" ? { paymentMethod: "level" as const } : {}),
     }),
-    [price, downPercent, rate, years, type],
+    [price, downPercent, rate, years, type, usedMethod],
   );
   const results = useMemo(
     () => ({ monthlyPayment, totalProfit, totalPaid, amortizationSchedule: schedule }),
@@ -180,6 +191,25 @@ export default function IslamicMortgageCalculator() {
             <option value="Ijara">Ijara</option>
           </select>
         </label>
+        {type !== "Murabaha" ? (
+          <div className="mortgage-method-toggle" role="group" aria-label={MORTGAGE_LEVEL_SCREEN.toggle.label}>
+            <span className="mortgage-method-toggle-label">{MORTGAGE_LEVEL_SCREEN.toggle.label}</span>
+            <div className="mortgage-method-toggle-buttons">
+              {(["equal", "level"] as const).map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  aria-pressed={method === choice}
+                  className={method === choice ? "is-on" : undefined}
+                  disabled={freeLimitReached}
+                  onClick={() => setMethod(choice)}
+                >
+                  {MORTGAGE_LEVEL_SCREEN.toggle[choice]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <button className="go" type="submit" disabled={!valid || freeLimitReached}>Save Calculation</button>
       </form>
 
@@ -199,7 +229,7 @@ export default function IslamicMortgageCalculator() {
               {MORTGAGE_COMPARE_SCREEN.toggle.compare}
             </button>
           </div>
-          {view === "compare" ? <MortgageCompare entries={compared} /> : (
+          {view === "compare" ? <MortgageCompare entries={compared} methodNote={usedMethod === "level" ? MORTGAGE_LEVEL_SCREEN.compareNote : undefined} /> : (
             <>
               <section className="special-calculator-summary" aria-label="Islamic mortgage calculation results">
                 <article className="panel special-calculator-metric"><span>{F.monthlyPayment.label}</span><strong>{money.format(monthlyPayment)}</strong></article>
@@ -249,6 +279,7 @@ export default function IslamicMortgageCalculator() {
               </section>
               {ownership.length ? <MortgageOwnership points={ownership} /> : null}
               <p className="calculator-assumption home-finance-type-note">{HOME_FINANCE_SCREEN.notes[type]}</p>
+              {usedMethod === "level" ? <p className="calculator-assumption home-finance-level-note">{MORTGAGE_LEVEL_SCREEN.note}</p> : null}
             </>
           )}
           <p className="calculator-assumption">

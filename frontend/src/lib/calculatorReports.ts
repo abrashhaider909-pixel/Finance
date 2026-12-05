@@ -6,6 +6,7 @@ import {
   IJARA,
   ISLAMIC_MORTGAGE,
   MUDARABA,
+  MORTGAGE_LEVEL_SCREEN,
   MURABAHA,
   MUSHARAKA,
   OLD_IJARA_METHOD_NOTE,
@@ -147,6 +148,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.profitRatePercent), value: inputs.profitRatePercent, format: "percent" },
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.tenureYears), value: inputs.tenureYears, format: "number", decimals: 0, suffix: " yrs" },
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.type), value: type },
+      // Phase 143B: only deals saved with the Level monthly payment carry this row.
+      ...(inputs.paymentMethod === "level" ? [{ ...MORTGAGE_LEVEL_SCREEN.exportRow }] : []),
     ],
     results: [
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.monthlyPayment), value: results.monthlyPayment, format: "money" },
