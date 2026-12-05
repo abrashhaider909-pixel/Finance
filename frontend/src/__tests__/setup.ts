@@ -66,7 +66,7 @@ vi.mock("../features/phase18/hooks/useVault", async (importOriginal) => {
       setScope: () => undefined,
       scopes: [],
       scopeLabel: () => "This browser",
-      canEdit: () => true,
+      canEdit: (deal: { id: string }) => !store.readOnlyDeals.includes(deal.id),
       canCreateIn: () => true,
       refresh: async () => undefined,
       compareKey: actual.COMPARE_STORAGE_KEY,
@@ -83,7 +83,21 @@ vi.mock("../features/phase18/hooks/useVault", async (importOriginal) => {
         return deal;
       },
       deleteDeal: async () => undefined,
-      updateDeal: async () => undefined,
+      // Phase 140C: records each update and applies it the way the real browser-only
+      // Vault does (spread the changes over the latest copy, in the list and in localStorage).
+      updateDeal: async (id: string, changes: Record<string, unknown>) => {
+        store.updatedDeals.push({ id, changes });
+        const index = store.vaultDeals.findIndex((deal) => deal.id === id);
+        if (index >= 0) store.vaultDeals[index] = { ...store.vaultDeals[index], ...changes };
+        const raw = window.localStorage.getItem(actual.DEALS_STORAGE_KEY);
+        if (raw !== null) {
+          const stored = JSON.parse(raw) as Array<{ id: string }>;
+          window.localStorage.setItem(
+            actual.DEALS_STORAGE_KEY,
+            JSON.stringify(stored.map((deal) => (deal.id === id ? { ...deal, ...changes } : deal))),
+          );
+        }
+      },
       duplicateDeal: async () => null,
     }),
   };

@@ -2089,6 +2089,91 @@ a {
   color: var(--site-muted);
 }
 
+/* Phase 140C: payments. The button's visible word is drawn here so each year row keeps its text. */
+.zakat-history-paid {
+  color: var(--site-green);
+}
+
+.zakat-payments-toggle {
+  margin-left: auto;
+  padding: 4px 12px;
+}
+
+.zakat-payments-toggle::before {
+  content: "Payments";
+}
+
+.zakat-payments-wrap {
+  flex-basis: 100%;
+}
+
+.zakat-payments {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+
+.zakat-payments p {
+  margin: 0;
+}
+
+.zakat-payments-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.zakat-payments-totals strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.zakat-history .zakat-payments-list {
+  margin: 0;
+}
+
+.zakat-history .zakat-payments-list li {
+  gap: 4px 12px;
+  padding: 8px 0;
+}
+
+.zakat-payments-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.zakat-payments-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.zakat-payments-form label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 150px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.zakat-payments-form input,
+.zakat-payments-form select {
+  width: 100%;
+  min-width: 0;
+}
+
+.zakat-payments-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .zakat-note {
   margin: 0;
   padding: 15px 18px;

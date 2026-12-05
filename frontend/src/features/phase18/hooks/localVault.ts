@@ -183,7 +183,7 @@ export function useLocalVault() {
   );
 
   const updateDeal = useCallback(
-    (id: string, changes: Partial<Pick<VaultDeal, "title" | "tags">>) => {
+    (id: string, changes: Partial<Pick<VaultDeal, "title" | "tags" | "inputs">>) => {
       const latest = readDeals();
       if (latest.error) throw new Error(latest.error);
       const nextDeals = latest.deals.map((deal) => deal.id === id ? { ...deal, ...changes } : deal);

@@ -1,5 +1,6 @@
-import type { ReportData, ReportField } from "./pdfReport";
-import { LOCAL_HIJRI_DATES, bothDatesText, type LocalHijriDate } from "./hijri";
+import type { ReportData, ReportField, ReportTable } from "./pdfReport";
+import { LOCAL_HIJRI_DATES, bothDatesText, gregorianText, type LocalHijriDate } from "./hijri";
+import { RECIPIENT_CATEGORIES, paymentTotals, savedPayments } from "./zakatPayments";
 import { OTHER_ASSETS, SCHOOLS, hasNisabChoice, nisabBasis, zakatRate, type School } from "./zakat";
 import {
   IJARA,
@@ -287,6 +288,38 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
   }
   const wealth = jewelleryLeftOut ? ZAKAT.fields.wealthWithoutJewellery : ZAKAT.fields.zakatableWealth;
   const debts = current ? ZAKAT.fields.debtsDueSoon : ZAKAT.fields.debtsOwed;
+  // Phase 140C: only deals with recorded payments get these rows and the PDF table.
+  const payments = savedPayments(inputs);
+  const totals = payments.length ? paymentTotals(inputs, results) : null;
+  const pdfOnlyTables: ReportTable[] = [];
+  if (breakdown) {
+    pdfOnlyTables.push({
+      title: ZAKAT.fields.assetBreakdown.label,
+      note: `Share of all assets entered, before jewellery and debts are taken off.`,
+      columns: [
+        { key: "asset", label: "Asset" },
+        { key: "amount", label: "Amount", format: "money" },
+        { key: "percent", label: "Share", format: "percent", decimals: 1 },
+      ],
+      rows: breakdown.map((row) => (typeof row === "object" && row !== null ? row : {})),
+    });
+  }
+  if (payments.length) {
+    pdfOnlyTables.push({
+      title: ZAKAT.fields.zakatPayments.label,
+      note: "Your own record of payments for this saved calculation. NoorFinance did not send or pay any money.",
+      columns: [
+        { key: "date", label: "Date" },
+        { key: "amount", label: "Amount", format: "money" },
+        { key: "category", label: "Category" },
+      ],
+      rows: payments.map((payment) => ({
+        date: gregorianText(payment.date),
+        amount: payment.amount,
+        category: RECIPIENT_CATEGORIES[payment.category],
+      })),
+    });
+  }
   return {
     title: "Zakat Calculation Report",
     subtitle: `Nisab based on ${basis.note}. Consult a scholar.`,
@@ -312,21 +345,14 @@ export function zakatReport(inputs: Values, results: Values): ReportData {
       ...(deducted
         ? [{ label: exportLabel(ZAKAT.fields.remainingZakatToPay), value: results.remainingZakatToPay, format: "money" } as const]
         : []),
+      ...(totals
+        ? [
+          { label: exportLabel(ZAKAT.fields.zakatPaid), value: totals.paid, format: "money" } as const,
+          { label: exportLabel(ZAKAT.fields.remainingAfterPayments), value: totals.remaining, format: "money" } as const,
+        ]
+        : []),
     ],
-    ...(breakdown
-      ? {
-        pdfOnlyTables: [{
-          title: ZAKAT.fields.assetBreakdown.label,
-          note: `Share of all assets entered, before jewellery and debts are taken off.`,
-          columns: [
-            { key: "asset", label: "Asset" },
-            { key: "amount", label: "Amount", format: "money" },
-            { key: "percent", label: "Share", format: "percent", decimals: 1 },
-          ],
-          rows: breakdown.map((row) => (typeof row === "object" && row !== null ? row : {})),
-        }],
-      }
-      : {}),
+    ...(pdfOnlyTables.length ? { pdfOnlyTables } : {}),
     fileName: fileName("zakat"),
   };
 }

@@ -204,7 +204,9 @@ function ChoiceField({ label, value, options, disabled, onChange, help }: Choice
 
 export default function ZakatCalculator() {
   const { consumeFreeCalculation, freeCalculationsUsed, isFree } = useCalculatorAccess();
-  const { deals: vaultDeals, loading: vaultLoading, error: vaultError } = useVault();
+  const {
+    deals: vaultDeals, loading: vaultLoading, error: vaultError, canEdit: canEditDeal, updateDeal, mode: vaultMode,
+  } = useVault();
   const freeLimitReached = isFree && freeCalculationsUsed >= 1;
   const [hasCalculated, setHasCalculated] = useState(false);
   const [inputs, setInputs] = useState<Amounts>(initialInputs);
@@ -745,7 +747,14 @@ export default function ZakatCalculator() {
           results={{ ...deal.results, totalProfit: deal.results.zakatPayable }}
         />
       ) : null}
-      <ZakatHistory deals={vaultDeals} loading={vaultLoading} error={vaultError} />
+      <ZakatHistory
+        deals={vaultDeals}
+        loading={vaultLoading}
+        error={vaultError}
+        canEdit={canEditDeal}
+        updateDeal={updateDeal}
+        mode={vaultMode}
+      />
     </div>
   );
 }
