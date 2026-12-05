@@ -464,6 +464,38 @@ export const MORTGAGE_COSTS_SCREEN = {
   },
 } as const;
 
+/**
+ * Phase 145B: monthly income on the Islamic Mortgage page and the cost and income rows of Compare
+ * all. The export rows are used only for deals saved with an income.
+ */
+export const MORTGAGE_INCOME_SCREEN = {
+  field: "Monthly income (optional)",
+  errors: {
+    positive: "The monthly income must be above 0, or leave it blank.",
+    max: "The monthly income must be at most 1,000,000,000,000.",
+  },
+  card: {
+    label: "Payment as % of income",
+    note: (payment: string, income: string) => `highest monthly payment ${payment} of ${income} income`,
+  },
+  warning: "Your monthly payment is above 40% of your income. Check affordability with your bank.",
+  note: "For illustration only, not financial advice. Check all costs and terms with your bank.",
+  compare: {
+    upfront: "Upfront costs",
+    takaful: "Takaful over the term",
+    asEntered: "(as entered)",
+    totalCost: "Total cost of ownership",
+    income: "Payment as % of income",
+    above: "Above 40%",
+    note: "Costs and income here use each type's full term, so Takaful runs every month and the highest monthly payment is used.",
+  },
+  exportRows: {
+    income: "Monthly income",
+    percent: "Payment as % of income",
+    note: "Note",
+  },
+} as const;
+
 /** "<type> payment schedule", or "Payment schedule" when the type is unknown. */
 export function mortgageScheduleTitle(type: string | null): string {
   return type ? `${type} payment schedule` : ISLAMIC_MORTGAGE.tables.schedule.title;

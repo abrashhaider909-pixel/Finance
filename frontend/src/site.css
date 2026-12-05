@@ -3737,3 +3737,48 @@ a {
 .mortgage-costs-note {
   margin: 12px 0 0;
 }
+
+/* Phase 145B: monthly income on the Islamic Mortgage page and the Compare all cost and income rows. */
+.mortgage-income-field {
+  min-width: 0;
+}
+
+.mortgage-income-card.is-above strong {
+  color: var(--site-danger, #b42318);
+}
+
+.mortgage-income-warning {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--site-danger, #b42318);
+  border-radius: 6px;
+  color: var(--site-danger, #b42318);
+  font-weight: 700;
+}
+
+.mortgage-income-compare-row th {
+  font-weight: 700;
+}
+
+.mortgage-income-total-row td {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mortgage-income-as-entered {
+  color: var(--site-muted);
+}
+
+.mortgage-income-share-row td.is-above {
+  color: var(--site-danger, #b42318);
+}
+
+.mortgage-income-above {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.mortgage-income-compare-note {
+  margin: 12px 0 0;
+}

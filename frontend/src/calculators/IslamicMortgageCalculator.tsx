@@ -20,6 +20,7 @@ import {
   MORTGAGE_COSTS_SCREEN,
   MORTGAGE_EXTRA_SCREEN,
   MORTGAGE_FLOATING_SCREEN,
+  MORTGAGE_INCOME_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
   MORTGAGE_LIVE_SCREEN,
   MORTGAGE_PAYOFF_SCREEN,
@@ -32,6 +33,7 @@ import {
 import {
   compareAllFloating,
   compareAllFor,
+  compareCosts,
   costInputErrors,
   earlyPayoff,
   extraInputErrors,
@@ -40,12 +42,15 @@ import {
   homeFinanceExtrasSchedule,
   homeFinanceFloatingSchedule,
   homeFinanceScheduleFor,
+  highestPayment,
+  incomeInputErrors,
   kiborByYear,
   mortgageInputErrors,
   ownershipAtMonths,
   ownershipCosts,
   ownershipPath,
   payoffInputErrors,
+  paymentToIncome,
   rateSummary,
   rentRateRows,
   totalCostOfOwnership,
@@ -63,6 +68,7 @@ const FLOAT = MORTGAGE_FLOATING_SCREEN;
 const PAYOFF = MORTGAGE_PAYOFF_SCREEN;
 const EXTRA = MORTGAGE_EXTRA_SCREEN;
 const COSTS = MORTGAGE_COSTS_SCREEN;
+const INCOME = MORTGAGE_INCOME_SCREEN;
 /** Phase 145A: a typed cost as a number, or null when blank. */
 const typedNumber = (text: string) => (text.trim() ? Number(text) : null);
 /** Phase 144A: the KIBOR fields for years 2 to 40 (the longest term). */
@@ -145,6 +151,8 @@ export default function IslamicMortgageCalculator() {
   const [processingFeeText, setProcessingFeeText] = useState("");
   const [registrationFeeText, setRegistrationFeeText] = useState("");
   const [otherCostsText, setOtherCostsText] = useState("");
+  // Phase 145B: monthly income (optional). Blank means the feature is off.
+  const [incomeText, setIncomeText] = useState("");
 
   const price = Number(propertyPrice);
   const downPercent = Number(downPaymentPercent);
@@ -189,6 +197,9 @@ export default function IslamicMortgageCalculator() {
   const processingFee = typedNumber(processingFeeText);
   const registrationFee = typedNumber(registrationFeeText);
   const otherUpfrontCosts = typedNumber(otherCostsText);
+  // Phase 145B: the income (checked by incomeInputErrors before it is used).
+  const incomeErrors = incomeInputErrors(incomeText);
+  const income = typedNumber(incomeText);
   const financed = price * (1 - downPercent / 100);
   // Phase 143A: one message per broken rule. A blank down payment or rate is an error (it used to count as 0).
   // Phase 144A: with floating rent the profit rate field is not typed, so it is checked through the
@@ -204,6 +215,7 @@ export default function IslamicMortgageCalculator() {
     ...payoffErrors,
     ...extraErrors,
     ...costErrors,
+    ...incomeErrors,
   ];
   const valid =
     inputErrors.length === 0 &&
@@ -323,6 +335,11 @@ export default function IslamicMortgageCalculator() {
       : null),
     [costs, payoff, price, financed, costValues],
   );
+  // Phase 145B: the highest regular monthly payment (without extras or Takaful) as a share of the
+  // income, only when an income is typed.
+  const incomeUsed = income !== null && valid;
+  const highestRegular = highestPayment(regularPayments);
+  const incomeShare = incomeUsed ? paymentToIncome(highestRegular, income) : null;
   // Phase 143A, screen only (never saved or exported): Diminishing Musharakah ownership after 5, 10 and 15 years.
   const ownershipYears = useMemo(() => ownershipAtMonths(ownership, OWNERSHIP_YEAR_MONTHS), [ownership]);
   const ownershipYearsText = ownershipYears
@@ -334,6 +351,14 @@ export default function IslamicMortgageCalculator() {
       : floating ? compareAllFloating(price, downPercent, yearRates, years, usedMethod)
         : compareAllFor(price, downPercent, rate, years, usedMethod)),
     [view, valid, price, downPercent, rate, years, usedMethod, floating, yearRates],
+  );
+  // Phase 145B: the Compare all cost and income rows, only when costs or income are used. They
+  // leave out early payoff and extra payments, like the rest of Compare all.
+  const comparedCosts = useMemo(
+    () => (compared.length && (costsUsed || incomeUsed)
+      ? compareCosts(compared, price, downPercent, costsUsed ? costValues : null, incomeUsed ? income : null)
+      : []),
+    [compared, costsUsed, incomeUsed, price, downPercent, costValues, income],
   );
   // Phase 143B and 144A: the line(s) under the Compare all export note.
   const compareNote = [
@@ -377,9 +402,12 @@ export default function IslamicMortgageCalculator() {
           ...(otherUpfrontCosts !== null ? { otherUpfrontCosts: toCents(otherUpfrontCosts) } : {}),
         }
         : {}),
+      // Phase 145B: saved only when an income is typed, in whole cents.
+      ...(incomeUsed && income !== null ? { monthlyIncome: toCents(income) } : {}),
     }),
     [price, downPercent, rate, years, type, usedMethod, floating, kibor, marginNumber, capNumber, floorNumber, payoffOn, payoffMonth,
-      extrasUsed, extraOnce, extraOnceMonth, extraYearly, extraMode, costsUsed, takafulPercent, processingFee, registrationFee, otherUpfrontCosts],
+      extrasUsed, extraOnce, extraOnceMonth, extraYearly, extraMode, costsUsed, takafulPercent, processingFee, registrationFee, otherUpfrontCosts,
+      incomeUsed, income],
   );
   // Phase 143C: a Level deal's saved results are rounded to whole cents, so a running total such
   // as 180903.6199999999 is saved as 180903.62. Every saved result key the same way (the schedule
@@ -428,9 +456,14 @@ export default function IslamicMortgageCalculator() {
       : {}),
     [costs, totalCost, payoffCost],
   );
+  // Phase 145B: saved only when an income is used, after the 145A keys, to 2 decimals.
+  const incomeResults = useMemo(
+    () => (incomeShare ? { paymentToIncomePercent: incomeShare.percent } : {}),
+    [incomeShare],
+  );
   const results = useMemo(
-    () => ({ ...baseResults, ...payoffResults, ...extraResults, ...costResults }),
-    [baseResults, payoffResults, extraResults, costResults],
+    () => ({ ...baseResults, ...payoffResults, ...extraResults, ...costResults, ...incomeResults }),
+    [baseResults, payoffResults, extraResults, costResults, incomeResults],
   );
 
   function getReportData(): ReportData | null {
@@ -667,6 +700,9 @@ export default function IslamicMortgageCalculator() {
             <small className="mortgage-costs-hint">{COSTS.hint}</small>
           </div>
         ) : null}
+        <label className="mortgage-income-field">{INCOME.field}
+          <input type="number" min="0.01" step="0.01" value={incomeText} disabled={freeLimitReached} onChange={(event) => setIncomeText(event.target.value)} />
+        </label>
         <button className="go" type="submit" disabled={!valid || freeLimitReached}>Save Calculation</button>
       </form>
 
@@ -686,7 +722,7 @@ export default function IslamicMortgageCalculator() {
               {MORTGAGE_COMPARE_SCREEN.toggle.compare}
             </button>
           </div>
-          {view === "compare" ? <MortgageCompare entries={compared} methodNote={compareNote} /> : (
+          {view === "compare" ? <MortgageCompare entries={compared} methodNote={compareNote} costRows={comparedCosts} /> : (
             <>
               <section className="special-calculator-summary" aria-label="Islamic mortgage calculation results">
                 <article className="panel special-calculator-metric"><span>{F.monthlyPayment.label}</span><strong>{money.format(monthlyPayment)}</strong></article>
@@ -715,7 +751,15 @@ export default function IslamicMortgageCalculator() {
                     <span>{FLOAT.range.label}</span><strong>{rateRangeText}</strong><small>{FLOAT.range.note}</small>
                   </article>
                 ) : null}
+                {incomeShare && income !== null ? (
+                  <article className={`panel special-calculator-metric mortgage-income-card${incomeShare.above ? " is-above" : ""}`}>
+                    <span>{INCOME.card.label}</span><strong>{`${money.format(incomeShare.percent)}%`}</strong>
+                    <small>{INCOME.card.note(money.format(highestRegular), money.format(income))}</small>
+                  </article>
+                ) : null}
               </section>
+              {incomeShare?.above ? <p className="mortgage-income-warning" role="status">{INCOME.warning}</p> : null}
+              {incomeShare && !costs ? <p className="calculator-assumption mortgage-income-note">{INCOME.note}</p> : null}
               <p className="calculator-assumption home-finance-rate-note">{MORTGAGE_RATES_SCREEN.rateNote}</p>
               {floating ? <p className="calculator-assumption mortgage-floating-rate-note">{FLOAT.rateNote}</p> : null}
               {costs && totalCost !== null ? <MortgageCosts type={type} costs={costs} totalCost={totalCost} withPayoff={payoffCost} /> : null}
@@ -782,8 +826,8 @@ export default function IslamicMortgageCalculator() {
           dealType="Islamic Mortgage"
           vaultDealCount={vaultDeals.length}
           inputs={inputs}
-          // Phase 144B, 144C and 145A: the payoff, extra and cost results go after the earlier keys, so the Vault card shows the same four items.
-          results={{ ...baseResults, totalProfit: baseResults.totalProfit, totalProfitOrRent: baseResults.totalProfit, yield: rate, ...payoffResults, ...extraResults, ...costResults }}
+          // Phase 144B, 144C, 145A and 145B: the payoff, extra, cost and income results go after the earlier keys, so the Vault card shows the same four items.
+          results={{ ...baseResults, totalProfit: baseResults.totalProfit, totalProfitOrRent: baseResults.totalProfit, yield: rate, ...payoffResults, ...extraResults, ...costResults, ...incomeResults }}
         />
       ) : null}
     </div>

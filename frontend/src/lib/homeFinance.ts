@@ -11,7 +11,7 @@
  * rent on the original financed amount every month.
  */
 
-import { MORTGAGE_COSTS_SCREEN, MORTGAGE_EXTRA_SCREEN, MORTGAGE_FLOATING_SCREEN, MORTGAGE_LIVE_SCREEN, MORTGAGE_PAYOFF_SCREEN } from "./glossary";
+import { MORTGAGE_COSTS_SCREEN, MORTGAGE_EXTRA_SCREEN, MORTGAGE_INCOME_SCREEN, MORTGAGE_FLOATING_SCREEN, MORTGAGE_LIVE_SCREEN, MORTGAGE_PAYOFF_SCREEN } from "./glossary";
 
 export type HomeFinanceType = "Murabaha" | "Diminishing Musharakah" | "Ijara";
 
@@ -868,4 +868,86 @@ export function costInputErrors(text: CostInputText): string[] {
     if (!blank(value) && !inRange(value, COSTS_MONEY_MAX)) errors.push(words.money(name));
   }
   return errors;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 145B: monthly income (affordability), and the cost and income rows of Compare all. The
+// income is optional and typed by the user. compareAll, compareAllFor and compareAllFloating are
+// unchanged; the Compare all rows below are worked out from their entries.
+// ---------------------------------------------------------------------------
+
+/** The largest monthly income the field takes. */
+export const INCOME_MAX = 1e12;
+
+/** The share of income (percent) above which the page shows the warning. */
+export const INCOME_WARNING_PERCENT = 40;
+
+export type IncomeShare = {
+  /** The payment as a percent of the income, to 2 decimals (30 = 30.00%). */
+  percent: number;
+  /** True when that percent, to 2 decimals, is strictly above 40.00 (exactly 40.00: false). */
+  above: boolean;
+};
+
+/** The highest finite payment of a list, or 0 when there is none. */
+export function highestPayment(payments: number[]): number {
+  return payments.reduce((high, payment) => (Number.isFinite(payment) && payment > high ? payment : high), 0);
+}
+
+/**
+ * A monthly payment as a percent of a monthly income, both taken to the cent; the percent is
+ * rounded to 2 decimals and the warning compares that rounded percent, so the page and the
+ * exports always agree. Returns null when the income is not above 0 or a value is not usable.
+ */
+export function paymentToIncome(payment: number, income: number): IncomeShare | null {
+  if (!Number.isFinite(payment) || !Number.isFinite(income)) return null;
+  const paymentCents = Math.max(0, Math.round(payment * 100));
+  const incomeCents = Math.round(income * 100);
+  if (!(incomeCents > 0)) return null;
+  const hundredths = Math.round(paymentCents * 10000 / incomeCents);
+  if (!Number.isFinite(hundredths)) return null;
+  return { percent: hundredths / 100, above: hundredths > INCOME_WARNING_PERCENT * 100 };
+}
+
+/** The income rule: blank is fine (the feature is off); typed, it must be above 0 and at most the cap. */
+export function incomeInputErrors(text: string): string[] {
+  if (text.trim() === "") return [];
+  const words = MORTGAGE_INCOME_SCREEN.errors;
+  const income = Number(text);
+  if (!Number.isFinite(income) || !(income > 0)) return [words.positive];
+  if (income > INCOME_MAX) return [words.max];
+  return [];
+}
+
+export type CompareCostEntry = {
+  type: HomeFinanceType;
+  /** The costs with Takaful for the type's full term, or null when costs are not used. */
+  costs: OwnershipCosts | null;
+  /** Total paid + the costs, or null when costs are not used. */
+  totalCost: number | null;
+  /** The highest monthly payment of the type's schedule as a share of the income, or null. */
+  income: IncomeShare | null;
+};
+
+/**
+ * The Compare all cost and income rows, one per entry, in the entries' order. Compare all leaves
+ * out early payoff and extra payments, so Takaful runs every month of each type's schedule.
+ */
+export function compareCosts(
+  entries: CompareEntry[],
+  price: number,
+  downPercent: number,
+  costInputs: CostInputs | null,
+  income: number | null,
+): CompareCostEntry[] {
+  const financed = price * (1 - downPercent / 100);
+  return entries.map((entry) => {
+    const costs = costInputs ? ownershipCosts(price, financed, entry.rows.length, costInputs) : null;
+    return {
+      type: entry.type,
+      costs,
+      totalCost: costs ? totalCostOfOwnership(entry.totalPaid, costs) : null,
+      income: income !== null ? paymentToIncome(highestPayment(entry.rows.map((row) => row.payment)), income) : null,
+    };
+  });
 }

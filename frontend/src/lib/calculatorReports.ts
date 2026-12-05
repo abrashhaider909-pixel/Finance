@@ -1,5 +1,5 @@
 import { formatValue, type ReportData, type ReportField, type ReportTable } from "./pdfReport";
-import { rentRateRows } from "./homeFinance";
+import { INCOME_WARNING_PERCENT, rentRateRows } from "./homeFinance";
 import { LOCAL_HIJRI_DATES, bothDatesText, gregorianText, type LocalHijriDate } from "./hijri";
 import { RECIPIENT_CATEGORIES, paymentTotals, savedPayments } from "./zakatPayments";
 import { OTHER_ASSETS, SCHOOLS, hasNisabChoice, nisabBasis, zakatRate, type School } from "./zakat";
@@ -9,6 +9,7 @@ import {
   MUDARABA,
   MORTGAGE_COSTS_SCREEN,
   MORTGAGE_FLOATING_SCREEN,
+  MORTGAGE_INCOME_SCREEN,
   MORTGAGE_LEVEL_SCREEN,
   MORTGAGE_EXTRA_SCREEN,
   MORTGAGE_PAYOFF_SCREEN,
@@ -251,6 +252,22 @@ function costResultRows(type: string | null, payoffMonth: number | null, results
   ];
 }
 
+/** Phase 145B: true for a deal saved with an income (both the income and the percent were saved). */
+function savedWithIncome(inputs: Values, results: Values): boolean {
+  const finite = (value: unknown) => typeof value === "number" && Number.isFinite(value);
+  return finite(inputs.monthlyIncome) && finite(results.paymentToIncomePercent);
+}
+
+/** Phase 145B: the result rows of a deal saved with an income; the warning only above 40.00%. */
+function incomeResultRows(results: Values): ReportField[] {
+  const words = MORTGAGE_INCOME_SCREEN.exportRows;
+  const percent = results.paymentToIncomePercent as number;
+  return [
+    { label: words.percent, value: percent, format: "percent" },
+    ...(percent > INCOME_WARNING_PERCENT ? [{ label: words.note, value: MORTGAGE_INCOME_SCREEN.warning, format: "text" } as const] : []),
+  ];
+}
+
 export function islamicMortgageReport(inputs: Values, results: Values): ReportData {
   const type = typeof inputs.type === "string" ? inputs.type : null;
   const oldMethod = type === "Ijara" && savedWithOldIjaraMethod(inputs, "profitRatePercent");
@@ -262,6 +279,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
   const withExtras = savedWithExtras(inputs);
   // Phase 145A: deals saved with costs only.
   const withCosts = savedWithCosts(results);
+  // Phase 145B: deals saved with an income only.
+  const withIncome = savedWithIncome(inputs, results);
   // Phase 141B: headings for the deal's type, the same as on the page.
   const columns = mortgageScheduleColumns(type);
   return {
@@ -285,6 +304,8 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
       ...(withExtras ? extraInputRows(inputs) : []),
       // Phase 145A: only deals saved with costs carry these rows.
       ...(withCosts ? costInputRows(type, inputs) : []),
+      // Phase 145B: only deals saved with an income carry this row.
+      ...(withIncome ? [{ label: MORTGAGE_INCOME_SCREEN.exportRows.income, value: inputs.monthlyIncome, format: "money" } as const] : []),
     ],
     results: [
       { label: exportLabel(ISLAMIC_MORTGAGE.fields.monthlyPayment), value: results.monthlyPayment, format: "money" },
@@ -296,6 +317,7 @@ export function islamicMortgageReport(inputs: Values, results: Values): ReportDa
         ? [{ label: MORTGAGE_EXTRA_SCREEN.exportRows.rentSaved, value: results.extraSaving, format: "money" } as const]
         : []),
       ...(withCosts ? costResultRows(type, payoffMonth, results) : []),
+      ...(withIncome ? incomeResultRows(results) : []),
     ],
     tables: [
       {
