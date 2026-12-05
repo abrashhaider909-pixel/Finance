@@ -47,6 +47,8 @@ const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximum
 /** A rate given as a fraction (0.05) as "5.00%", or "-" when there is none. Never "-0.00%". */
 const rateText = (value: number | undefined) =>
   value === undefined || !Number.isFinite(value) ? "-" : `${money.format(Math.abs(value) < 0.00005 ? 0 : value * 100)}%`;
+/** Phase 143C: a money value to whole cents (used only for a Level deal's saved results). */
+const toCents = (value: number) => Math.round(value * 100) / 100;
 /** Phase 143A: the months of the "Ownership after 5 / 10 / 15 years" card. */
 const OWNERSHIP_YEAR_MONTHS = [60, 120, 180];
 
@@ -134,9 +136,22 @@ export default function IslamicMortgageCalculator() {
     }),
     [price, downPercent, rate, years, type, usedMethod],
   );
+  // Phase 143C: a Level deal's saved results are rounded to whole cents, so a running total such
+  // as 180903.6199999999 is saved as 180903.62. Every saved result key the same way (the schedule
+  // rows are already whole cents, so rounding them changes nothing). Equal unit purchase and
+  // Murabaha are saved exactly as before.
   const results = useMemo(
-    () => ({ monthlyPayment, totalProfit, totalPaid, amortizationSchedule: schedule }),
-    [monthlyPayment, totalProfit, totalPaid, schedule],
+    () => (usedMethod === "level"
+      ? {
+        monthlyPayment: toCents(monthlyPayment),
+        totalProfit: toCents(totalProfit),
+        totalPaid: toCents(totalPaid),
+        amortizationSchedule: schedule.map(({ month, payment, principal, profit, balance }) => ({
+          month, payment: toCents(payment), principal: toCents(principal), profit: toCents(profit), balance: toCents(balance),
+        })),
+      }
+      : { monthlyPayment, totalProfit, totalPaid, amortizationSchedule: schedule }),
+    [usedMethod, monthlyPayment, totalProfit, totalPaid, schedule],
   );
 
   function getReportData(): ReportData | null {
@@ -301,7 +316,7 @@ export default function IslamicMortgageCalculator() {
           dealType="Islamic Mortgage"
           vaultDealCount={vaultDeals.length}
           inputs={inputs}
-          results={{ ...results, totalProfit, totalProfitOrRent: totalProfit, yield: rate }}
+          results={{ ...results, totalProfit: results.totalProfit, totalProfitOrRent: results.totalProfit, yield: rate }}
         />
       ) : null}
     </div>

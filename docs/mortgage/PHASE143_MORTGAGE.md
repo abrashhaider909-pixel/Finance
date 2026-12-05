@@ -1,6 +1,6 @@
 # Phase 143: Islamic Mortgage input checks, cards and payment method
 
-Page: `/calculators/islamic-mortgage`. **143A (input checks, cards, button name) and 143B (Level monthly payment) are built.**
+Page: `/calculators/islamic-mortgage`. **143A (input checks, cards, button name), 143B (Level monthly payment) and 143C (Level saved results in whole cents) are built.**
 
 ## What changed (143A)
 
@@ -99,3 +99,7 @@ Checked outside the app two ways (exact fractions in Python, floating point in J
 Defaults, schedule: month 1 is 1,403.02 = 403.02 unit + 1,000.00 rent, balance 239,596.98; month 300 is 1,400.64 = 1,394.83 + 5.81, balance 0.00. Ownership with the defaults: start 60,000.00 (20.00%), month 1 60,403.02 (20.13%), year 1 64,948.63 (21.65%), year 5 87,407.84 (29.14%), month 150 143,746.45 (47.92%), end 300,000.00 (100.00%).
 
 Code: `PaymentMethod`, `levelMonthlyPayment`, `homeFinanceLevelSchedule`, `homeFinanceScheduleFor` and `compareAllFor` in `frontend/src/lib/homeFinance.ts` (added; no existing function changed), `MORTGAGE_LEVEL_SCREEN` in `frontend/src/lib/glossary.ts`, the one input row in `islamicMortgageReport` (`frontend/src/lib/calculatorReports.ts`), the optional `methodNote` prop of `frontend/src/components/MortgageCompare.tsx` (not given: it renders as before), the toggle in `frontend/src/calculators/IslamicMortgageCalculator.tsx`, and the `mortgage-method-toggle*`, `home-finance-level-note` and `mortgage-compare-method-note` classes in `frontend/src/site.css`. Tests: `frontend/src/__tests__/homeFinance/mortgageLevel.test.tsx` and `frontend/src/__tests__/account/mortgageLevelFreePlan.test.tsx`.
+
+## What changed (143C)
+
+A Level deal's saved results are rounded to whole cents before saving, so the Vault card shows `totalPaid` 480903.62 and `totalProfit` 180903.62 with the defaults (before: 480903.6199999999 and 180903.6199999999, floating-point noise from adding up the rent). Every saved result key is rounded the same way (`monthlyPayment`, `totalProfit`, `totalPaid`, `totalProfitOrRent` and the schedule rows, which were already whole cents). Key names, saved inputs, the page and the exports' text are unchanged. Equal unit purchase, Murabaha and deals saved earlier are unchanged (Equal and Murabaha deals can still save values such as 90499.99999999956 with 15 years). Code: `frontend/src/calculators/IslamicMortgageCalculator.tsx`. Tests: `frontend/src/__tests__/homeFinance/mortgageLevelRounding.test.tsx`.
