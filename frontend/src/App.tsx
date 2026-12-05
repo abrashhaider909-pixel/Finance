@@ -164,7 +164,7 @@ export default function App() {
                   <PlanGate>
                     <CalculatorLayout
                       title="Islamic Mortgage Calculator"
-                      description="Compare illustrative Murabaha, Ijara, and Diminishing Musharakah home finance schedules."
+                      description="Compare Murabaha, Ijara and Diminishing Musharakah home finance side by side, with effective rates, ownership and total cost."
                     >
                       <IslamicMortgageCalculator />
                     </CalculatorLayout>

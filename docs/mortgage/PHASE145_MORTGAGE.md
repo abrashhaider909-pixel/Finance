@@ -1,6 +1,6 @@
 # Phase 145: Islamic Mortgage total cost of ownership, affordability and comparison report
 
-Phase 145 is built in four stages: 145A costs and total cost of ownership (Single type view), 145B monthly income and the Compare all rows, 145C the PDF comparison report, 145D wording and final checks. 145A, 145B and 145C are built so far.
+Phase 145 is built in four stages: 145A costs and total cost of ownership (Single type view), 145B monthly income and the Compare all rows, 145C the PDF comparison report, 145D wording and final checks. All four stages are built.
 
 ## What changed (145A): costs and total cost of ownership
 
@@ -188,3 +188,29 @@ Checked with a separate script outside the app and against the app's own functio
 | 100% down | 300,000.00, rates "-" | the same |
 
 Code: `YearSummaryRow`, `yearlySummary`, `CHART_MAX_POINTS`, `yearlyFirstPayments`, `ComparisonSummaryEntry` and `comparisonSummary` in `frontend/src/lib/homeFinance.ts` (added; no existing function changed), the optional `charts` field of `ReportData` in `frontend/src/lib/pdfReport.ts` (without it the PDF is exactly as before), `MORTGAGE_REPORT_SCREEN` in `frontend/src/lib/glossary.ts`, `mortgageComparisonReport` and the comparison sections of `islamicMortgageReport` in `frontend/src/lib/calculatorReports.ts`, `frontend/src/components/MortgageReportActions.tsx` (new), the Compare all view of `frontend/src/calculators/IslamicMortgageCalculator.tsx`, and the `mortgage-report-*` classes in `frontend/src/site.css`. Tests: `frontend/src/__tests__/homeFinance/mortgageReport.test.tsx`, `frontend/src/__tests__/pdf/pdfReportUnchanged.test.ts`, `frontend/src/__tests__/account/mortgageReportFreePlan.test.tsx`, `frontend/src/__tests__/account/mortgageReportSignedOut.test.tsx` and `frontend/src/__tests__/shareLinks/sharedComparisonMortgage.test.tsx`.
+
+## What changed (145D): wording and final checks
+
+- **Page description** (the line under the page title, `/calculators/islamic-mortgage`): now "Compare Murabaha, Ijara and Diminishing Musharakah home finance side by side, with effective rates, ownership and total cost." It lives in one place, the route's `description` in `frontend/src/App.tsx` (only that text changed). The Calculators list card text is unchanged. No test checked the old text.
+- **Wording check** of the 145A to 145C texts: the not-financial-advice line ("For illustration only, not financial advice. Check all costs and terms with your bank.") is the same in the costs, income and report blocks; the warning ("Your monthly payment is above 40% of your income. Check affordability with your bank.") and "Takaful (as entered)" are used the same way everywhere; no standard is named. Nothing needed changing.
+- **Final regression tests** (`frontend/src/__tests__/homeFinance/mortgageFinalRegression.test.tsx`, 11 tests):
+  - An old deal's PDF is byte-identical to the hash taken before 145C. An old deal from Save to Dashboard (each type) has only the old keys, and its Vault PDF, CSV and Excel are byte-identical to the page's. Damaged new keys add nothing.
+  - A deal with every new key at once (floating rent, early payoff, a one-time extra, costs, income 6,000 and Save comparison): every key in its place, whole cents, `comparison` only from Save comparison; the Vault card and exports (the PDF adds the rent rate table, the comparison, the charts and the yearly summary; CSV and Excel equal the page's); the share link as a signed-out visitor (no raw key, no broken value).
+  - Old deals open through a share link too. Every feature on together: both views, Download PDF report; turning everything off again saves exactly the old deal.
+
+## The whole mortgage group (143C, 144A-144C, 145A-145D) end to end
+
+Page: `/calculators/islamic-mortgage`. Every new key is saved **only when its feature is used**, after every earlier key, so a deal that uses nothing new saves, opens and exports exactly as before, and the Vault card keeps its items.
+
+| Stage | Inputs saved (only when used) | Results saved (only when used) | Screen only | In the PDF, CSV and Excel |
+|---|---|---|---|---|
+| 143C Level rounding | (143B `paymentMethod: "level"`) | Level deals: every result in whole cents | | same rows as before |
+| 144A Floating rent | `rentBasis`, `kiborByYear`, `marginPercent`, `capPercent`, `floorPercent` | whole cents | Rent rate range card | input rows; PDF-only Rent rate by year table |
+| 144B Early payoff | `payoffMonth` | `payoffAmount`, `payoffSaving` (Murabaha: amount only) | | input row and two result rows |
+| 144C Extra payments | `extraOnce`, `extraOnceMonth`, `extraYearly`, `extraMode` | `extraSaving`; whole cents | Extra payment column | input rows and one result row |
+| 145A Costs | `takafulPercent`, `processingFee`, `registrationFee`, `otherUpfrontCosts` | `upfrontCosts`, `takafulTotal`, `totalCostOfOwnership`, `totalCostWithPayoff` | | input rows and result rows |
+| 145B Income | `monthlyIncome` | `paymentToIncomePercent` | Compare all cost and income rows | input row, result row, warning Note row above 40% |
+| 145C Comparison | | `comparison` (only by Save comparison) | the Compare all view itself | Vault and share-link report data: PDF-only comparison table, two charts, yearly summary. Live Export PDF, CSV and Excel: never. Download PDF report: PDF only |
+| 145D | none | none | page description | none |
+
+Always screen only: the Compare all view and its toggle (142B), the ownership-after-years card (143A) and the charts on the page. Money is saved in whole cents and percentages to 2 decimals for every new key. The share page shows a deal's inputs, results and main table (no PDF button). Other calculators' PDFs are byte-identical to before (checked by hash).
