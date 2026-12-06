@@ -809,3 +809,44 @@ export const RISK_LAB_PAGE = {
   title: "Risk Lab",
   description: "Simulate how rates could move and what that means for a Sukuk's value, with Value at Risk and expected shortfall.",
 } as const;
+
+/**
+ * QUANT-1D: the rate model choice (Vasicek or CIR) on both Risk Lab tabs, the CIR wording, the
+ * Vasicek versus CIR comparison (screen only) and the CIR rows of the reports.
+ */
+export const RISK_LAB_MODELS = {
+  label: "Rate model",
+  vasicek: "Vasicek",
+  cir: "CIR",
+  names: { vasicek: "Vasicek", cir: "CIR" } as Readonly<Record<string, string>>,
+  cirLine: "The CIR model keeps rates from going below zero in this simulation.",
+  cirVolatility: "CIR volatility (sigma, %)",
+  cirVolatilityHelp: "In CIR, rate moves grow with the square root of the rate: sigma x square root of the rate, a year.",
+  vasicekForComparison: "Used for the Vasicek side of the comparison.",
+  feller:
+    "With these inputs 2ab is below sigma squared (the Feller condition fails), so the CIR rate can reach 0% in this simulation. It still runs.",
+  fellerHolds: "Holds (2ab is at least sigma squared)",
+  fellerFails: "Fails: the rate can reach 0%",
+  sukukIntro:
+    "Simulate how the value of a fixed-rental Sukuk could change over a horizon if rates move as in the CIR short-rate model (monthly steps). The value at the horizon includes rentals received by then.",
+  sukukSubtitle:
+    "CIR short-rate model, simulated with a fixed seed and monthly steps. The value at the horizon includes rentals received by then (not reinvested). Base value uses the model's rate curve, so it can differ slightly from the Bond & Sukuk page unless volatility is 0.",
+  runModel: (name: string) => `Rate model: ${name}.`,
+  report: {
+    model: "Rate model",
+    feller: "Feller condition (2ab at least sigma squared)",
+    modelNote: "Model note",
+  },
+  compare: {
+    heading: "Vasicek and CIR compared",
+    note: "The same inputs and seed, run with each model. Vasicek uses the rate volatility above; CIR uses the CIR volatility. Shown on screen only, not saved or exported.",
+    measure: "Measure",
+    vasicek: "Vasicek",
+    cir: "CIR",
+    unavailable: "The Vasicek run for the comparison could not be shown with these inputs.",
+    chartTitle: (what: string) => `${what}: Vasicek and CIR, 5th, 50th and 95th percentiles`,
+    sukukRate: "Short rate",
+    kibor: "KIBOR",
+    rateAtEnd: (what: string, where: string, p: string) => `${what} at ${where}, ${p}`,
+  },
+} as const;

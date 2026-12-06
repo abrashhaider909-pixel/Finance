@@ -266,3 +266,86 @@ Tests: `frontend/src/__tests__/quant/riskLabNav.test.tsx` (9 tests). Two 1A test
 `riskLabPage.test.tsx`: the route test now opens `/risk-lab` and checks the "← Home" link (no "All
 calculators"), and the Calculators list test now expects the 9 cards without Risk Lab and "Showing 9
 of 9 calculators".
+
+## 1D: the CIR rate model option (built, not yet checked on a Preview)
+
+### What changed on the page
+
+- Both tabs have a **Rate model** choice: two buttons (`type="button"`, `aria-pressed`), **Vasicek**
+  (default) and **CIR**, with the line "The CIR model keeps rates from going below zero in this
+  simulation." Choosing CIR shows **CIR volatility (sigma, %)** (default 5). Run still runs only when
+  pressed, and the plan rule is the same (a CIR Run uses the one free calculation).
+- With Vasicek chosen, the page, the run and the saved deal are exactly as in 1A to 1C.
+- With CIR chosen, the Sukuk tab's intro names the CIR model, and a CIR run shows "Rate model: CIR."
+  under the summary and a **Vasicek and CIR compared** section: a table of the key numbers and one
+  chart overlaying the 5th, 50th and 95th percentile of the rate for both models, from the same
+  inputs and seed (Vasicek uses the rate volatility field). The comparison is screen only.
+- When 2ab is below sigma squared (the Feller condition fails), a note says the CIR rate can reach
+  0% in this simulation, and it still runs.
+
+Files: `lib/quant/cir.ts` (the model), `lib/quant/cirRisk.ts` (both tabs with CIR),
+`lib/quant/rateModelReport.ts` (saving and report rows), `calculators/RateModelControls.tsx` (the
+choice and the comparison), additions to `SukukRateRisk.tsx` and `FloatingRentRisk.tsx`,
+`RISK_LAB_MODELS` at the end of `glossary.ts` and a 1D block at the end of `site.css`.
+
+### Maths
+
+- dr = a(b - r)dt + sigma sqrt(r) dW, in decimals. Full-truncation Euler on monthly steps:
+  x' = x + a(b - x+)dt + sigma sqrt(x+ dt) Z, the rate used is x+ = max(x, 0), so it is never below 0.
+- Zero-coupon price: gamma = sqrt(a^2 + 2 sigma^2), B = 2(e^(gamma tau) - 1) / ((gamma + a)(e^(gamma tau) - 1)
+  + 2 gamma), A = [2 gamma e^((a + gamma) tau / 2) / (same denominator)]^(2ab / sigma^2), P = A e^(-B r).
+  For sigma below 0.0001 the certain path is used: P = exp(-b tau - (r - b)(1 - e^(-a tau)) / a).
+- Exact mean and variance (for the tests): m = b + (r0 - b)e^(-at), v = r0 sigma^2 (e^(-at) - e^(-2at)) / a +
+  b sigma^2 (1 - e^(-at))^2 / 2a.
+- Sukuk tab: the same cash flows and rate conventions as Vasicek (typed at the payment frequency,
+  continuous inside); base value and value at the horizon with the CIR price; one step a month to
+  the horizon (1, 3 or 12 steps), so the fan chart is monthly.
+- Floating rent tab: twelve steps a year; KIBOR (% a year, never below 0%) goes through the same
+  unchanged `floatingOutcome` -> `yearlyRentRates` -> `homeFinanceFloatingSchedule`. The base case is
+  the same as for Vasicek.
+
+### Limits and messages
+
+- CIR volatility 0% to 10% ("CIR volatility must be between 0% and 10%."). Rate moves are
+  sigma x sqrt(rate) a year, so at the 50% rate limit the largest is 10% x sqrt(0.5) = 7.1% a year,
+  inside the plan's 10% cap on rate volatility.
+- A starting rate below 0% is refused: "With the CIR model the current yield must be 0% or more,
+  because CIR rates cannot go below 0%." (and the same for the starting KIBOR); a long-run rate b
+  below 0% is refused too. 0% is allowed. Every other limit is as for Vasicek.
+- Speed: the default CIR runs take about 0.05 s (Sukuk) and 0.15 s (floating); the largest about 0.2
+  s and 0.4 s.
+
+### Known answers (checked outside the repo with an independent implementation)
+
+| Check | Value |
+|---|---|
+| P(0,5), r0 3%, a 0.1, b 5%, sigma 5% (closed form = the bond-price differential equations) | 0.843549 |
+| Monte Carlo price, 5,000 / 10,000 paths, monthly steps | 0.843199 (-0.04%) / 0.843709 (+0.02%), tolerance 0.5% |
+| Exact mean and sd of the rate at year 5 | 3.786939%, 1.660571% |
+| P(0,5) with r0 0% / a 0 / a failing Feller case (b 2%, sigma 20%) / sigma 0 | 0.948336 / 0.862037 / 0.882616 / 0.842564 |
+| Feller 2ab vs sigma^2: plan inputs / b 2%, sigma 20% / b 1.25%, sigma 5% / a 0 | holds / fails / holds (equal) / fails |
+| Sukuk defaults with CIR (sigma 5%, 5,000 paths, seed 12345, 95%): base / mean / VaR / ES | 1,085.41 / 1,139.86 / 38.72 / 64.83 |
+| Same: P5 / P50 / P95; rate at 1 year P5 / P50 / P95 | 1,046.63 / 1,141.00 / 1,226.83; 3.3222% / 4.9358% / 6.8975% |
+| Same at 99%: VaR / ES | 76.49 / 102.26 |
+| Sukuk CIR with sigma 0 = Vasicek with sigma 0 | base 1,077.95, VaR -53.82 |
+| Sukuk CIR with yield and b 0% | base 1,600.00, no loss |
+| Floating rent defaults with CIR: mean / P95 / VaR / ES | 149,842.37 / 211,240.69 / 60,740.69 / 81,030.12 |
+| Floating rent CIR sigma 0: Equal / Level | 150,500.00 / 180,903.62 |
+| Vasicek unchanged: Sukuk base / VaR / ES; floating mean / VaR | 1,084.16 / 26.57 / 45.76; 150,230.06 / 55,445.82 |
+
+### What is saved
+
+- A **Vasicek** run saves exactly what it saved in 1B and 1C (no `rateModel` key), so old deals and
+  the Vasicek path are unchanged. Through `BUILDERS` its report is identical to before.
+- A **CIR** run saves the same keys in the same order, except: in `inputs`, `volatilityPercent` is
+  replaced in place by `cirVolatilityPercent`, and `rateModel: "cir"` is added last; in `results`,
+  `rateModel: "CIR"` comes first (so the Vault card and the Dashboard show the model) and
+  `fellerHolds` (true or false) comes before the arrays. Money in whole cents as before.
+- Reports: the builders are wrapped (`withRateModel`). A CIR deal adds "Rate model: CIR" (first input
+  and first result), "CIR volatility (sigma, %)" in place of the Vasicek volatility row, "Feller
+  condition (2ab at least sigma squared)" and a "Model note" row with the CIR line; the Sukuk
+  report's subtitle names CIR. Old or partial CIR deals print "-".
+
+Tests: `frontend/src/__tests__/quant/{cir.test.ts,cirRisk.test.ts,cirSave.test.ts,cirPage.test.tsx}`,
+`frontend/src/__tests__/shareLinks/sharedCirRisk.test.tsx`,
+`frontend/src/__tests__/account/cirFreePlan.test.tsx` (59 tests). No earlier test changed.

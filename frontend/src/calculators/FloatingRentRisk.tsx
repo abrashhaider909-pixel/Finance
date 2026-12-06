@@ -22,6 +22,19 @@ import {
   type FloatingRiskResult,
   type FloatingRiskText,
 } from "../lib/quant/floatingRentRisk";
+// QUANT-1D: the CIR option and the Vasicek versus CIR comparison.
+import { RISK_LAB_MODELS } from "../lib/glossary";
+import {
+  DEFAULT_CIR_VOLATILITY_TEXT,
+  DEFAULT_RATE_MODEL,
+  floatingCirErrors,
+  floatingFeller,
+  parseCirVolatility,
+  simulateFloatingRiskCir,
+  type RateModel,
+} from "../lib/quant/cirRisk";
+import { floatingRiskSavedCir } from "../lib/quant/rateModelReport";
+import { RateModelComparison, RateModelPicker, type ComparisonRow } from "./RateModelControls";
 
 /**
  * QUANT-1C: Floating rent risk tab of the Risk Lab (Ijara and Diminishing Musharakah). KIBOR is
@@ -49,6 +62,9 @@ type Run = {
   paths: number;
   seed: number;
   years: number;
+  /** QUANT-1D: only on a CIR run: the model, and the Vasicek run of the same inputs for the comparison. */
+  model?: RateModel;
+  vasicek?: FloatingRiskResult | null;
 };
 
 const DEAL_TYPE = F.dealType;
@@ -81,8 +97,16 @@ export default function FloatingRentRisk() {
     if (timer.current !== null) window.clearTimeout(timer.current);
   }, []);
 
-  const errors = useMemo(() => floatingRiskInputErrors(text), [text]);
-  const key = JSON.stringify(text);
+  // QUANT-1D: the rate model (Vasicek by default) and the CIR volatility as typed.
+  const [model, setModel] = useState<RateModel>(DEFAULT_RATE_MODEL);
+  const [cirText, setCirText] = useState(DEFAULT_CIR_VOLATILITY_TEXT);
+  const errors = useMemo(
+    () => (model === "cir" ? [...floatingRiskInputErrors(text), ...floatingCirErrors(text, cirText)] : floatingRiskInputErrors(text)),
+    [text, model, cirText],
+  );
+  // A Vasicek run keeps the 1C key (the inputs only); a CIR run also keys on the model and its sigma.
+  const key = model === "cir" ? JSON.stringify({ text, model, cirText }) : JSON.stringify(text);
+  const feller = model === "cir" && errors.length === 0 ? floatingFeller(parseFloatingRiskText(text).input, parseCirVolatility(cirText)) : null;
 
   function update(field: keyof FloatingRiskText, value: string) {
     setText((current) => {
@@ -103,11 +127,44 @@ export default function FloatingRentRisk() {
     }
     const input = parsed.input;
     const runKey = key;
+    // QUANT-1D: a CIR run (its sigma was checked with the other inputs).
+    const cirVolatility = model === "cir" ? parseCirVolatility(cirText) : null;
+    if (model === "cir" && cirVolatility === null) return;
     setError(null);
     setRunning(true);
     // Let "Running…" paint before the simulation takes the main thread.
     timer.current = window.setTimeout(() => {
       timer.current = null;
+      if (cirVolatility !== null) {
+        try {
+          const result = simulateFloatingRiskCir(input, cirVolatility);
+          let vasicek: FloatingRiskResult | null = null;
+          try {
+            vasicek = simulateFloatingRisk(input);
+          } catch {
+            vasicek = null;
+          }
+          runCount.current += 1;
+          setRun({
+            id: runCount.current,
+            result,
+            saved: floatingRiskSavedCir(input, cirVolatility, result),
+            key: runKey,
+            confidence: input.confidence,
+            paths: input.paths,
+            seed: input.seed,
+            years: input.tenureYears,
+            model: "cir",
+            vasicek,
+          });
+        } catch (cause) {
+          setRun(null);
+          setError(cause instanceof Error && cause.message ? cause.message : FLOATING_RISK_MESSAGES.tooLarge);
+        } finally {
+          setRunning(false);
+        }
+        return;
+      }
       try {
         const result = simulateFloatingRisk(input);
         runCount.current += 1;
@@ -157,6 +214,14 @@ export default function FloatingRentRisk() {
       <p className="risk-intro">{F.intro}</p>
       <p className="risk-assumption">{F.assumption}</p>
       <div className="panel risk-inputs">
+        <RateModelPicker
+          model={model}
+          onModel={setModel}
+          cirVolatility={cirText}
+          onCirVolatility={setCirText}
+          feller={feller}
+          disabled={locked}
+        />
         <div className="risk-input-grid">
           {field("propertyPrice", F.fields.propertyPrice, { min: "0.01", step: "0.01" })}
           {field("downPaymentPercent", F.fields.downPaymentPercent, { min: "0", max: "99.99", step: "0.01" })}
@@ -224,6 +289,7 @@ export default function FloatingRentRisk() {
         <section className="risk-results" aria-label={F.tab}>
           {stale ? <p className="risk-stale">{S.stale}</p> : null}
           <p className="risk-summary">{F.runSummary(count.format(run.paths), String(run.seed), run.years)}</p>
+          {run.model === "cir" ? <p className="risk-summary risk-run-model">{RISK_LAB_MODELS.runModel(RISK_LAB_MODELS.cir)} {RISK_LAB_MODELS.cirLine}</p> : null}
           <h3 className="risk-heading">{F.baseHeading}</h3>
           <p className="risk-base-case">{F.baseCase}</p>
           <div className="risk-cards risk-cards-base">
@@ -302,6 +368,16 @@ export default function FloatingRentRisk() {
               />
             </div>
           </div>
+          {run.model === "cir" ? (
+            <RateModelComparison
+              rows={run.vasicek ? floatingComparisonRows(run.vasicek, result, run.confidence, run.years) : null}
+              vasicek={run.vasicek ? { x: run.vasicek.fan.years, p5: run.vasicek.fan.p5, p50: run.vasicek.fan.p50, p95: run.vasicek.fan.p95 } : null}
+              cir={{ x: result.fan.years, p5: result.fan.p5, p50: result.fan.p50, p95: result.fan.p95 }}
+              chartTitle={RISK_LAB_MODELS.compare.chartTitle(RISK_LAB_MODELS.compare.kibor)}
+              xTitle={F.fanChart.x}
+              yTitle={F.fanChart.y}
+            />
+          ) : null}
           <div className="risk-save">
             <p className="risk-save-note">{stale ? SUKUK_RISK_REPORT.staleSave : SUKUK_RISK_REPORT.saveNote}</p>
             <SaveCalculationButton
@@ -324,4 +400,24 @@ export default function FloatingRentRisk() {
       <p className="risk-advice">{S.advice}</p>
     </div>
   );
+}
+
+/** QUANT-1D: the key numbers of the Vasicek and CIR runs, side by side (screen only). */
+function floatingComparisonRows(vasicek: FloatingRiskResult, cir: FloatingRiskResult, confidence: number, years: number): ComparisonRow[] {
+  const C = F.cards;
+  const M = RISK_LAB_MODELS.compare;
+  const loss = (value: number) => (value > 0 ? money.format(value) : F.noLoss(confidence));
+  const last = (values: number[]) => values[values.length - 1];
+  const where = `year ${years}`;
+  return [
+    { label: C.baseTotalRent, vasicek: money.format(vasicek.base.totalRent), cir: money.format(cir.base.totalRent) },
+    { label: C.meanTotalRent, vasicek: money.format(vasicek.meanTotalRent), cir: money.format(cir.meanTotalRent) },
+    { label: C.p95TotalRent, vasicek: money.format(vasicek.totalRent.p95), cir: money.format(cir.totalRent.p95) },
+    { label: C.valueAtRisk(confidence), vasicek: loss(vasicek.valueAtRisk), cir: loss(cir.valueAtRisk) },
+    { label: C.expectedShortfall(confidence), vasicek: loss(vasicek.expectedShortfall), cir: loss(cir.expectedShortfall) },
+    { label: C.highestP95, vasicek: money.format(vasicek.highestPayment.p95), cir: money.format(cir.highestPayment.p95) },
+    { label: M.rateAtEnd(M.kibor, where, "5th percentile"), vasicek: percent(last(vasicek.fan.p5)), cir: percent(last(cir.fan.p5)) },
+    { label: M.rateAtEnd(M.kibor, where, "median"), vasicek: percent(last(vasicek.fan.p50)), cir: percent(last(cir.fan.p50)) },
+    { label: M.rateAtEnd(M.kibor, where, "95th percentile"), vasicek: percent(last(vasicek.fan.p95)), cir: percent(last(cir.fan.p95)) },
+  ];
 }

@@ -23,6 +23,19 @@ import {
   type SukukRiskResult,
   type SukukRiskText,
 } from "../lib/quant/sukukRisk";
+// QUANT-1D: the CIR option and the Vasicek versus CIR comparison.
+import { RISK_LAB_MODELS } from "../lib/glossary";
+import {
+  DEFAULT_CIR_VOLATILITY_TEXT,
+  DEFAULT_RATE_MODEL,
+  parseCirVolatility,
+  simulateSukukRiskCir,
+  sukukCirErrors,
+  sukukFeller,
+  type RateModel,
+} from "../lib/quant/cirRisk";
+import { sukukRiskSavedCir } from "../lib/quant/rateModelReport";
+import { RateModelComparison, RateModelPicker, type ComparisonRow } from "./RateModelControls";
 
 /**
  * QUANT-1A: Sukuk rate risk tab of the Risk Lab.
@@ -49,6 +62,9 @@ type Run = {
   paths: number;
   seed: number;
   horizonMonths: number;
+  /** QUANT-1D: only on a CIR run: the model, and the Vasicek run of the same inputs for the comparison. */
+  model?: RateModel;
+  vasicek?: SukukRiskResult | null;
 };
 
 const DEAL_TYPE = SUKUK_RISK_REPORT.dealType;
@@ -71,8 +87,16 @@ export default function SukukRateRisk() {
     if (timer.current !== null) window.clearTimeout(timer.current);
   }, []);
 
-  const errors = useMemo(() => sukukRiskInputErrors(text), [text]);
-  const key = JSON.stringify(text);
+  // QUANT-1D: the rate model (Vasicek by default) and the CIR volatility as typed.
+  const [model, setModel] = useState<RateModel>(DEFAULT_RATE_MODEL);
+  const [cirText, setCirText] = useState(DEFAULT_CIR_VOLATILITY_TEXT);
+  const errors = useMemo(
+    () => (model === "cir" ? [...sukukRiskInputErrors(text), ...sukukCirErrors(text, cirText)] : sukukRiskInputErrors(text)),
+    [text, model, cirText],
+  );
+  // A Vasicek run keeps the 1A key (the inputs only); a CIR run also keys on the model and its sigma.
+  const key = model === "cir" ? JSON.stringify({ text, model, cirText }) : JSON.stringify(text);
+  const feller = model === "cir" && errors.length === 0 ? sukukFeller(parseSukukRiskText(text).input, parseCirVolatility(cirText)) : null;
 
   function update(field: keyof SukukRiskText, value: string) {
     setText((current) => {
@@ -93,11 +117,44 @@ export default function SukukRateRisk() {
     }
     const input = parsed.input;
     const runKey = key;
+    // QUANT-1D: a CIR run (its sigma was checked with the other inputs).
+    const cirVolatility = model === "cir" ? parseCirVolatility(cirText) : null;
+    if (model === "cir" && cirVolatility === null) return;
     setError(null);
     setRunning(true);
     // Let "Running…" paint before the simulation takes the main thread.
     timer.current = window.setTimeout(() => {
       timer.current = null;
+      if (cirVolatility !== null) {
+        try {
+          const result = simulateSukukRiskCir(input, cirVolatility);
+          let vasicek: SukukRiskResult | null = null;
+          try {
+            vasicek = simulateSukukRisk(input);
+          } catch {
+            vasicek = null;
+          }
+          runCount.current += 1;
+          setRun({
+            id: runCount.current,
+            result,
+            saved: sukukRiskSavedCir(input, cirVolatility, result),
+            key: runKey,
+            confidence: input.confidence,
+            paths: input.paths,
+            seed: input.seed,
+            horizonMonths: input.horizonMonths,
+            model: "cir",
+            vasicek,
+          });
+        } catch (cause) {
+          setRun(null);
+          setError(cause instanceof Error && cause.message ? cause.message : SUKUK_RISK_MESSAGES.tooLarge);
+        } finally {
+          setRunning(false);
+        }
+        return;
+      }
       try {
         const result = simulateSukukRisk(input);
         runCount.current += 1;
@@ -142,8 +199,16 @@ export default function SukukRateRisk() {
 
   return (
     <div className="risk-tab risk-sukuk">
-      <p className="risk-intro">{S.intro}</p>
+      <p className="risk-intro">{model === "cir" ? RISK_LAB_MODELS.sukukIntro : S.intro}</p>
       <div className="panel risk-inputs">
+        <RateModelPicker
+          model={model}
+          onModel={setModel}
+          cirVolatility={cirText}
+          onCirVolatility={setCirText}
+          feller={feller}
+          disabled={locked}
+        />
         <div className="risk-input-grid">
           {field("face", S.fields.face, { min: "0.01", step: "0.01" })}
           {field("rentalRate", S.fields.rentalRate, { min: "0", max: "50", step: "0.01" })}
@@ -210,6 +275,7 @@ export default function SukukRateRisk() {
         <section className="risk-results" aria-label={RISK_LAB_SCREEN.tabs.sukuk}>
           {run.key !== key ? <p className="risk-stale">{S.stale}</p> : null}
           <p className="risk-summary">{S.runSummary(count.format(run.paths), String(run.seed), S.horizons[run.horizonMonths])}</p>
+          {run.model === "cir" ? <p className="risk-summary risk-run-model">{RISK_LAB_MODELS.runModel(RISK_LAB_MODELS.cir)} {RISK_LAB_MODELS.cirLine}</p> : null}
           <div className="risk-cards">
             <article className="panel risk-card">
               <span>{S.cards.base}</span>
@@ -280,6 +346,16 @@ export default function SukukRateRisk() {
               />
             </div>
           </div>
+          {run.model === "cir" ? (
+            <RateModelComparison
+              rows={run.vasicek ? sukukComparisonRows(run.vasicek, result, run.confidence, S.horizons[run.horizonMonths]) : null}
+              vasicek={run.vasicek ? { x: run.vasicek.fan.months, p5: run.vasicek.fan.p5, p50: run.vasicek.fan.p50, p95: run.vasicek.fan.p95 } : null}
+              cir={{ x: result.fan.months, p5: result.fan.p5, p50: result.fan.p50, p95: result.fan.p95 }}
+              chartTitle={RISK_LAB_MODELS.compare.chartTitle(RISK_LAB_MODELS.compare.sukukRate)}
+              xTitle={S.fanChart.x}
+              yTitle={S.fanChart.y}
+            />
+          ) : null}
           <div className="risk-save">
             <p className="risk-save-note">{stale ? SUKUK_RISK_REPORT.staleSave : SUKUK_RISK_REPORT.saveNote}</p>
             <SaveCalculationButton
@@ -302,4 +378,23 @@ export default function SukukRateRisk() {
       <p className="risk-advice">{S.advice}</p>
     </div>
   );
+}
+
+/** QUANT-1D: the key numbers of the Vasicek and CIR runs, side by side (screen only). */
+function sukukComparisonRows(vasicek: SukukRiskResult, cir: SukukRiskResult, confidence: number, horizon: string): ComparisonRow[] {
+  const loss = (value: number) => (value > 0 ? money.format(value) : S.noLoss(confidence));
+  const rate = (value: number) => `${money.format(value)}%`;
+  const last = (values: number[]) => values[values.length - 1];
+  const C = RISK_LAB_MODELS.compare;
+  return [
+    { label: S.cards.base, vasicek: money.format(vasicek.baseValue), cir: money.format(cir.baseValue) },
+    { label: S.cards.mean, vasicek: money.format(vasicek.meanValue), cir: money.format(cir.meanValue) },
+    { label: S.cards.valueAtRisk(confidence), vasicek: loss(vasicek.valueAtRisk), cir: loss(cir.valueAtRisk) },
+    { label: S.cards.expectedShortfall(confidence), vasicek: loss(vasicek.expectedShortfall), cir: loss(cir.expectedShortfall) },
+    { label: S.cards.p5, vasicek: money.format(vasicek.p5), cir: money.format(cir.p5) },
+    { label: S.cards.p95, vasicek: money.format(vasicek.p95), cir: money.format(cir.p95) },
+    { label: C.rateAtEnd(C.sukukRate, horizon, "5th percentile"), vasicek: rate(last(vasicek.fan.p5)), cir: rate(last(cir.fan.p5)) },
+    { label: C.rateAtEnd(C.sukukRate, horizon, "median"), vasicek: rate(last(vasicek.fan.p50)), cir: rate(last(cir.fan.p50)) },
+    { label: C.rateAtEnd(C.sukukRate, horizon, "95th percentile"), vasicek: rate(last(vasicek.fan.p95)), cir: rate(last(cir.fan.p95)) },
+  ];
 }
