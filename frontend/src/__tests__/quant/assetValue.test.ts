@@ -58,7 +58,7 @@ describe("Asset value inputs", () => {
     ]) {
       expect(assetValueInputErrors(text(changes))).toEqual([]);
     }
-    expect(M.volatility).toBe("Volatility must be between 0% and 100% a year.");
+    expect(M.volatility).toBe("Volatility must be between 0% and 100%."); // QUANT-1F: "a year" dropped, as in the other tabs' messages
     expect(M.horizon).toBe("Horizon must be above 0 and at most 50 years.");
   });
 

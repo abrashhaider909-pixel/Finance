@@ -23,9 +23,9 @@ export const BS_PARITY_TOLERANCE = 1e-9;
 export const BS_MESSAGES = {
   spot: "Spot price must be a number above 0 and at most 1,000,000,000,000.",
   strike: "Strike price must be a number from 0 to 1,000,000,000,000.",
-  rate: "Rate must be between -5% and 50% a year.",
-  dividend: "Dividend yield must be between 0% and 50% a year.",
-  volatility: "Volatility must be between 0% and 100% a year.",
+  rate: "Rate must be between -5% and 50%.",
+  dividend: "Dividend yield must be between 0% and 50%.",
+  volatility: "Volatility must be between 0% and 100%.",
   maturity: "Maturity must be from 0 to 50 years.",
   seed: "Seed must be a whole number from 0 to 4,294,967,295.",
   tooLarge: "These inputs give a price too large to show. Try smaller values.",

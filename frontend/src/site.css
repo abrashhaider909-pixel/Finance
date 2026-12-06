@@ -4122,3 +4122,13 @@ a {
 .risk-convergence-table td {
   font-variant-numeric: tabular-nums;
 }
+
+/* QUANT-1F: narrow screens. Chart columns never ask for more width than the screen has (a 320px
+   minimum overflowed small phones), and the convergence table scrolls inside its own box. */
+.risk-charts {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+
+.risk-convergence .table-wrap {
+  overflow-x: auto;
+}

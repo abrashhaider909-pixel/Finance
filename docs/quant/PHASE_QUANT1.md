@@ -464,3 +464,69 @@ Tests: `frontend/src/__tests__/quant/{gbm.test.ts,assetValue.test.ts,assetValueS
 `frontend/src/__tests__/account/assetValueFreePlan.test.tsx` (71 tests). Earlier quant tests changed
 only for the third tab: the tab list in `riskLabPage.test.tsx` and `floatingRentPage.test.tsx`, and
 the arrow-key step in `floatingRentPage.test.tsx`.
+
+## 1F: final pass (built, not yet checked on a Preview)
+
+No new feature or tab. What changed:
+
+- **Wording.** The Risk Lab description under the page heading now names all three tools: "Simulate
+  how rates and property values could move, and what that means for a Sukuk's value, floating rent
+  and your home ownership share, with Value at Risk and expected shortfall." (It named only the
+  Sukuk tab before.) The Asset value and Black-Scholes limit messages no longer end in "a year",
+  so they read like the Sukuk and floating rent messages (units are in the field labels).
+- **One advice note everywhere:** "Simulation for education only. Not financial, investment or
+  Shariah advice. Results depend entirely on the assumptions you enter, and real rates and prices
+  can move outside every simulated range." It is on all three tabs and is the disclaimer of all
+  three reports (PDF, CSV, Excel, Vault and share page).
+- **One Black-Scholes note**, shown once above the pricing inputs (the section is never saved or
+  exported): "Reference tool only. Black-Scholes prices conventional options, which are not Islamic
+  instruments and which many scholars do not permit. It is shown to explain market reference prices
+  and the maths of risk, not as a product or a recommendation."
+- **Limits checked across the tabs:** money above 0 and at most 1,000,000,000,000; rates -5% to 50%
+  (CIR: 0% or more); rate volatility 0% to 10%; asset and option volatility 0% to 100%; terms at
+  most 50 years (floating rent tenure 1 to 40); seed 0 to 4,294,967,295; confidence 95% or 99%;
+  "too large to show" instead of any non-finite number. Every Run button is `type="button"` with
+  class `risk-run`, and nothing runs until it is pressed.
+- **Narrow screens:** the chart grid now uses `minmax(min(320px, 100%), 1fr)` (a 320px minimum
+  made small phones scroll sideways), and the Black-Scholes convergence table scrolls inside its
+  own box. Every chart already used `autosize`, the responsive config and 100% width.
+- **Named standards:** none in any quant text, docs or exports. The whole site still has two, both
+  outside the quant slice and unchanged: `MurabahaCalculator.tsx:254` ("AAOIFI Standard") and
+  `MusharakaCalculator.tsx:341` ("AAOIFI Shariah Standard").
+- **Regression test** `frontend/src/__tests__/quant/quantSlice.test.tsx` (18 tests): the three
+  tabs, the redirect, the navbar link, the 9 Calculators cards, every Run button, the five saved
+  forms (Sukuk and floating rent with Vasicek and with CIR, and Asset value: summary results only,
+  `rateModel` only on CIR), old or partial deals for each deal type, a fingerprint of every older
+  deal type's report, responsive charts at 320px and the exports at 320px.
+
+### How to use each tab
+
+**Sukuk rate risk.** Enter the Sukuk (face value, rental rate, current yield, years, payment
+frequency) and the rate model settings (mean reversion a, long-run rate b, volatility). Choose
+Vasicek (rates can go below 0%) or CIR (rates stay at 0% or above; it has its own volatility). Pick
+the horizon (1 month, 3 months or 1 year) and the confidence level; paths and seed are under
+Advanced. Press **Run**. Read the base value today, the mean and the P5, P50 and P95 values at the
+horizon, and the Value at Risk and expected shortfall (the loss from today's value). With CIR, the
+Vasicek and CIR compared section shows both models side by side. Save, Share and the exports use
+the run shown.
+
+**Floating rent risk.** Enter the home finance (property price, down payment, tenure, Ijara or
+Diminishing Musharakah, Equal or Level payments), KIBOR now and in the long run, the margin, any
+cap and floor, and the KIBOR volatility; add a monthly income to see payment as a share of income.
+Press **Run**. The base case keeps KIBOR at the starting rate in year 1 and the long-run rate after
+that; the simulated paths show the spread of total rent, the extra rent at risk (VaR and expected
+shortfall against the base case) and the highest monthly payment.
+
+**Asset value.** In **Asset value simulation**, enter the property's market value today, your
+ownership share, the expected growth and the volatility, and the horizon in years; under Advanced
+choose paths, seed and antithetic draws. Press **Run simulation** to see the property value and your
+share's value at the horizon (mean, P5, P50, P95) and the Value at Risk and expected shortfall of
+your share. This values your share at market value; it does not change the buyout price in your
+contract. In **Black-Scholes reference pricing**, enter spot, strike, rate, dividend yield,
+volatility and maturity and press **Run pricing** for the exact call and put prices, the put-call
+parity check and the Monte Carlo price as the number of draws grows. This section is a reference
+tool only and is not saved or exported.
+
+All tabs: the free plan includes one Run in total (any tab), then the inputs are locked. Changing
+an input after a Run marks the results as old and disables Save, Share and the exports until you
+run again or change it back.

@@ -807,7 +807,9 @@ export const RISK_LAB_PAGE = {
   back: "← Home",
   eyebrow: "NOORFINANCE RISK LAB",
   title: "Risk Lab",
-  description: "Simulate how rates could move and what that means for a Sukuk's value, with Value at Risk and expected shortfall.",
+  // QUANT-1F: the description now covers all three tabs (it named only the Sukuk tab before).
+  description:
+    "Simulate how rates and property values could move, and what that means for a Sukuk's value, floating rent and your home ownership share, with Value at Risk and expected shortfall.",
 } as const;
 
 /**

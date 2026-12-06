@@ -39,8 +39,8 @@ export const ASSET_SHOWN_MAX = 1e15;
 export const ASSET_MESSAGES = {
   propertyValue: "Property market value must be a number above 0 and at most 1,000,000,000,000.",
   ownership: "Your ownership share must be above 0% and at most 100%.",
-  drift: "Expected growth (drift) must be between -50% and 50% a year.",
-  volatility: "Volatility must be between 0% and 100% a year.",
+  drift: "Expected growth (drift) must be between -50% and 50%.",
+  volatility: "Volatility must be between 0% and 100%.",
   horizon: "Horizon must be above 0 and at most 50 years.",
   paths: "Paths must be 1,000, 5,000 or 10,000.",
   seed: "Seed must be a whole number from 0 to 4,294,967,295.",
