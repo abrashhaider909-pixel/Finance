@@ -84,3 +84,56 @@ and `frontend/src/__tests__/account/riskLabFreePlan.test.tsx`.
 
 `lib/quant/sukukRisk.ts`: valuing a Sukuk's risk through an interest-rate model and discounting its
 rentals with a market yield.
+
+## 1B: save, share and export for Sukuk rate risk (built, not yet checked on a Preview)
+
+### What changed on the page
+
+- After a Run (never before), the tab shows the same save and export row as the other
+  calculators: **Save to Dashboard**, **Export PDF**, **Export CSV**, **Export Excel**, and the Vault
+  bar: **Save to Vault**, **Share Link**, **Compare**. All of them use the saved form of the run
+  on screen, never the current inputs.
+- While the inputs differ from the last run, they are disabled ("Run again to save, share or export
+  these inputs."). The Vault bar has no switch of its own, so it sits in a disabled `<fieldset>`.
+  It is rebuilt for every run, so a deal saved from an earlier run is never shared again.
+- Under the Base value card: "Base value uses the model's rate curve, so it can differ slightly
+  from the Bond & Sukuk page unless volatility is 0."
+- Free plan: unchanged rule. The one free Run can be saved and exported; the inputs are locked
+  after it, so it never goes stale.
+
+### What is saved (deal type "Sukuk Rate Risk")
+
+- `inputs` (numbers, as typed): face, rentalRatePercent, currentYieldPercent, years, frequency,
+  meanReversion, longRunRatePercent, volatilityPercent, horizonMonths, paths, seed, confidence.
+- `results` (summary only, never the simulated paths): baseValue, meanValue, valueAtRisk,
+  expectedShortfall, p5, p50, p95 in whole cents; tailCount; `histogram` (about 30 bars of
+  { from, to, count }, edges in whole cents); `fanBands` (5 points of { month, p5, p50, p95 }: today
+  and each quarter of the horizon, rates in % a year to 4 decimals, months to 2 decimals).
+- A deal is about 1.9 KB. A gain is saved as a negative VaR or ES (for example -53.82 with
+  volatility 0) and shown as "No loss at 95%" everywhere.
+- Defaults (seed 12345, 5,000 paths, 95%) save exactly the 1A reference values: 1084.16, 1138.19,
+  26.57, 45.76, 1057.59, 1137.11, 1222.38, tailCount 250. At 99%: VaR 62.16, ES 73.73.
+
+### Report
+
+- `lib/quant/sukukRiskReport.ts` (`sukukRiskSaved`, `sukukRateRiskReport`), registered as
+  `"Sukuk Rate Risk"` in `BUILDERS` (`lib/calculatorReports.ts`; Bond and Ijara Sukuk still have
+  none). The live exports, the Vault exports and the share page all use it, and it reads only saved
+  values, so all of them show the run's numbers.
+- Contents: the 12 inputs, the 7 results, "Results beyond the VaR level", a Note row with the base
+  value sentence (so the CSV has it too), the table "Short rate percentiles (% a year)" (5 rows),
+  the table "Value at the horizon: histogram" (30 rows), and the not-financial-advice note.
+- PDF charts through the existing optional `charts` field (no change to `pdfReport.ts`): the fan
+  chart as three lines (95th and 5th percentile dashed, median solid) and the histogram as 15 bars
+  (pairs of the saved bars, so it fits on one page), each the share of paths in %. Limits of the
+  existing chart drawing, said in the chart notes: the scale starts at 0, so a rate below 0% is
+  drawn at 0%; values print with two decimals.
+- Old or incomplete deals: anything missing or broken prints "-" (no NaN, no "[object Object]");
+  missing tables and charts are left out; an unknown confidence gives the plain labels "Value at
+  Risk" and "Expected shortfall".
+
+Tests: `frontend/src/__tests__/quant/{sukukRiskSave.test.ts,riskLabSave.test.tsx}`,
+`frontend/src/__tests__/shareLinks/sharedSukukRateRisk.test.tsx`,
+`frontend/src/__tests__/account/riskLabSaveFreePlan.test.tsx`. One 1A test changed (in
+`riskLabPage.test.tsx`): "nothing is saved... no Vault, PDF, CSV or Excel buttons exist" became "no
+Vault, PDF, CSV or Excel buttons before a Run; a Run alone saves and exports nothing".

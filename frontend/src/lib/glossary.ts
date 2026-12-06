@@ -691,3 +691,32 @@ export const RISK_LAB_SCREEN = {
       "Simulation for education only. Not financial, investment or Shariah advice. Results depend entirely on the assumptions you enter, and real rates and prices can move outside every simulated range.",
   },
 } as const;
+
+/**
+ * QUANT-1B: saving, sharing and the PDF / CSV / Excel report of a Sukuk rate risk run
+ * (deal type "Sukuk Rate Risk"), plus the base value note on the page.
+ */
+export const SUKUK_RISK_REPORT = {
+  dealType: "Sukuk Rate Risk",
+  title: "Sukuk Rate Risk Report",
+  subtitle:
+    "Vasicek short-rate model, simulated with a fixed seed. The value at the horizon includes rentals received by then (not reinvested). Base value uses the model's rate curve, so it can differ slightly from the Bond & Sukuk page unless volatility is 0.",
+  baseNote: "Base value uses the model's rate curve, so it can differ slightly from the Bond & Sukuk page unless volatility is 0.",
+  saveNote: "Save, Share and the exports use the run shown above.",
+  staleSave: "Run again to save, share or export these inputs.",
+  tailCount: "Results beyond the VaR level",
+  noLossUnknown: "No loss at this level",
+  valueAtRisk: "Value at Risk",
+  expectedShortfall: "Expected shortfall",
+  fanTable: { title: "Short rate percentiles (% a year)", month: "Months from today", p5: "5th percentile", p50: "Median", p95: "95th percentile" },
+  histogramTable: { title: "Value at the horizon: histogram", from: "From", to: "To", count: "Paths" },
+  fanChart: {
+    title: "Short rate paths: 5th, 50th and 95th percentiles",
+    note: "Short rate in % a year. The scale starts at 0%; a rate below 0% is drawn at 0%.",
+    start: "Today",
+  },
+  histogramChart: {
+    title: "Value at the horizon",
+    note: "Share of paths (%) in each range of value at the horizon (pairs of the saved histogram bars).",
+  },
+} as const;

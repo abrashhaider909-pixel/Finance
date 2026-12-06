@@ -3958,3 +3958,26 @@ a {
   padding: 8px;
   min-width: 0;
 }
+
+/* QUANT-1B: Risk Lab save, share and export (after a Run), and the base value note. */
+.risk-save {
+  display: grid;
+  gap: 10px;
+}
+
+.risk-save-note {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.86rem;
+}
+
+.risk-save-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.risk-save-actions:disabled {
+  opacity: 0.6;
+}

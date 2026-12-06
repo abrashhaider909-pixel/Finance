@@ -25,6 +25,8 @@ import {
   mortgageScheduleTitle,
   mortgageTotalProfit,
 } from "./glossary";
+// QUANT-1B: the Sukuk rate risk report (Risk Lab).
+import { sukukRateRiskReport } from "./quant/sukukRiskReport";
 
 /**
  * PDF report data for the Islamic-finance calculators.
@@ -731,6 +733,8 @@ const BUILDERS: Record<string, ReportBuilder> = {
   Murabaha: murabahaReport,
   Ijara: ijaraReport,
   "Islamic Mortgage": islamicMortgageReport,
+  // QUANT-1B
+  "Sukuk Rate Risk": sukukRateRiskReport,
 };
 
 /** True when a saved Vault deal of this calculator type has a shared report builder. */

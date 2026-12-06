@@ -186,14 +186,16 @@ describe("Risk Lab page", () => {
     expect(text()).not.toMatch(/NaN|Infinity/);
   });
 
-  it("nothing is saved, shared or exported, and no Vault, PDF, CSV or Excel buttons exist", async () => {
+  // QUANT-1B changed this 1A test: Save, Share and the exports now appear after a Run (1B), so it
+  // checks that they are absent before a Run and that a Run by itself saves or exports nothing.
+  it("no Vault, PDF, CSV or Excel buttons before a Run; a Run alone saves and exports nothing", async () => {
     renderPage();
+    expect(screen.queryByRole("button", { name: /vault|share|pdf|csv|excel|export/i })).toBeNull();
     await runAndWait();
     expect(captured.savedDeals).toHaveLength(0);
     expect(captured.pdf).toHaveLength(0);
     expect(captured.csv).toHaveLength(0);
     expect(captured.xlsx).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: /vault|share|pdf|csv|excel|export/i })).toBeNull();
   });
 });
 

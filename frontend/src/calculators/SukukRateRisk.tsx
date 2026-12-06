@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Plot from "react-plotly.js";
+import SaveCalculationButton from "../components/SaveCalculationButton";
+import ActionBar from "../features/phase18/components/ActionBar";
+import { useVault } from "../features/phase18/hooks/useVault";
 import { useCalculatorAccess } from "../hooks/useCalculatorAccess";
-import { RISK_LAB_SCREEN } from "../lib/glossary";
+import { calculatorReportFor } from "../lib/calculatorReports";
+import { downloadCsv } from "../lib/csvExport";
+import { RISK_LAB_SCREEN, SUKUK_RISK_REPORT } from "../lib/glossary";
+import { downloadReport, type ReportData } from "../lib/pdfReport";
+import { sukukRiskSaved, type SukukRiskSaved } from "../lib/quant/sukukRiskReport";
+import { downloadXlsx, xlsxFileName } from "../lib/xlsxExport";
 import {
   CONFIDENCE_LEVELS,
   DEFAULT_SUKUK_RISK_TEXT,
@@ -17,7 +25,10 @@ import {
 } from "../lib/quant/sukukRisk";
 
 /**
- * QUANT-1A: Sukuk rate risk tab of the Risk Lab (screen only; nothing is saved or exported yet).
+ * QUANT-1A: Sukuk rate risk tab of the Risk Lab.
+ * QUANT-1B: after a Run, Save to Dashboard, the PDF / CSV / Excel exports and the Vault bar
+ * (Save to Vault, Share Link, Compare) appear. They all use the saved form of the run shown
+ * (sukukRiskSaved), never the current inputs, and are disabled while the inputs differ from it.
  * Runs only when Run is pressed. The free plan gets one run, then the inputs are locked, like
  * the other calculators.
  *
@@ -29,10 +40,24 @@ const S = RISK_LAB_SCREEN.sukuk;
 const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const count = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
-type Run = { result: SukukRiskResult; key: string; confidence: number; paths: number; seed: number; horizonMonths: number };
+type Run = {
+  id: number;
+  result: SukukRiskResult;
+  saved: SukukRiskSaved;
+  key: string;
+  confidence: number;
+  paths: number;
+  seed: number;
+  horizonMonths: number;
+};
+
+const DEAL_TYPE = SUKUK_RISK_REPORT.dealType;
+const FILE_SLUG = "sukuk-rate-risk";
 
 export default function SukukRateRisk() {
   const { consumeFreeCalculation, freeCalculationsUsed, isFree } = useCalculatorAccess();
+  const { deals: vaultDeals } = useVault();
+  const runCount = useRef(0);
   const freeLimitReached = isFree && freeCalculationsUsed >= 1;
   const [text, setText] = useState<SukukRiskText>(DEFAULT_SUKUK_RISK_TEXT);
   // The long-run rate follows the current yield until it is changed by hand.
@@ -75,7 +100,17 @@ export default function SukukRateRisk() {
       timer.current = null;
       try {
         const result = simulateSukukRisk(input);
-        setRun({ result, key: runKey, confidence: input.confidence, paths: input.paths, seed: input.seed, horizonMonths: input.horizonMonths });
+        runCount.current += 1;
+        setRun({
+          id: runCount.current,
+          result,
+          saved: sukukRiskSaved(input, result),
+          key: runKey,
+          confidence: input.confidence,
+          paths: input.paths,
+          seed: input.seed,
+          horizonMonths: input.horizonMonths,
+        });
       } catch (cause) {
         setRun(null);
         setError(cause instanceof Error && cause.message ? cause.message : SUKUK_RISK_MESSAGES.tooLarge);
@@ -94,6 +129,15 @@ export default function SukukRateRisk() {
   );
 
   const result = run?.result ?? null;
+  const stale = run !== null && run.key !== key;
+
+  /** The report of the run shown (the same builder the Vault and the share page use). */
+  function report(): ReportData {
+    if (!run || stale) throw new Error(SUKUK_RISK_REPORT.staleSave);
+    const data = calculatorReportFor(DEAL_TYPE, run.saved.inputs, run.saved.results);
+    if (!data) throw new Error(SUKUK_RISK_REPORT.staleSave);
+    return data;
+  }
   const loss = (value: number, confidence: number) => (value > 0 ? money.format(value) : S.noLoss(confidence));
 
   return (
@@ -167,7 +211,11 @@ export default function SukukRateRisk() {
           {run.key !== key ? <p className="risk-stale">{S.stale}</p> : null}
           <p className="risk-summary">{S.runSummary(count.format(run.paths), String(run.seed), S.horizons[run.horizonMonths])}</p>
           <div className="risk-cards">
-            <article className="panel risk-card"><span>{S.cards.base}</span><strong>{money.format(result.baseValue)}</strong></article>
+            <article className="panel risk-card">
+              <span>{S.cards.base}</span>
+              <strong>{money.format(result.baseValue)}</strong>
+              <small className="risk-base-note">{SUKUK_RISK_REPORT.baseNote}</small>
+            </article>
             <article className="panel risk-card"><span>{S.cards.mean}</span><strong>{money.format(result.meanValue)}</strong></article>
             <article className="panel risk-card risk-card-loss">
               <span>{S.cards.valueAtRisk(run.confidence)}</span>
@@ -231,6 +279,23 @@ export default function SukukRateRisk() {
                 style={{ width: "100%" }}
               />
             </div>
+          </div>
+          <div className="risk-save">
+            <p className="risk-save-note">{stale ? SUKUK_RISK_REPORT.staleSave : SUKUK_RISK_REPORT.saveNote}</p>
+            <SaveCalculationButton
+              calculatorType={DEAL_TYPE}
+              inputs={run.saved.inputs}
+              results={run.saved.results}
+              disabled={stale}
+              onExportPdf={async () => downloadReport(report())}
+              onExportCsv={() => downloadCsv(report(), FILE_SLUG)}
+              onExportXlsx={async () => downloadXlsx(report(), xlsxFileName(FILE_SLUG))}
+            />
+            {/* ActionBar has no disabled switch; a disabled fieldset disables its buttons. A new
+                key for each run, so a deal saved from an earlier run is never shared again. */}
+            <fieldset className="risk-save-actions" disabled={stale}>
+              <ActionBar key={run.id} dealType={DEAL_TYPE} inputs={run.saved.inputs} results={run.saved.results} vaultDealCount={vaultDeals.length} />
+            </fieldset>
           </div>
         </section>
       ) : null}
