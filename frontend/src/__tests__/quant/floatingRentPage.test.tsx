@@ -69,12 +69,13 @@ describe("tabs", () => {
   it("two tabs; Sukuk is selected and the Floating tab is not built until it is opened", () => {
     renderPage();
     expect(page().getAllByRole("tab").map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([
-      ["Sukuk rate risk", "true"], ["Floating rent risk", "false"],
+      // QUANT-1E changed this line: the Risk Lab now has a third tab, Asset value.
+      ["Sukuk rate risk", "true"], ["Floating rent risk", "false"], ["Asset value", "false"],
     ]);
     expect(document.getElementById("risk-panel-floating")?.hasAttribute("hidden")).toBe(true);
     expect(panelText()).toBe("");
     openFloating();
-    expect(page().getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    expect(page().getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true", "false"]); // QUANT-1E: third tab
     expect(document.getElementById("risk-panel-sukuk")?.hasAttribute("hidden")).toBe(true);
     expect(document.getElementById("risk-panel-floating")?.hasAttribute("hidden")).toBe(false);
   });
@@ -91,8 +92,10 @@ describe("tabs", () => {
     expect(sukukFace.value).toBe("2000");
     const floatingTab = page().getByRole("tab", { name: F.tab });
     fireEvent.keyDown(floatingTab, { key: "ArrowRight" });
-    expect(page().getByRole("tab", { name: "Sukuk rate risk" }).getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(page().getByRole("tab", { name: "Sukuk rate risk" }), { key: "ArrowLeft" });
+    // QUANT-1E changed these two lines: ArrowRight from the Floating tab now reaches the third tab
+    // (Asset value) instead of wrapping to Sukuk; ArrowLeft from there comes back.
+    expect(page().getByRole("tab", { name: "Asset value" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(page().getByRole("tab", { name: "Asset value" }), { key: "ArrowLeft" });
     expect(floatingTab.getAttribute("aria-selected")).toBe("true");
   });
 });

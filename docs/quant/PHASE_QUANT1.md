@@ -349,3 +349,118 @@ choice and the comparison), additions to `SukukRateRisk.tsx` and `FloatingRentRi
 Tests: `frontend/src/__tests__/quant/{cir.test.ts,cirRisk.test.ts,cirSave.test.ts,cirPage.test.tsx}`,
 `frontend/src/__tests__/shareLinks/sharedCirRisk.test.tsx`,
 `frontend/src/__tests__/account/cirFreePlan.test.tsx` (59 tests). No earlier test changed.
+
+## 1E: asset value (GBM) and Black-Scholes reference pricing (built, not yet checked on a Preview)
+
+### Where
+
+- A third Risk Lab tab, **Asset value** (`/risk-lab`), built the same way as the floating tab
+  (mounted when first opened, then kept). Arrow keys move through all three tabs.
+- Two sections, each with its own Run button (`type="button"`, class `risk-run`, runs only when
+  pressed; while one runs both are disabled). The plan rule is the same: the free plan gets one Run
+  (either section), then every input and both Run buttons are locked.
+  1. **Asset value simulation**: property market value today (default 300,000), your ownership share
+     (20%), expected growth (drift, mu, 5% a year), volatility (sigma, 10% a year), horizon (5 years),
+     confidence (95% or 99%); under Advanced: paths (1,000, 5,000 default, 10,000), seed (12345) and
+     **antithetic draws** (off by default). Cards: property value today and your share's value today;
+     at the horizon the mean, P5, P50 and P95 of the property value and of your share, and the VaR
+     and expected shortfall of your share. A fan chart (P5, P50 and P95 of the property value over
+     time) and a histogram of the property value at the horizon (react-plotly.js).
+  2. **Black-Scholes reference pricing**: spot (100), strike (100), rate (5% a year), dividend yield
+     (0%), volatility (20%), maturity (1 year); seed (12345) under Advanced. Cards: call and put
+     prices (4 decimals), call minus put, S e^(-qT) - K e^(-rT), "Put-call parity: Holds", and the
+     Monte Carlo call and put at 100,000 draws. A convergence chart (Monte Carlo call with a 95% band
+     against the exact price, log scale of draws) and a table at 100, 250, 500, 1,000, 2,500, 5,000,
+     10,000, 25,000, 50,000 and 100,000 draws. **Screen only: never saved or exported.**
+- Wording on the page: "Simulated property values are an assumption, not a forecast."; after a run,
+  "Your share's value is your ownership share times the simulated market value. It does not change
+  the buyout price agreed in your contract."; the Black-Scholes note (exactly as planned): "Reference
+  tool only. Black-Scholes prices conventional options, which are not Islamic instruments and which
+  many scholars do not permit. It is shown to explain market reference prices and the maths of risk,
+  not as a product or a recommendation."; and the same not-financial-advice note as the other tabs.
+
+Files: `lib/quant/gbm.ts` (GBM and Black-Scholes maths), `lib/quant/assetValue.ts` (the simulation),
+`lib/quant/blackScholesReference.ts` (the pricing section), `lib/quant/assetValueReport.ts` (saving
+and the report), `calculators/AssetValue.tsx` (the tab); additions: the tab in `RiskLab.tsx`, one
+`BUILDERS` entry in `calculatorReports.ts`, `RISK_LAB_ASSET` at the end of `glossary.ts` and a 1E
+block at the end of `site.css`.
+
+### Maths
+
+- GBM, sampled exactly: S_T = S0 exp((mu - sigma^2 / 2) T + sigma sqrt(T) Z). The fan chart reads
+  each path at up to 60 equal steps (monthly up to 5 years); each step is an exact GBM step over its
+  dt, so the value at the horizon is exactly that formula with Z = (sum of sqrt(dt) Z_k) / sqrt(T).
+- Antithetic draws: paths come in pairs, the second using the opposite of every draw of the first.
+- Share value = ownership share x property value. Loss = share value today - share value at the
+  horizon; VaR and ES as in 1A (VaR the loss at position ceil(alpha n), ES the mean beyond it).
+- Exact references (tests): E[S_T] = S0 e^(mu T); quantile p = S0 exp((mu - sigma^2/2) T + sigma
+  sqrt(T) z_p); VaR = w (S0 - quantile(1 - alpha)); ES = w (S0 - S0 e^(mu T) N(z_(1-alpha) - sigma
+  sqrt(T)) / (1 - alpha)).
+- Black-Scholes with dividend yield q: d1 = [ln(S/K) + (r - q + sigma^2/2) T] / (sigma sqrt(T)),
+  d2 = d1 - sigma sqrt(T); call = S e^(-qT) N(d1) - K e^(-rT) N(d2); put = K e^(-rT) N(-d2) -
+  S e^(-qT) N(-d1). Edge cases: K 0 gives call S e^(-qT) and put 0; T 0 the intrinsic values;
+  sigma 0 max(S e^(-qT) - K e^(-rT), 0) and the mirror for the put. Parity holds in every case.
+- Monte Carlo price: one seeded stream of draws; each checkpoint uses the first n draws; running
+  mean and variance by Welford's method (so sigma 0 or T 0 gives a standard error of exactly 0).
+- The normal CDF is the 1A one (West's algorithm), accurate to about 1e-14.
+
+### Limits and messages
+
+- Property value above 0 and at most 1e12; ownership share above 0% and at most 100%; drift -50% to
+  50% a year; volatility 0% to 100% a year; horizon above 0 and at most 50 years; paths 1,000,
+  5,000 or 10,000; seed 0 to 4,294,967,295; confidence 95% or 99%.
+- Spot above 0 and at most 1e12; strike 0 to 1e12; rate -5% to 50%; dividend yield 0% to 50%;
+  volatility 0% to 100%; maturity 0 to 50 years.
+- One message per broken rule, in form order; Run is disabled until they are fixed. A result too
+  large to show (above 1e15) gives "These inputs give a result too large to show. Try smaller
+  values." instead of numbers; if only the Monte Carlo check is too large, the exact prices still
+  show and a note says the check cannot be shown. A loss of 0 or less shows "No loss at 95%".
+- Speed (Node): the default simulation about 0.04 s, 10,000 paths x 60 steps about 0.08 s; the
+  pricing run (100,000 draws) about 0.01 s.
+
+### Known answers (checked outside the repo with an independent implementation)
+
+| Check | Value |
+|---|---|
+| GBM S0 100, mu 5%, sigma 20%, T 1: exact mean / sd | 105.1271 / 21.2374 |
+| Same, Monte Carlo 20,000 draws (seed 12345), plain / antithetic | 105.1483 (+0.14 SE) / 105.1230 (-0.03 SE); tolerance 4 SE |
+| Black-Scholes 100 / 100 / 5% / 20% / 1 year: call / put | 10.4506 / 5.5735 |
+| Hull 42 / 40 / 10% / 20% / 0.5 year: call / put | 4.7594 / 0.8086 |
+| Put-call parity over 2,304 cases (incl. edge cases) | largest gap 2.3e-13 (tolerance 1e-9) |
+| Normal CDF against Simpson integration, -10 to 10 | largest error 9.2e-15 |
+| Edge cases: T 0 (105 / 100) / sigma 0 / K 0 (q 2%) | call 5, put 0 / call 4.877058 / call 98.019867 |
+| Monte Carlo call at 100,000 draws (seed 12345) | 10.4631, standard error 0.0468 (+0.27 SE) |
+| Asset defaults (seed 12345): property mean / P5 / P50 / P95 | 385,349.83 / 259,905.83 / 373,714.85 / 543,963.55 |
+| Same: your share today / mean; VaR / ES (95%) | 60,000.00 / 77,069.97; 8,018.13 / 12,476.90 (exact 7,984.38 / 12,466.98) |
+| Same at 99%: VaR / ES | 15,583.46 / 18,686.57 (exact 15,336.47 / 18,498.91) |
+| Antithetic draws: mean share / VaR / ES | 77,064.35 / 7,810.26 / 12,636.21 |
+| Sigma 0: every path / VaR | 385,207.63 / no loss (a gain of 17,041.53) |
+| 1e12, 100%, mu 50%, sigma 100%, 50 years | "too large to show" |
+
+### What is saved (deal type "Asset Value Simulation")
+
+- Only the Asset value simulation is saved (the Black-Scholes section is screen only), through the
+  existing Save to Dashboard, Save to Vault and Share, enabled only for the run shown.
+- `inputs`: propertyValue, ownershipPercent, driftPercent, volatilityPercent, horizonYears,
+  confidence, paths, seed; `antithetic: true` only when antithetic draws were chosen.
+- `results` (whole cents): shareValueToday, meanShareValue, valueAtRisk, expectedShortfall (the
+  Vault card and the Dashboard show these four), propertyValueToday, meanPropertyValue,
+  p5/p50/p95PropertyValue, p5/p50/p95ShareValue, tailCount; `histogram` (30 bars of from, to,
+  count) and `valueBands` (one row per step of years, p5, p50, p95; 61 rows for 5 years). Never
+  the paths; about 5.7 KB.
+- Report ("Asset Value Simulation Report"): the inputs (with "Antithetic draws: Yes/No"), the
+  results, a "Note" row with the two notes, two tables (property value percentiles; the histogram)
+  and two PDF charts through `ReportData.charts` (three lines; 15 bars). Live exports, the Vault and
+  the share page use the same builder. Old or partial deals print "-".
+
+### For a scholar's review (in code comments, not in the app text)
+
+- `lib/quant/gbm.ts`: the Black-Scholes reference (conventional options; a reference tool only).
+- `lib/quant/assetValue.ts`: the customer's share valued at the property's market value, versus the
+  agreed buyout price in Diminishing Musharakah.
+
+Tests: `frontend/src/__tests__/quant/{gbm.test.ts,assetValue.test.ts,assetValueSave.test.ts,assetValuePage.test.tsx}`,
+`frontend/src/__tests__/shareLinks/sharedAssetValue.test.tsx`,
+`frontend/src/__tests__/account/assetValueFreePlan.test.tsx` (71 tests). Earlier quant tests changed
+only for the third tab: the tab list in `riskLabPage.test.tsx` and `floatingRentPage.test.tsx`, and
+the arrow-key step in `floatingRentPage.test.tsx`.

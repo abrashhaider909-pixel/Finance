@@ -4084,3 +4084,41 @@ a {
 .risk-compare-table thead th:first-child {
   text-align: left;
 }
+
+/* QUANT-1E: the Asset value tab (the simulation, the antithetic option, the Black-Scholes note and the convergence check). */
+.risk-asset-section + .risk-asset-section {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--site-line);
+}
+
+.risk-checkbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.risk-checkbox input[type="checkbox"] {
+  width: auto;
+}
+
+.risk-checkbox .risk-help {
+  flex-basis: 100%;
+}
+
+.risk-bs-note {
+  margin: 0.5rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid #b07d20;
+  background: rgba(176, 125, 32, 0.08);
+  font-size: 0.9rem;
+}
+
+.risk-convergence {
+  margin-top: 1.5rem;
+}
+
+.risk-convergence-table td {
+  font-variant-numeric: tabular-nums;
+}
