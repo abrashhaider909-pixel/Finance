@@ -202,23 +202,27 @@ describe("Risk Lab page", () => {
 });
 
 describe("route and Calculators list", () => {
-  it("/calculators/risk-lab opens the Risk Lab (lazy-loaded) inside the calculator layout", async () => {
-    window.history.replaceState(null, "", "/calculators/risk-lab");
+  // QUANT-NAV changed this 1A test: the Risk Lab's main address is now /risk-lab, in its own
+  // section (back link to Home, label "NoorFinance Risk Lab"), not inside the calculator layout.
+  it("/risk-lab opens the Risk Lab (lazy-loaded) in its own section", async () => {
+    window.history.replaceState(null, "", "/risk-lab");
     render(<App />);
     const main = document.querySelector(".site-main") as HTMLElement;
     await waitFor(() => expect(main.querySelector("h1")?.textContent).toBe("Risk Lab"));
     await waitFor(() => expect(within(main).getByRole("tab", { name: "Sukuk rate risk" })).toBeTruthy());
-    expect(within(main).getByRole("link", { name: "← All calculators" }).getAttribute("href")).toBe("/calculators");
+    expect(within(main).getByRole("link", { name: "← Home" }).getAttribute("href")).toBe("/");
+    expect(within(main).queryByRole("link", { name: "← All calculators" })).toBeNull();
   });
 
-  it("the Calculators list has a Risk Lab card linking to the page; the other cards are unchanged", () => {
+  // QUANT-NAV changed this 1A test: the Risk Lab card was removed from the Calculators list (it is
+  // in the top navigation now), so the list is the 9 calculators it had before 1A.
+  it("the Calculators list has no Risk Lab card; the 9 cards are as before 1A", () => {
     render(<MemoryRouter><Calculators /></MemoryRouter>);
     const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
     expect(headings).toEqual([
-      "Sukuk vs Bond", "Murabaha", "Musharaka", "Mudaraba", "Ijara", "Istisna", "Zakat", "Islamic Mortgage", "Takaful", "Risk Lab",
+      "Sukuk vs Bond", "Murabaha", "Musharaka", "Mudaraba", "Ijara", "Istisna", "Zakat", "Islamic Mortgage", "Takaful",
     ]);
-    const riskCard = screen.getByRole("heading", { name: "Risk Lab" }).closest("article") as HTMLElement;
-    expect(within(riskCard).getByRole("link", { name: /Try Now/ }).getAttribute("href")).toBe("/calculators/risk-lab");
-    expect(text()).toContain("Showing 10 of 10 calculators");
+    expect(screen.queryByRole("heading", { name: "Risk Lab" })).toBeNull();
+    expect(text()).toContain("Showing 9 of 9 calculators");
   });
 });

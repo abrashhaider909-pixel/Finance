@@ -13,6 +13,7 @@ import MudarabaCalculator from "./calculators/MudarabaCalculator";
 import TakafulCalculator from "./calculators/TakafulCalculator";
 import IslamicMortgageCalculator from "./calculators/IslamicMortgageCalculator";
 import CalculatorLayout from "./components/CalculatorLayout";
+import RiskLabLayout from "./components/RiskLabLayout";
 import Footer from "./components/Footer";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -173,19 +174,18 @@ export default function App() {
                   </PlanGate>
                 }
               />
+              {/* QUANT-NAV: the Risk Lab is its own section (top navigation). The old address redirects. */}
               <Route
-                path="/calculators/risk-lab"
+                path="/risk-lab"
                 element={
                   <PlanGate>
-                    <CalculatorLayout
-                      title="Risk Lab"
-                      description="Simulate how rates could move and what that means for a Sukuk's value, with Value at Risk and expected shortfall."
-                    >
+                    <RiskLabLayout>
                       <RiskLab />
-                    </CalculatorLayout>
+                    </RiskLabLayout>
                   </PlanGate>
                 }
               />
+              <Route path="/calculators/risk-lab" element={<Navigate to="/risk-lab" replace />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />

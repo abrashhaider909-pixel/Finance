@@ -26,7 +26,6 @@ const calculators: Calculator[] = [
   { name: "Zakat", shortName: "Zakat", category: "Social", description: "Organize eligible assets for an educational zakat estimate.", active: true, requiredTier: "pro", href: "/calculators/zakat", icon: "zakat" },
   { name: "Halal Mortgage", shortName: "Islamic Mortgage", category: "Debt", description: "Compare illustrative Murabaha, Ijara, and Diminishing Musharakah payments.", active: true, requiredTier: "basic", href: "/calculators/islamic-mortgage", icon: "mortgage" },
   { name: "Takaful", shortName: "Takaful", category: "Social", description: "Estimate cooperative protection contributions, Tabarru, and illustrative surplus.", active: true, requiredTier: "pro", href: "/calculators/takaful", icon: "takaful" },
-  { name: "Risk Lab", shortName: "Risk Lab", category: "Debt", description: "Simulate rate moves and see Sukuk Value at Risk and expected shortfall.", active: true, requiredTier: "basic", href: "/calculators/risk-lab", icon: "sukuk" },
 ];
 
 const filters: Filter[] = ["All", "Debt", "Equity", "Social"];

@@ -6,6 +6,7 @@ import SukukRateRisk from "./SukukRateRisk";
 /**
  * QUANT-1A: the Risk Lab page (/calculators/risk-lab), lazy-loaded from App.tsx, with the Sukuk
  * rate risk tab.
+ * QUANT-NAV: its main address is now /risk-lab (top navigation); /calculators/risk-lab redirects.
  * QUANT-1C: a second tab, Floating rent risk. It is mounted the first time it is opened and then
  * kept (hidden when not selected), so each tab keeps its inputs and its last run.
  */

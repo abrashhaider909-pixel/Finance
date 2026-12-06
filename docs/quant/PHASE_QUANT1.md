@@ -244,3 +244,25 @@ risk tab after it.
 
 `lib/quant/floatingRentRisk.ts`: KIBOR as the benchmark for Ijara and Diminishing Musharakah rent;
 the bank's share bought at the agreed unit price, not at the property's market value.
+
+## NAV: the Risk Lab as its own section (built, not yet checked on a Preview)
+
+- **Top navigation:** a "Risk Lab" link after Calculators and before Pricing (`components/Navbar.tsx`,
+  one entry added to its list of links). The desktop bar and the phone menu use the same list, so
+  it shows in both, with the same active style as the other links (`nav-link active`).
+- **Address:** the page's main route is now `/risk-lab` (same lazy page, same `PlanGate` and plan
+  rule). The old `/calculators/risk-lab` redirects to `/risk-lab` (replacing the old address in the
+  browser history). Nothing else in the app links to the old address: the Vault, the share page and
+  the Dashboard do not link deal types to pages.
+- **Heading:** a new `components/RiskLabLayout.tsx` (same classes as `CalculatorLayout`, which is
+  unchanged) with "← Home" (to `/`), the label "NOORFINANCE RISK LAB", the title "Risk Lab" and the
+  same description sentence as before. Labels: `RISK_LAB_PAGE` at the end of `glossary.ts`.
+- **Calculators list:** the Risk Lab card was removed, so `pages/Calculators.tsx` is byte for byte
+  the file from before 1A (9 calculators, "Showing 9 of 9 calculators").
+- **Home and Dashboard:** not changed. They link only to the Calculators section as a whole ("Start
+  Calculating", "Explore calculators"), not to single tools, so no Risk Lab link was added there.
+
+Tests: `frontend/src/__tests__/quant/riskLabNav.test.tsx` (9 tests). Two 1A tests changed in
+`riskLabPage.test.tsx`: the route test now opens `/risk-lab` and checks the "← Home" link (no "All
+calculators"), and the Calculators list test now expects the 9 cards without Risk Lab and "Showing 9
+of 9 calculators".

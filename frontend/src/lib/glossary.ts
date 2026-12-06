@@ -795,3 +795,17 @@ export const RISK_LAB_FLOATING = {
     end: (years: string) => `Year ${years}`,
   },
 } as const;
+
+/**
+ * QUANT-NAV: the Risk Lab as its own item in the top navigation (/risk-lab), and its page heading.
+ * The description is the same sentence the page had under /calculators/risk-lab.
+ */
+export const RISK_LAB_PAGE = {
+  nav: "Risk Lab",
+  path: "/risk-lab",
+  oldPath: "/calculators/risk-lab",
+  back: "← Home",
+  eyebrow: "NOORFINANCE RISK LAB",
+  title: "Risk Lab",
+  description: "Simulate how rates could move and what that means for a Sukuk's value, with Value at Risk and expected shortfall.",
+} as const;
