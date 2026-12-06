@@ -3981,3 +3981,24 @@ a {
 .risk-save-actions:disabled {
   opacity: 0.6;
 }
+
+/* QUANT-1C: Floating rent risk tab (assumption line, base case and simulated headings). */
+.risk-assumption,
+.risk-base-case {
+  margin: 0;
+  color: var(--site-muted);
+  line-height: 1.6;
+}
+
+.risk-assumption {
+  font-weight: 700;
+}
+
+.risk-heading {
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+}
+
+.risk-lab [role="tabpanel"][hidden] {
+  display: none;
+}

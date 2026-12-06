@@ -137,3 +137,110 @@ Tests: `frontend/src/__tests__/quant/{sukukRiskSave.test.ts,riskLabSave.test.tsx
 `frontend/src/__tests__/account/riskLabSaveFreePlan.test.tsx`. One 1A test changed (in
 `riskLabPage.test.tsx`): "nothing is saved... no Vault, PDF, CSV or Excel buttons exist" became "no
 Vault, PDF, CSV or Excel buttons before a Run; a Run alone saves and exports nothing".
+
+## 1C: floating rent risk (built, not yet checked on a Preview)
+
+### Where
+
+- A second Risk Lab tab, **Floating rent risk** (`frontend/src/calculators/FloatingRentRisk.tsx`).
+  `RiskLab.tsx` now has two tabs; the new one is built the first time it is opened and then kept
+  (hidden when not selected), so each tab keeps its inputs and its last run. Left and right arrow
+  keys move between the tabs.
+- Maths: `frontend/src/lib/quant/floatingRentRisk.ts`. Save and report:
+  `frontend/src/lib/quant/floatingRentReport.ts`, registered as `"Floating Rent Risk"` in `BUILDERS`.
+- Labels: `RISK_LAB_FLOATING` at the end of `glossary.ts`. CSS: a few `risk-*` classes added at the
+  end of `site.css`.
+- Plan: the same rule as the Sukuk tab (one free Run for the whole site on the free plan, then
+  locked).
+
+### Inputs (all typed in, nothing fetched)
+
+Property price 300,000; down payment 20%; tenure 25 years (whole years 1 to 40); finance type
+Ijara or Diminishing Musharakah (the same rent rule, so the same numbers); payment method Equal
+unit purchase or Level monthly payment; starting KIBOR 3%; long-run KIBOR b 3% (follows the
+starting KIBOR until changed); margin 2%; optional cap and floor; mean reversion a 0.10; KIBOR
+volatility 1%; confidence 95% or 99%; optional monthly income. Under Advanced: paths 1,000 or 2,000
+(default 1,000) and seed 12345. One short line on the tab: "Simulated KIBOR is an assumption, not
+a forecast."
+
+### Maths
+
+- KIBOR moves once a year with the Vasicek model, sampled exactly (yearly steps of the 1A sampler).
+  Year 1 uses the starting KIBOR; year y + 1 uses KIBOR after y steps.
+- Each path goes through the Islamic Mortgage page's own functions, imported unchanged:
+  `yearlyRentRates` (KIBOR + margin, cap, floor), `homeFinanceFloatingSchedule` (Equal or Level),
+  `totalRent`, `highestPayment`, `paymentToIncome`. Only the new wrapper (`floatingRentRates`) then
+  floors each year's rent rate at 0%; `yearlyRentRates` itself is unchanged.
+- Base case: KIBOR at the starting rate in year 1 and at the long-run rate b in every later year.
+- Extra rent = a path's total rent - the base case's total rent. VaR and ES are of extra rent,
+  with the 1A rules (VaR at position ceil(alpha n); ES the mean of the larger ones). 0 or less
+  shows "No extra rent at 95%" (or 99%). Fewer than 50 results in the tail shows the warning (for
+  example 1,000 paths at 99%).
+- Also: mean, P5, P50 and P95 of total rent, mean total paid, highest monthly payment P5 / P50 /
+  P95; with an income, payment as % of income P5 / P50 / P95 and the % of paths above 40% (exactly
+  40.00% is not above, as on the mortgage page).
+- Exact check for the tests: with the Equal method and no cap or floor binding, total rent is a
+  fixed weighted sum of the yearly KIBORs, so it is normal with a known mean and sd
+  (`exactEqualRentRisk`).
+
+### Limits and messages
+
+Property price above 0 and at most 1e12; down payment 0% to below 100%; tenure 1 to 40 years; KIBOR
+and b -5% to 50%; margin, cap and floor 0% to 50% (floor not above cap); a 0 to 10; volatility 0% to
+10%; paths 1,000 to 2,000; seed 0 to 4,294,967,295; income blank or above 0. Paths x months at most
+1,000,000 (the largest valid run, 2,000 paths x 40 years, is 960,000 and takes about 0.4 s). Shown
+values above 1e15 or not finite give the "too large to show" message, so NaN never shows. The
+default run takes about 0.2 s.
+
+### Known answers (checked outside the repo with an independent implementation)
+
+| Check | Value |
+|---|---|
+| Anchor, sigma 0, KIBOR 3% = b, margin 2%, Equal: total rent / paid / highest | 150,500.00 / 450,500.00 / 1,800.00 |
+| Same, Level | 180,903.62 / 480,903.62 / 1,403.02 |
+| Defaults (1,000 paths, seed 12345, Equal, 95%): mean / P5 / P50 / P95 total rent | 150,230.06 / 95,629.84 / 149,919.62 / 205,945.82 |
+| Defaults: VaR / ES of extra rent | 55,445.82 / 70,446.34 |
+| Defaults: highest payment P5 / P50 / P95 | 1,800.00 / 1,880.10 / 2,226.53 |
+| Defaults at 99%: VaR / ES (10 in the tail, warning) | 77,569.82 / 88,749.34 |
+| Level: mean / VaR / ES | 182,185.06 / 84,564.51 / 107,152.62 |
+| Income 6,000: payment as % of income P5 / P50 / P95, above 40% | 30 / 31.34 / 37.11, 0.6% |
+| Income 4,500 | 40 / 41.78 / 49.48, 64.9% |
+| KIBOR at year 5: exact mean, sd; simulated P5 / P50 / P95 | 3%, 1.6593237%; 0.3885 / 2.9128 / 5.7093 |
+| Exact Equal reference (KIBOR = b = 8%): mean = base, sd | 301,000.00, 36,313.88 |
+| Same, exact VaR / ES at 95% and 99% | 59,731.01 / 74,905.10; 84,478.71 / 96,784.27 |
+| Same, 2,000 simulated paths | 59,323.47 / 73,836.72; 83,388.84 / 91,280.28 |
+| KIBOR -3%, margin 2% (0% rent floor) | rent 0, paid 300,000.00, highest 800.00 |
+| Cap 6%, floor 4%, sigma 3%: P5 / P50 / P95, VaR | 124,782.03 / 150,896.69 / 175,916.91, 25,416.91 |
+| A cap that always binds / a floor that always binds | 180,600.00 (fixed 6%) / 120,400.00 (fixed 4%) |
+
+### What is saved (deal type "Floating Rent Risk")
+
+- `inputs`: propertyPrice, downPaymentPercent, tenureYears, financeType, paymentMethod,
+  startingKiborPercent, longRunKiborPercent, marginPercent, capPercent and floorPercent (only when
+  typed), meanReversion, volatilityPercent, paths, seed, confidence, monthlyIncome (only when
+  typed).
+- `results` (summary only, never the paths): baseTotalRent, meanTotalRent, valueAtRisk,
+  expectedShortfall (the first four, shown on the Vault card), baseTotalPaid, baseHighestPayment,
+  p5TotalRent, p50TotalRent, p95TotalRent, meanTotalPaid, highestPaymentP5 / P50 / P95 (whole
+  cents), tailCount; with an income basePaymentToIncome, incomeP5 / P50 / P95 and
+  shareAbovePercent (2 decimals); `histogram` (about 30 bars of { from, to, count } of total rent);
+  `kiborBands` (one row per year of { year, p5, p50, p95 }, 4 decimals). About 3.2 KB.
+
+### Report
+
+The 15 or 16 inputs, the results, "Results beyond the VaR level", a Note row (the base case
+sentence and "Simulated KIBOR is an assumption, not a forecast."), the tables "KIBOR percentiles by
+year (% a year)" and "Total rent: histogram", the PDF charts through the existing `charts` field
+(KIBOR as three lines by year; total rent as 15 bars, % of paths) and the not-financial-advice
+note. Old or incomplete deals print "-".
+
+Tests: `frontend/src/__tests__/quant/{floatingRentRisk.test.ts,floatingRentSave.test.ts,floatingRentPage.test.tsx}`,
+`frontend/src/__tests__/account/floatingRentFreePlan.test.tsx`,
+`frontend/src/__tests__/shareLinks/sharedFloatingRentRisk.test.tsx`. One 1A test changed (in
+`riskLabPage.test.tsx`): "shows one tab" now expects the Sukuk tab selected and the Floating rent
+risk tab after it.
+
+### For a scholar's review (in code comments, not in the app text)
+
+`lib/quant/floatingRentRisk.ts`: KIBOR as the benchmark for Ijara and Diminishing Musharakah rent;
+the bank's share bought at the agreed unit price, not at the property's market value.

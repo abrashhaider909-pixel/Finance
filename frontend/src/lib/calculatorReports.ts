@@ -27,6 +27,7 @@ import {
 } from "./glossary";
 // QUANT-1B: the Sukuk rate risk report (Risk Lab).
 import { sukukRateRiskReport } from "./quant/sukukRiskReport";
+import { floatingRentRiskReport } from "./quant/floatingRentReport";
 
 /**
  * PDF report data for the Islamic-finance calculators.
@@ -735,6 +736,8 @@ const BUILDERS: Record<string, ReportBuilder> = {
   "Islamic Mortgage": islamicMortgageReport,
   // QUANT-1B
   "Sukuk Rate Risk": sukukRateRiskReport,
+  // QUANT-1C
+  "Floating Rent Risk": floatingRentRiskReport,
 };
 
 /** True when a saved Vault deal of this calculator type has a shared report builder. */

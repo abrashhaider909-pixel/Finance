@@ -37,10 +37,12 @@ afterEach(() => {
 });
 
 describe("Risk Lab page", () => {
-  it("shows one tab, the defaults, the advice note and no results before Run", () => {
+  // QUANT-1C changed this 1A test: the Risk Lab now has a second tab (Floating rent risk), so it
+  // checks that the Sukuk tab is listed first and selected, with the new tab after it.
+  it("shows the Sukuk tab selected (then the Floating rent risk tab), the defaults, the advice note and no results before Run", () => {
     renderPage();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([["Sukuk rate risk", "true"]]);
+    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([["Sukuk rate risk", "true"], ["Floating rent risk", "false"]]);
     expect(input(S.fields.face).value).toBe("1000");
     expect(input(S.fields.rentalRate).value).toBe("6");
     expect(input(S.fields.currentYield).value).toBe("5");
