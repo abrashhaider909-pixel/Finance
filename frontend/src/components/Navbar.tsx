@@ -8,6 +8,8 @@ import { useAdmin } from "../hooks/useAdmin";
 const links = [
   { to: "/", label: "Home", end: true },
   { to: "/calculators", label: "Calculators" },
+  // QUANT-NAV: the Risk Lab, its own section of the site.
+  { to: "/risk-lab", label: "Risk Lab" },
   { to: "/pricing", label: "Pricing" },
   { to: "/about", label: "About" },
 ];

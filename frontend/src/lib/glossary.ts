@@ -639,3 +639,334 @@ export const ZAKAT = {
   },
   tables: {},
 } as const satisfies { fields: Record<string, Term>; tables: Record<string, TableTerms> };
+
+/**
+ * QUANT-1A: the Risk Lab page (/calculators/risk-lab) and its Sukuk rate risk tab (screen only).
+ */
+export const RISK_LAB_SCREEN = {
+  tabs: { label: "Risk Lab tools", sukuk: "Sukuk rate risk" },
+  sukuk: {
+    intro:
+      "Simulate how the value of a fixed-rental Sukuk could change over a horizon if rates move as in the Vasicek short-rate model. The value at the horizon includes rentals received by then.",
+    fields: {
+      face: "Face value",
+      rentalRate: "Rental rate (% a year)",
+      currentYield: "Current yield (% a year)",
+      years: "Years to maturity",
+      frequency: "Payment frequency",
+      meanReversion: "Mean reversion speed (a)",
+      longRunRate: "Long-run rate (b, % a year)",
+      volatility: "Rate volatility (sigma, % a year)",
+      horizon: "Horizon",
+      confidence: "Confidence level",
+      paths: "Paths",
+      seed: "Seed",
+    },
+    frequencies: { 1: "Annual", 2: "Semiannual", 4: "Quarterly", 12: "Monthly" } as Readonly<Record<number, string>>,
+    horizons: { 1: "1 month", 3: "3 months", 12: "1 year" } as Readonly<Record<number, string>>,
+    advanced: "Advanced",
+    longRunHelp: "Starts equal to the current yield until you change it.",
+    seedHelp: "The same seed and inputs give the same results.",
+    run: "Run",
+    running: "Running…",
+    freeFirst: "Run once to use your free calculation.",
+    freeUsed: "The free plan includes one calculation. Upgrade to continue.",
+    stale: "The inputs have changed since this run. Press Run to update.",
+    cards: {
+      base: "Base value today",
+      mean: "Mean value at the horizon",
+      valueAtRisk: (confidence: number) => `Value at Risk (${confidence}%)`,
+      expectedShortfall: (confidence: number) => `Expected shortfall (${confidence}%)`,
+      p5: "5th percentile value (P5)",
+      p50: "Median value (P50)",
+      p95: "95th percentile value (P95)",
+    },
+    noLoss: (confidence: number) => `No loss at ${confidence}%`,
+    lossNote: "Largest loss from today's value in all but the worst outcomes.",
+    shortfallNote: "Average loss in the worst outcomes.",
+    runSummary: (paths: string, seed: string, horizon: string) => `${paths} paths, seed ${seed}, horizon ${horizon}.`,
+    fanChart: { title: "Short rate paths: 5th, 50th and 95th percentiles", x: "Months from today", y: "Short rate (%)", p5: "5th percentile", p50: "Median", p95: "95th percentile" },
+    histogramChart: { title: "Value at the horizon", x: "Value at the horizon", y: "Number of paths", base: "Base value today" },
+    advice:
+      "Simulation for education only. Not financial, investment or Shariah advice. Results depend entirely on the assumptions you enter, and real rates and prices can move outside every simulated range.",
+  },
+} as const;
+
+/**
+ * QUANT-1B: saving, sharing and the PDF / CSV / Excel report of a Sukuk rate risk run
+ * (deal type "Sukuk Rate Risk"), plus the base value note on the page.
+ */
+export const SUKUK_RISK_REPORT = {
+  dealType: "Sukuk Rate Risk",
+  title: "Sukuk Rate Risk Report",
+  subtitle:
+    "Vasicek short-rate model, simulated with a fixed seed. The value at the horizon includes rentals received by then (not reinvested). Base value uses the model's rate curve, so it can differ slightly from the Bond & Sukuk page unless volatility is 0.",
+  baseNote: "Base value uses the model's rate curve, so it can differ slightly from the Bond & Sukuk page unless volatility is 0.",
+  saveNote: "Save, Share and the exports use the run shown above.",
+  staleSave: "Run again to save, share or export these inputs.",
+  tailCount: "Results beyond the VaR level",
+  noLossUnknown: "No loss at this level",
+  valueAtRisk: "Value at Risk",
+  expectedShortfall: "Expected shortfall",
+  fanTable: { title: "Short rate percentiles (% a year)", month: "Months from today", p5: "5th percentile", p50: "Median", p95: "95th percentile" },
+  histogramTable: { title: "Value at the horizon: histogram", from: "From", to: "To", count: "Paths" },
+  fanChart: {
+    title: "Short rate paths: 5th, 50th and 95th percentiles",
+    note: "Short rate in % a year. The scale starts at 0%; a rate below 0% is drawn at 0%.",
+    start: "Today",
+  },
+  histogramChart: {
+    title: "Value at the horizon",
+    note: "Share of paths (%) in each range of value at the horizon (pairs of the saved histogram bars).",
+  },
+} as const;
+
+/**
+ * QUANT-1C: the Floating rent risk tab of the Risk Lab (Ijara and Diminishing Musharakah), its
+ * saved deal ("Floating Rent Risk") and report.
+ */
+export const RISK_LAB_FLOATING = {
+  tab: "Floating rent risk",
+  dealType: "Floating Rent Risk",
+  intro:
+    "Simulate how KIBOR could move each year and what that means for floating rent on Ijara or Diminishing Musharakah home finance. Rent resets each year at KIBOR + margin, within any cap and floor, and never below 0%.",
+  assumption: "Simulated KIBOR is an assumption, not a forecast.",
+  baseCase: "Base case: KIBOR is the starting KIBOR in year 1 and the long-run rate in every later year.",
+  typeHelp: "Ijara and Diminishing Musharakah use the same rent rule here (rent on the bank's remaining share), so their numbers are the same.",
+  fields: {
+    propertyPrice: "Property price",
+    downPaymentPercent: "Down payment (%)",
+    tenureYears: "Tenure (years)",
+    financeType: "Finance type",
+    paymentMethod: "Payment method",
+    startingKibor: "Starting KIBOR (% a year)",
+    longRunKibor: "Long-run KIBOR (b, % a year)",
+    margin: "Margin over KIBOR (% a year)",
+    cap: "Cap (% a year, optional)",
+    floor: "Floor (% a year, optional)",
+    meanReversion: "Mean reversion speed (a)",
+    volatility: "KIBOR volatility (sigma, % a year)",
+    confidence: "Confidence level",
+    income: "Monthly income (optional)",
+    paths: "Paths",
+    seed: "Seed",
+  },
+  methods: { equal: "Equal unit purchase", level: "Level monthly payment" } as Readonly<Record<string, string>>,
+  longRunHelp: "Starts equal to the starting KIBOR until you change it.",
+  baseHeading: "Base case",
+  simulatedHeading: "Simulated paths",
+  cards: {
+    baseTotalRent: "Total rent (base case)",
+    baseTotalPaid: "Total paid (base case)",
+    baseHighestPayment: "Highest monthly payment (base case)",
+    basePaymentToIncome: "Payment as % of income (base case)",
+    meanTotalRent: "Mean total rent",
+    p5TotalRent: "Total rent, 5th percentile (P5)",
+    p50TotalRent: "Total rent, median (P50)",
+    p95TotalRent: "Total rent, 95th percentile (P95)",
+    meanTotalPaid: "Mean total paid",
+    valueAtRisk: (confidence: number) => `Extra rent at risk, VaR (${confidence}%)`,
+    expectedShortfall: (confidence: number) => `Expected shortfall of extra rent (${confidence}%)`,
+    highestP5: "Highest monthly payment, P5",
+    highestP50: "Highest monthly payment, P50",
+    highestP95: "Highest monthly payment, P95",
+    incomeP5: "Payment as % of income, P5",
+    incomeP50: "Payment as % of income, P50",
+    incomeP95: "Payment as % of income, P95",
+    shareAbove: "Paths with payment above 40% of income",
+  },
+  noLoss: (confidence: number) => `No extra rent at ${confidence}%`,
+  noLossUnknown: "No extra rent at this level",
+  valueAtRisk: "Extra rent at risk, VaR",
+  expectedShortfall: "Expected shortfall of extra rent",
+  lossNote: (confidence: number) => `Extra total rent compared with the base case, exceeded in only ${100 - confidence}% of paths.`,
+  shortfallNote: (confidence: number) => `Average extra rent in the worst ${100 - confidence}% of paths.`,
+  tailCount: "Results beyond the VaR level",
+  runSummary: (paths: string, seed: string, years: number) => `${paths} paths, seed ${seed}, ${years} years.`,
+  fanChart: { title: "KIBOR by year: 5th, 50th and 95th percentiles", x: "Year", y: "KIBOR (%)", p5: "5th percentile", p50: "Median", p95: "95th percentile" },
+  histogramChart: { title: "Total rent over the term", x: "Total rent", y: "Number of paths", base: "Base case" },
+  report: {
+    title: "Floating Rent Risk Report",
+    kiborTable: { title: "KIBOR percentiles by year (% a year)", year: "Year", p5: "5th percentile", p50: "Median", p95: "95th percentile" },
+    histogramTable: { title: "Total rent: histogram", from: "From", to: "To", count: "Paths" },
+    fanNote: "KIBOR in % a year. The scale starts at 0%; a rate below 0% is drawn at 0%.",
+    histogramNote: "Share of paths (%) in each range of total rent (pairs of the saved histogram bars).",
+    start: "Year 1",
+    end: (years: string) => `Year ${years}`,
+  },
+} as const;
+
+/**
+ * QUANT-NAV: the Risk Lab as its own item in the top navigation (/risk-lab), and its page heading.
+ * The description is the same sentence the page had under /calculators/risk-lab.
+ */
+export const RISK_LAB_PAGE = {
+  nav: "Risk Lab",
+  path: "/risk-lab",
+  oldPath: "/calculators/risk-lab",
+  back: "← Home",
+  eyebrow: "NOORFINANCE RISK LAB",
+  title: "Risk Lab",
+  // QUANT-1F: the description now covers all three tabs (it named only the Sukuk tab before).
+  description:
+    "Simulate how rates and property values could move, and what that means for a Sukuk's value, floating rent and your home ownership share, with Value at Risk and expected shortfall.",
+} as const;
+
+/**
+ * QUANT-1D: the rate model choice (Vasicek or CIR) on both Risk Lab tabs, the CIR wording, the
+ * Vasicek versus CIR comparison (screen only) and the CIR rows of the reports.
+ */
+export const RISK_LAB_MODELS = {
+  label: "Rate model",
+  vasicek: "Vasicek",
+  cir: "CIR",
+  names: { vasicek: "Vasicek", cir: "CIR" } as Readonly<Record<string, string>>,
+  cirLine: "The CIR model keeps rates from going below zero in this simulation.",
+  cirVolatility: "CIR volatility (sigma, %)",
+  cirVolatilityHelp: "In CIR, rate moves grow with the square root of the rate: sigma x square root of the rate, a year.",
+  vasicekForComparison: "Used for the Vasicek side of the comparison.",
+  feller:
+    "With these inputs 2ab is below sigma squared (the Feller condition fails), so the CIR rate can reach 0% in this simulation. It still runs.",
+  fellerHolds: "Holds (2ab is at least sigma squared)",
+  fellerFails: "Fails: the rate can reach 0%",
+  sukukIntro:
+    "Simulate how the value of a fixed-rental Sukuk could change over a horizon if rates move as in the CIR short-rate model (monthly steps). The value at the horizon includes rentals received by then.",
+  sukukSubtitle:
+    "CIR short-rate model, simulated with a fixed seed and monthly steps. The value at the horizon includes rentals received by then (not reinvested). Base value uses the model's rate curve, so it can differ slightly from the Bond & Sukuk page unless volatility is 0.",
+  runModel: (name: string) => `Rate model: ${name}.`,
+  report: {
+    model: "Rate model",
+    feller: "Feller condition (2ab at least sigma squared)",
+    modelNote: "Model note",
+  },
+  compare: {
+    heading: "Vasicek and CIR compared",
+    note: "The same inputs and seed, run with each model. Vasicek uses the rate volatility above; CIR uses the CIR volatility. Shown on screen only, not saved or exported.",
+    measure: "Measure",
+    vasicek: "Vasicek",
+    cir: "CIR",
+    unavailable: "The Vasicek run for the comparison could not be shown with these inputs.",
+    chartTitle: (what: string) => `${what}: Vasicek and CIR, 5th, 50th and 95th percentiles`,
+    sukukRate: "Short rate",
+    kibor: "KIBOR",
+    rateAtEnd: (what: string, where: string, p: string) => `${what} at ${where}, ${p}`,
+  },
+} as const;
+
+/**
+ * QUANT-1E: the Asset value tab of the Risk Lab: the Asset value simulation (geometric Brownian
+ * motion on a property's market value and the customer's ownership share; saved as "Asset Value
+ * Simulation") and the Black-Scholes reference pricing (screen only, never saved or exported).
+ */
+export const RISK_LAB_ASSET = {
+  tab: "Asset value",
+  dealType: "Asset Value Simulation",
+  heading: "Asset value simulation",
+  intro:
+    "Simulate how a property's market value could move over a horizon with geometric Brownian motion, and what that means for the value of your ownership share in Diminishing Musharakah home finance.",
+  assumption: "Simulated property values are an assumption, not a forecast.",
+  shareNote: "Your share's value is your ownership share times the simulated market value. It does not change the buyout price agreed in your contract.",
+  fields: {
+    propertyValue: "Property market value today",
+    ownershipPercent: "Your ownership share (%)",
+    drift: "Expected growth (drift, mu, % a year)",
+    volatility: "Volatility (sigma, % a year)",
+    horizonYears: "Horizon (years)",
+    confidence: "Confidence level",
+    paths: "Paths",
+    seed: "Seed",
+    antithetic: "Antithetic draws",
+  },
+  antitheticHelp: "Pairs each random draw with its opposite, which usually makes the mean steadier.",
+  run: "Run simulation",
+  todayHeading: "Today",
+  simulatedHeading: "At the horizon",
+  cards: {
+    propertyToday: "Property market value today",
+    shareToday: "Your share's value today",
+    meanValue: "Mean property value",
+    p5Value: "Property value, 5th percentile (P5)",
+    p50Value: "Property value, median (P50)",
+    p95Value: "Property value, 95th percentile (P95)",
+    meanShare: "Mean value of your share",
+    p5Share: "Your share, 5th percentile (P5)",
+    p50Share: "Your share, median (P50)",
+    p95Share: "Your share, 95th percentile (P95)",
+    valueAtRisk: (confidence: number) => `Value at Risk of your share (${confidence}%)`,
+    expectedShortfall: (confidence: number) => `Expected shortfall of your share (${confidence}%)`,
+  },
+  noLoss: (confidence: number) => `No loss at ${confidence}%`,
+  noLossUnknown: "No loss at this level",
+  valueAtRisk: "Value at Risk of your share",
+  expectedShortfall: "Expected shortfall of your share",
+  lossNote: (confidence: number) => `Loss in your share's value from today, exceeded in only ${100 - confidence}% of paths.`,
+  shortfallNote: (confidence: number) => `Average loss in your share's value in the worst ${100 - confidence}% of paths.`,
+  tailCount: "Results beyond the VaR level",
+  runSummary: (paths: string, seed: string, horizon: string, antithetic: boolean) =>
+    `${paths} paths, seed ${seed}, horizon ${horizon} years${antithetic ? ", antithetic draws" : ""}.`,
+  fanChart: { title: "Property value: 5th, 50th and 95th percentiles", x: "Years from today", y: "Property value", p5: "5th percentile", p50: "Median", p95: "95th percentile" },
+  histogramChart: { title: "Property value at the horizon", x: "Property value at the horizon", y: "Number of paths", base: "Value today" },
+  report: {
+    title: "Asset Value Simulation Report",
+    subtitle:
+      "Geometric Brownian motion, sampled exactly with a fixed seed: value at the horizon = value today x exp((mu - sigma squared / 2) x T + sigma x square root of T x Z). Value at Risk and expected shortfall are of your share's value, measured from today.",
+    yes: "Yes",
+    no: "No",
+    bandsTable: { title: "Property value percentiles", years: "Years from today", p5: "5th percentile", p50: "Median", p95: "95th percentile" },
+    histogramTable: { title: "Property value at the horizon: histogram", from: "From", to: "To", count: "Paths" },
+    fanNote: "Property value in money. The scale starts at 0.",
+    histogramNote: "Share of paths (%) in each range of property value at the horizon (pairs of the saved histogram bars).",
+    start: "Today",
+    end: (years: string) => `Year ${years}`,
+  },
+  blackScholes: {
+    heading: "Black-Scholes reference pricing",
+    note:
+      "Reference tool only. Black-Scholes prices conventional options, which are not Islamic instruments and which many scholars do not permit. It is shown to explain market reference prices and the maths of risk, not as a product or a recommendation.",
+    intro: "European call and put prices from the Black-Scholes formula, with a Monte Carlo price from the same model as the number of draws grows. Shown on screen only, not saved or exported.",
+    fields: {
+      spot: "Spot price",
+      strike: "Strike price",
+      rate: "Rate (% a year)",
+      dividend: "Dividend yield (% a year)",
+      volatility: "Volatility (sigma, % a year)",
+      maturity: "Maturity (years)",
+      seed: "Seed",
+    },
+    run: "Run pricing",
+    cards: {
+      call: "Call price",
+      put: "Put price",
+      callMinusPut: "Call minus put",
+      forwardGap: "Spot x e^(-qT) minus strike x e^(-rT)",
+      parity: "Put-call parity",
+      monteCarloCall: (draws: string) => `Call price, Monte Carlo (${draws} draws)`,
+      monteCarloPut: (draws: string) => `Put price, Monte Carlo (${draws} draws)`,
+    },
+    parityHolds: "Holds",
+    parityFails: "Does not hold",
+    parityNote: "Call minus put equals spot x e^(-qT) minus strike x e^(-rT).",
+    edges: {
+      strikeZero: "Strike 0: the call is worth the spot price discounted at the dividend yield, and the put is worth 0.",
+      maturityZero: "Maturity 0: the prices are the values if exercised today.",
+      volatilityZero: "Volatility 0: the price is the discounted gain on the certain forward price.",
+    } as Readonly<Record<string, string>>,
+    runSummary: (draws: string, seed: string) => `${draws} draws, seed ${seed}.`,
+    convergence: {
+      heading: "Monte Carlo against the exact price",
+      note: "One stream of draws with the seed below; each point uses the first n draws. The band is the Monte Carlo price plus or minus 1.96 standard errors.",
+      chartTitle: "Call price: Monte Carlo against the exact price",
+      x: "Number of draws",
+      y: "Call price",
+      monteCarlo: "Monte Carlo",
+      exact: "Exact (Black-Scholes)",
+      band: "95% band",
+      draws: "Draws",
+      mcCall: "Monte Carlo call",
+      exactCall: "Exact call",
+      difference: "Difference",
+      error: "Standard error",
+      unavailable: "The Monte Carlo check cannot be shown with these inputs, because its numbers are too large.",
+    },
+  },
+} as const;

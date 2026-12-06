@@ -3804,3 +3804,331 @@ a {
 .mortgage-report-note {
   margin: 12px 0 0;
 }
+
+/* QUANT-1A: the Risk Lab page and its Sukuk rate risk tab (screen only). */
+.risk-lab {
+  display: grid;
+  gap: 16px;
+}
+
+.risk-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.risk-tabs button {
+  min-height: 38px;
+  padding: 7px 15px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+}
+
+.risk-tabs button.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.risk-tab {
+  display: grid;
+  gap: 14px;
+}
+
+.risk-intro,
+.risk-summary,
+.risk-stale,
+.risk-advice,
+.risk-free-note {
+  margin: 0;
+  color: var(--site-muted);
+  line-height: 1.6;
+}
+
+.risk-stale {
+  font-weight: 700;
+}
+
+.risk-inputs {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.risk-input-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.risk-help {
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--site-muted);
+}
+
+.risk-advanced summary {
+  cursor: pointer;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.risk-run {
+  justify-self: start;
+  min-height: 42px;
+  padding: 9px 22px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: var(--site-green);
+  color: var(--site-paper);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.risk-run:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.risk-run:focus-visible {
+  outline: 2px solid var(--site-green);
+  outline-offset: 2px;
+}
+
+.risk-running {
+  margin: 0;
+  font-weight: 700;
+}
+
+.risk-validation-list {
+  margin: 0;
+  padding-left: 34px;
+  display: grid;
+  gap: 4px;
+}
+
+.risk-results {
+  display: grid;
+  gap: 14px;
+}
+
+.risk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.risk-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.risk-card span {
+  font-size: 0.8rem;
+  color: var(--site-muted);
+}
+
+.risk-card strong {
+  font-size: 1.25rem;
+}
+
+.risk-card small {
+  font-size: 0.75rem;
+  color: var(--site-muted);
+}
+
+.risk-card-loss strong {
+  color: var(--site-danger, #b42318);
+}
+
+.risk-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+.risk-chart {
+  padding: 8px;
+  min-width: 0;
+}
+
+/* QUANT-1B: Risk Lab save, share and export (after a Run), and the base value note. */
+.risk-save {
+  display: grid;
+  gap: 10px;
+}
+
+.risk-save-note {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.86rem;
+}
+
+.risk-save-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.risk-save-actions:disabled {
+  opacity: 0.6;
+}
+
+/* QUANT-1C: Floating rent risk tab (assumption line, base case and simulated headings). */
+.risk-assumption,
+.risk-base-case {
+  margin: 0;
+  color: var(--site-muted);
+  line-height: 1.6;
+}
+
+.risk-assumption {
+  font-weight: 700;
+}
+
+.risk-heading {
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+}
+
+.risk-lab [role="tabpanel"][hidden] {
+  display: none;
+}
+
+/* QUANT-1D: the rate model choice, the Feller note and the Vasicek versus CIR comparison. */
+.risk-model {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.risk-model-choice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.risk-model-label {
+  margin-right: 6px;
+  font-weight: 700;
+}
+
+.risk-model-option {
+  min-height: 34px;
+  padding: 5px 14px;
+  border: 1px solid var(--site-green);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--site-green);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.risk-model-option.is-on {
+  background: var(--site-green);
+  color: var(--site-paper);
+}
+
+.risk-model-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.risk-cir-volatility {
+  display: grid;
+  gap: 4px;
+  max-width: 320px;
+}
+
+.risk-feller-note,
+.risk-compare-note {
+  margin: 0;
+  color: var(--site-muted);
+  line-height: 1.6;
+}
+
+.risk-compare {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.risk-compare-table-wrap {
+  overflow-x: auto;
+}
+
+.risk-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.risk-compare-table th,
+.risk-compare-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--site-line);
+  text-align: right;
+}
+
+.risk-compare-table th[scope="row"],
+.risk-compare-table thead th:first-child {
+  text-align: left;
+}
+
+/* QUANT-1E: the Asset value tab (the simulation, the antithetic option, the Black-Scholes note and the convergence check). */
+.risk-asset-section + .risk-asset-section {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--site-line);
+}
+
+.risk-checkbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.risk-checkbox input[type="checkbox"] {
+  width: auto;
+}
+
+.risk-checkbox .risk-help {
+  flex-basis: 100%;
+}
+
+.risk-bs-note {
+  margin: 0.5rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid #b07d20;
+  background: rgba(176, 125, 32, 0.08);
+  font-size: 0.9rem;
+}
+
+.risk-convergence {
+  margin-top: 1.5rem;
+}
+
+.risk-convergence-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* QUANT-1F: narrow screens. Chart columns never ask for more width than the screen has (a 320px
+   minimum overflowed small phones), and the convergence table scrolls inside its own box. */
+.risk-charts {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+
+.risk-convergence .table-wrap {
+  overflow-x: auto;
+}

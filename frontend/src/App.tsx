@@ -13,6 +13,7 @@ import MudarabaCalculator from "./calculators/MudarabaCalculator";
 import TakafulCalculator from "./calculators/TakafulCalculator";
 import IslamicMortgageCalculator from "./calculators/IslamicMortgageCalculator";
 import CalculatorLayout from "./components/CalculatorLayout";
+import RiskLabLayout from "./components/RiskLabLayout";
 import Footer from "./components/Footer";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -50,6 +51,8 @@ const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 // Phase 130: customer billing pages. Loaded only if their routes exist (flag on).
 const Billing = lazy(() => import("./pages/Billing"));
 const BillingThanks = lazy(() => import("./pages/BillingThanks"));
+// QUANT-1A: the Risk Lab (simulations run in the browser), loaded only when opened.
+const RiskLab = lazy(() => import("./calculators/RiskLab"));
 
 export default function App() {
   // Read on every render so tests can switch it; in a build it is a fixed value.
@@ -171,6 +174,18 @@ export default function App() {
                   </PlanGate>
                 }
               />
+              {/* QUANT-NAV: the Risk Lab is its own section (top navigation). The old address redirects. */}
+              <Route
+                path="/risk-lab"
+                element={
+                  <PlanGate>
+                    <RiskLabLayout>
+                      <RiskLab />
+                    </RiskLabLayout>
+                  </PlanGate>
+                }
+              />
+              <Route path="/calculators/risk-lab" element={<Navigate to="/risk-lab" replace />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />

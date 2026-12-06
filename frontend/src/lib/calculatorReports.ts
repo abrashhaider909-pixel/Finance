@@ -25,6 +25,12 @@ import {
   mortgageScheduleTitle,
   mortgageTotalProfit,
 } from "./glossary";
+// QUANT-1B: the Sukuk rate risk report (Risk Lab).
+import { sukukRateRiskReport } from "./quant/sukukRiskReport";
+import { floatingRentRiskReport } from "./quant/floatingRentReport";
+import { withRateModel } from "./quant/rateModelReport";
+// QUANT-1E: the Asset value simulation report (Risk Lab, Asset value tab).
+import { assetValueReport } from "./quant/assetValueReport";
 
 /**
  * PDF report data for the Islamic-finance calculators.
@@ -731,6 +737,13 @@ const BUILDERS: Record<string, ReportBuilder> = {
   Murabaha: murabahaReport,
   Ijara: ijaraReport,
   "Islamic Mortgage": islamicMortgageReport,
+  // QUANT-1B
+  // QUANT-1D: the same builder; a CIR deal also gets its model rows (Vasicek deals unchanged).
+  "Sukuk Rate Risk": withRateModel(sukukRateRiskReport, "sukuk"),
+  // QUANT-1C
+  "Floating Rent Risk": withRateModel(floatingRentRiskReport, "floating"),
+  // QUANT-1E
+  "Asset Value Simulation": assetValueReport,
 };
 
 /** True when a saved Vault deal of this calculator type has a shared report builder. */
