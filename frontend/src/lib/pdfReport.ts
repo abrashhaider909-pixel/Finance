@@ -1,5 +1,6 @@
 import type { jsPDF } from "jspdf";
 import { trackBusy } from "./idle";
+import { reportForDownload } from "./branding";
 
 /**
  * One PDF layout and one value formatter shared by the calculators.
@@ -69,6 +70,13 @@ export type ReportAudit = {
   qrDataUrl?: string | null;
 };
 
+/** BR-1: who prepared the report (PDF branding, from this browser only). */
+export type ReportBrand = {
+  name: string;
+  line?: string;
+  logo?: { dataUrl: string; format: "PNG" | "JPEG"; width: number; height: number } | null;
+};
+
 export type ReportData = {
   title: string;
   subtitle?: string;
@@ -83,6 +91,12 @@ export type ReportData = {
   audit?: ReportAudit | null;
   disclaimer?: string;
   fileName?: string;
+  /** BR-1: "Prepared by" (and logo) in the header of every page. Optional; without it the PDF is exactly as before. */
+  brand?: ReportBrand;
+  /** BR-1: a cover page first. Optional; without it the PDF is exactly as before. */
+  cover?: boolean;
+  /** BR-1: an "Assumptions and notes" page at the end. Optional; without it the PDF is exactly as before. */
+  assumptions?: string[];
 };
 
 export const DEFAULT_DISCLAIMER =
@@ -207,6 +221,140 @@ function lastTableY(pdf: jsPDF, fallback: number): number {
   return typeof finalY === "number" ? finalY : fallback;
 }
 
+// ---------------------------------------------------------------------------
+// BR-1: PDF branding. These helpers are only called when the report has `brand`, `cover` or
+// `assumptions`; a report without them never reaches any of this code.
+// ---------------------------------------------------------------------------
+
+/** One name for the logo image, so the file holds it once however many pages show it. */
+const BRAND_LOGO_ALIAS = "noorfinance-brand-logo";
+
+/** Draw the logo inside a box, keeping its shape. Returns the size drawn, or null if it could not be drawn. */
+function drawBrandLogo(pdf: jsPDF, brand: ReportBrand, x: number, y: number, maxW: number, maxH: number): { w: number; h: number } | null {
+  const logo = brand.logo;
+  if (!logo || !(logo.width > 0) || !(logo.height > 0)) return null;
+  const scale = Math.min(maxW / logo.width, maxH / logo.height);
+  const w = logo.width * scale;
+  const h = logo.height * scale;
+  try {
+    pdf.addImage(logo.dataUrl, logo.format, x, y, w, h, BRAND_LOGO_ALIAS);
+    return { w, h };
+  } catch {
+    return null;
+  }
+}
+
+/** The text cut to fit one line of the given width (with "..." when cut). */
+function fitOneLine(pdf: jsPDF, text: string, width: number): string {
+  if (pdf.getTextWidth(text) <= width) return text;
+  let cut = text;
+  while (cut.length > 1 && pdf.getTextWidth(`${cut}...`) > width) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}...`;
+}
+
+/** "Prepared by {name}" (after the logo) between "NoorFinance" and the generated date. */
+function drawBrandHeader(pdf: jsPDF, brand: ReportBrand, pageWidth: number, stamp: string): void {
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(13);
+  const left = MARGIN + pdf.getTextWidth("NoorFinance") + 6;
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(8.5);
+  const right = pageWidth - MARGIN - pdf.getTextWidth(stamp) - 6;
+  let x = left;
+  const logo = drawBrandLogo(pdf, brand, x, 4.5, 24, 8);
+  if (logo) x += logo.w + 3;
+  const room = right - x;
+  if (room < 12) return;
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(8.5);
+  pdf.setTextColor(...INK);
+  pdf.text(fitOneLine(pdf, `Prepared by ${brand.name}`, room), x, 11);
+}
+
+/** The cover page (page 1): logo, title, subtitle, who prepared it, the date and the disclaimer. */
+function drawCover(pdf: jsPDF, data: ReportData, contentWidth: number, contentBottom: number, generatedAt: Date): void {
+  const brand = data.brand;
+  let y = CONTENT_TOP + 18;
+  if (brand) {
+    const logo = drawBrandLogo(pdf, brand, MARGIN, y, 40, 20);
+    if (logo) y += logo.h + 12;
+  }
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(22);
+  pdf.setTextColor(...BRAND);
+  const titleLines = pdf.splitTextToSize(data.title, contentWidth) as string[];
+  pdf.text(titleLines, MARGIN, y);
+  y += titleLines.length * 9;
+  if (data.subtitle) {
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.setTextColor(...MUTED);
+    const subLines = pdf.splitTextToSize(data.subtitle, contentWidth) as string[];
+    pdf.text(subLines, MARGIN, y);
+    y += subLines.length * 5.5;
+  }
+  y += 14;
+  if (brand) {
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(12);
+    pdf.setTextColor(...INK);
+    const byLines = pdf.splitTextToSize(`Prepared by ${brand.name}`, contentWidth) as string[];
+    pdf.text(byLines, MARGIN, y);
+    y += byLines.length * 6;
+    if (brand.line) {
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(10);
+      pdf.setTextColor(...MUTED);
+      const lineLines = pdf.splitTextToSize(brand.line, contentWidth) as string[];
+      pdf.text(lineLines, MARGIN, y);
+      y += lineLines.length * 5;
+    }
+    y += 4;
+  }
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(10);
+  pdf.setTextColor(...INK);
+  pdf.text(`Date: ${dateFormatter.format(generatedAt)}`, MARGIN, y);
+  pdf.setFont("helvetica", "italic");
+  pdf.setFontSize(9);
+  pdf.setTextColor(...MUTED);
+  const disclaimerLines = pdf.splitTextToSize(data.disclaimer ?? DEFAULT_DISCLAIMER, contentWidth) as string[];
+  pdf.text(disclaimerLines, MARGIN, contentBottom - 6 - disclaimerLines.length * 4.5);
+}
+
+/** The "Assumptions and notes" page(s), at the end. */
+function drawAssumptions(pdf: jsPDF, lines: string[], brand: ReportBrand | undefined, contentWidth: number, contentBottom: number): void {
+  let y = CONTENT_TOP;
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(12);
+  pdf.setTextColor(...BRAND);
+  pdf.text("Assumptions and notes", MARGIN, y);
+  y += 9;
+  const write = (text: string, style: "normal" | "italic", indent: number, bullet: boolean) => {
+    pdf.setFont("helvetica", style);
+    pdf.setFontSize(10);
+    pdf.setTextColor(...(style === "italic" ? MUTED : INK));
+    const wrapped = pdf.splitTextToSize(text, contentWidth - indent) as string[];
+    if (y + wrapped.length * 5 > contentBottom) {
+      pdf.addPage();
+      y = CONTENT_TOP;
+    }
+    if (bullet) pdf.text("-", MARGIN, y);
+    pdf.text(wrapped, MARGIN + indent, y);
+    y += wrapped.length * 5 + 2;
+  };
+  for (const line of lines) write(line, "normal", 5, true);
+  y += 4;
+  write(
+    brand
+      ? `These notes were added by ${brand.name}, who prepared this report. They are not checked by NoorFinance.`
+      : "These notes were added by the person who prepared this report. They are not checked by NoorFinance.",
+    "italic",
+    0,
+    false,
+  );
+}
+
 /** Build the report PDF document. Call .save() on the result, or use downloadReport. */
 export async function buildReport(data: ReportData): Promise<jsPDF> {
   const [{ jsPDF: JsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
@@ -236,6 +384,13 @@ export async function buildReport(data: ReportData): Promise<jsPDF> {
     pdf.text(text, MARGIN, y);
     y += 3;
   };
+
+  // BR-1: optional cover page. Without `cover` nothing here runs and the PDF is exactly as before.
+  if (data.cover) {
+    drawCover(pdf, data, contentWidth, contentBottom, generatedAt);
+    pdf.addPage();
+    y = CONTENT_TOP;
+  }
 
   // Title block (first page only).
   pdf.setFont("helvetica", "bold");
@@ -457,6 +612,12 @@ export async function buildReport(data: ReportData): Promise<jsPDF> {
   }
   if (charts.length && allTables.length) drawChartsAfter(allTables.length - 1);
 
+  // BR-1: optional assumptions page at the end. Without `assumptions` nothing here runs.
+  if (data.assumptions && data.assumptions.length) {
+    pdf.addPage();
+    drawAssumptions(pdf, data.assumptions, data.brand, contentWidth, contentBottom);
+  }
+
   // Header and footer on every page, now that the page count is known.
   const disclaimer = data.disclaimer ?? DEFAULT_DISCLAIMER;
   const pageCount = pdf.getNumberOfPages();
@@ -475,6 +636,8 @@ export async function buildReport(data: ReportData): Promise<jsPDF> {
     pdf.setDrawColor(...BRAND);
     pdf.setLineWidth(0.5);
     pdf.line(MARGIN, HEADER_H - 4, pageWidth - MARGIN, HEADER_H - 4);
+    // BR-1: "Prepared by" in the header. Without `brand` nothing here runs.
+    if (data.brand) drawBrandHeader(pdf, data.brand, pageWidth, stamp);
 
     const footerTop = pageHeight - FOOTER_H + 4;
     pdf.setDrawColor(...RULE);
@@ -507,7 +670,7 @@ export function downloadReport(data: ReportData): Promise<void> {
 }
 
 async function saveReport(data: ReportData): Promise<void> {
-  const pdf = await buildReport(data);
+  const pdf = await buildReport(reportForDownload(data));
   const name = data.fileName ?? `noorfinance-${slug(data.title) || "report"}`;
   pdf.save(name.endsWith(".pdf") ? name : `${name}.pdf`);
 }

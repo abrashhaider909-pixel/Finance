@@ -53,6 +53,7 @@ const Billing = lazy(() => import("./pages/Billing"));
 const BillingThanks = lazy(() => import("./pages/BillingThanks"));
 // QUANT-1A: the Risk Lab (simulations run in the browser), loaded only when opened.
 const RiskLab = lazy(() => import("./calculators/RiskLab"));
+const BrandingSettings = lazy(() => import("./pages/BrandingSettings"));
 
 export default function App() {
   // Read on every render so tests can switch it; in a build it is a fixed value.
@@ -195,6 +196,7 @@ export default function App() {
               <Route path="/account" element={<ProtectedRoute><RequireAal2><Account /></RequireAal2></ProtectedRoute>} />
               <Route path="/account/security" element={<ProtectedRoute><RequireAal2><AccountSecurity /></RequireAal2></ProtectedRoute>} />
               <Route path="/account/security/enroll" element={<ProtectedRoute><RequireAal2><MfaEnroll /></RequireAal2></ProtectedRoute>} />
+              <Route path="/account/branding" element={<BrandingSettings />} />
               <Route
                 path="/dashboard"
                 element={

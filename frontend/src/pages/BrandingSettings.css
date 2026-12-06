@@ -1,0 +1,91 @@
+/* BR-1: PDF branding page. Its own classes only (branding-*). */
+
+.branding-page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+}
+
+.branding-intro,
+.branding-note {
+  color: var(--site-muted, #66766d);
+  font-size: 0.92rem;
+}
+
+.branding-form {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.branding-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--site-ink, #20372e);
+}
+
+.branding-form input[type="text"],
+.branding-form textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: 8px 10px;
+  border: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.branding-form .branding-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.branding-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.branding-logo img {
+  max-width: 160px;
+  max-height: 64px;
+  border: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  border-radius: 6px;
+  background: #fff;
+}
+
+.branding-errors {
+  margin: 0;
+  padding-left: 20px;
+  color: #b42318;
+}
+
+.branding-message {
+  margin: 0;
+  color: var(--site-green, #1a3d2e);
+  font-weight: 600;
+}
+
+.branding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.branding-actions button,
+.branding-logo button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--site-green, #1a3d2e);
+  background: #fff;
+  color: var(--site-green, #1a3d2e);
+  cursor: pointer;
+  font: inherit;
+}
+
+.branding-actions .branding-save {
+  background: var(--site-green, #1a3d2e);
+  color: #fff;
+}
