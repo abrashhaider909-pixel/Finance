@@ -54,6 +54,8 @@ const BillingThanks = lazy(() => import("./pages/BillingThanks"));
 // QUANT-1A: the Risk Lab (simulations run in the browser), loaded only when opened.
 const RiskLab = lazy(() => import("./calculators/RiskLab"));
 const BrandingSettings = lazy(() => import("./pages/BrandingSettings"));
+const FaraidCalculator = lazy(() => import("./calculators/FaraidCalculator"));
+const GivingCalculator = lazy(() => import("./calculators/GivingCalculator"));
 
 export default function App() {
   // Read on every render so tests can switch it; in a build it is a fixed value.
@@ -186,6 +188,8 @@ export default function App() {
                   </PlanGate>
                 }
               />
+              <Route path="/calculators/faraid" element={<FaraidCalculator />} />
+              <Route path="/calculators/fitrana-sadaqah" element={<GivingCalculator />} />
               <Route path="/calculators/risk-lab" element={<Navigate to="/risk-lab" replace />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />

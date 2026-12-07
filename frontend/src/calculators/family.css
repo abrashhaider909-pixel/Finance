@@ -1,0 +1,136 @@
+/* FD-1: Faraid and Fitrana and Sadaqah pages. Their own classes only (family-*). */
+
+.family-tool .family-note,
+.family-tool .family-advice {
+  margin: 8px 0;
+  color: var(--site-muted, #66766d);
+  font-size: 0.9rem;
+}
+
+.family-tool .family-advice {
+  font-style: italic;
+}
+
+.family-tool .family-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.family-questions {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 16px;
+}
+
+.family-questions h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.family-question {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  border-radius: 8px;
+}
+
+.family-question legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.family-question .family-check {
+  display: inline-flex;
+  margin-right: 16px;
+}
+
+.family-message {
+  margin: 12px 0;
+  font-weight: 600;
+  color: var(--site-ink, #20372e);
+}
+
+.family-refused {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #e0b4b0;
+  border-radius: 8px;
+  background: #fff6f5;
+  color: #8a2a20;
+}
+
+.family-refused p {
+  margin: 6px 0 0;
+}
+
+.family-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.family-table th,
+.family-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  text-align: left;
+  vertical-align: top;
+}
+
+.family-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.family-tabs button {
+  padding: 8px 14px;
+  border: 1px solid var(--site-green, #1a3d2e);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--site-green, #1a3d2e);
+  cursor: pointer;
+  font: inherit;
+}
+
+.family-tabs button.is-on {
+  background: var(--site-green, #1a3d2e);
+  color: #fff;
+}
+
+.family-foods {
+  display: grid;
+  gap: 10px;
+}
+
+.family-gifts {
+  margin: 12px 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.family-gifts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+}
+
+.family-section {
+  margin-top: 28px;
+}
+
+.family-section .calculator-grid h3 {
+  margin: 6px 0;
+  font-size: 1.2rem;
+}
+
+@media (max-width: 480px) {
+  .family-table {
+    font-size: 0.8rem;
+  }
+}
