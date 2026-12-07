@@ -57,6 +57,7 @@ const BrandingSettings = lazy(() => import("./pages/BrandingSettings"));
 const FaraidCalculator = lazy(() => import("./calculators/FaraidCalculator"));
 const GivingCalculator = lazy(() => import("./calculators/GivingCalculator"));
 const ClientsPage = lazy(() => import("./pages/ClientsPage"));
+const HomeCompareCalculator = lazy(() => import("./calculators/HomeCompareCalculator"));
 
 export default function App() {
   // Read on every render so tests can switch it; in a build it is a fixed value.
@@ -191,6 +192,7 @@ export default function App() {
               />
               <Route path="/calculators/faraid" element={<FaraidCalculator />} />
               <Route path="/calculators/fitrana-sadaqah" element={<GivingCalculator />} />
+              <Route path="/calculators/home-finance-compare" element={<HomeCompareCalculator />} />
               <Route path="/calculators/risk-lab" element={<Navigate to="/risk-lab" replace />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />

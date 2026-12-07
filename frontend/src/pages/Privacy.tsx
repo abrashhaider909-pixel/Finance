@@ -31,6 +31,7 @@ export default function Privacy() {
           <li><strong>Two-step sign-in</strong>, if you turn it on: the link to your authenticator app, kept by our login provider.</li>
           <li><strong>Your plan:</strong> which plan you have, its status and its dates. When payments are switched on, this also includes the payment provider's customer and subscription reference numbers (not your card details).</li>
           <li><strong>Deals you save to your Vault:</strong> the calculator type, a title, the numbers you entered, the results and any tags.</li>
+          <li><strong>Client names you add:</strong> if you use the Clients page, the client names you type are saved as tags on your deals, so anyone who can see a deal (for example in your organization) can see its client name; please type names only, never ID numbers or other private details.</li>
           <li><strong>Share links you create:</strong> a copy of the shared deal, when the link was made, when it expires or was cancelled, and how many times it was opened. We do not record who opened it.</li>
           <li><strong>Organizations:</strong> the organization name, who is a member and their role, and the email addresses of people invited.</li>
           <li><strong>API keys:</strong> the key's name, its first few characters, its dates and when it was last used. Not the full key.</li>
@@ -79,6 +80,7 @@ export default function Privacy() {
             optional. If you write to us there, WhatsApp handles your messages and we see your phone number, your
             WhatsApp name and what you write.
           </li>
+          <li><strong>WhatsApp (Meta)</strong> also handles any message you choose to send with "Send a share link by WhatsApp"; NoorFinance only opens WhatsApp with the message typed.</li>
           <li>
             Some older purchases from an earlier payment system have a record (the buyer's email and a licence key)
             that we keep, read-only, for history. That system sent its licence emails through <strong>Resend</strong>.
