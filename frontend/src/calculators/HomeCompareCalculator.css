@@ -1,0 +1,58 @@
+/* GROUP-3 Stage 1: the home finance comparison page and its Calculators block. Own classes only (home-compare-*, compare-section). */
+
+.home-compare-note,
+.home-compare-advice {
+  margin: 8px 0;
+  color: var(--site-muted, #66766d);
+  font-size: 0.9rem;
+}
+
+.home-compare-advice {
+  font-style: italic;
+}
+
+.home-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.home-compare-table th,
+.home-compare-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  text-align: left;
+}
+
+.home-compare-table td {
+  text-align: right;
+}
+
+.home-compare-difference {
+  margin: 12px 0;
+  font-weight: 600;
+  color: var(--site-ink, #20372e);
+}
+
+.home-compare .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.compare-section {
+  margin-top: 28px;
+}
+
+.compare-section .calculator-grid h3 {
+  margin: 6px 0;
+  font-size: 1.2rem;
+}
+
+@media (max-width: 480px) {
+  .home-compare-table {
+    font-size: 0.8rem;
+  }
+}

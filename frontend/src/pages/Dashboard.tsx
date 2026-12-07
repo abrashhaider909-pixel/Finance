@@ -11,6 +11,8 @@ import RequireAal2 from "../components/RequireAal2";
 import OrganizationsCard from "../components/OrganizationsCard";
 import BrandingCard from "../components/BrandingCard";
 import RateAlertsCard from "../components/RateAlertsCard";
+import ClientsCard from "../components/ClientsCard";
+import WhatsAppShareCard from "../components/WhatsAppShareCard";
 import { ACCOUNT_PATH } from "../lib/deleteAccount";
 import { MFA_SECURITY_PATH } from "../lib/mfa";
 
@@ -193,6 +195,8 @@ export default function Dashboard() {
         <Link to={ACCOUNT_PATH}>Account deletion</Link>
       </section>
       <BrandingCard />
+      <ClientsCard />
+      <WhatsAppShareCard />
       <OrganizationsCard />
       <section className="subscription-summary" aria-label="Subscription summary">
         <div>

@@ -34,6 +34,8 @@ import { assetValueReport } from "./quant/assetValueReport";
 // FD-1: Faraid, Fitrana and the Sadaqah month summary.
 import { faraidReport } from "./faraidReport";
 import { fitranaReport, sadaqahPlanReport } from "./givingReport";
+// GROUP-3 Stage 1: the home finance comparison.
+import { homeCompareReport } from "./homeCompareReport";
 
 /**
  * PDF report data for the Islamic-finance calculators.
@@ -751,6 +753,8 @@ const BUILDERS: Record<string, ReportBuilder> = {
   Faraid: faraidReport,
   Fitrana: fitranaReport,
   "Sadaqah Plan": sadaqahPlanReport,
+  // GROUP-3
+  "Home Finance Comparison": homeCompareReport,
 };
 
 /** True when a saved Vault deal of this calculator type has a shared report builder. */

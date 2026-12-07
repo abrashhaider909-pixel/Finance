@@ -1,0 +1,114 @@
+/* CLIENTS-1: the Clients page. Its own classes only (clients-*). */
+
+.clients-page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+}
+
+.clients-note {
+  color: var(--site-muted, #66766d);
+  font-size: 0.9rem;
+}
+
+.clients-privacy {
+  padding: 10px 12px;
+  border: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  border-radius: 8px;
+  background: var(--site-paper, #f5f5e8);
+  color: var(--site-ink, #20372e);
+}
+
+.clients-ok {
+  color: var(--site-green, #1a3d2e);
+  font-weight: 600;
+}
+
+.clients-error {
+  color: #b42318;
+  font-weight: 600;
+}
+
+.clients-client {
+  margin: 20px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  border-radius: 10px;
+  background: #fff;
+}
+
+.clients-client h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.clients-count {
+  margin-left: 8px;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--site-muted, #66766d);
+}
+
+.clients-deals {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clients-deals li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+}
+
+.clients-deal-title {
+  font-weight: 600;
+}
+
+.clients-deal-type {
+  font-size: 0.8rem;
+  color: var(--site-muted, #66766d);
+}
+
+.clients-deals label,
+.clients-rename label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.clients-deals input,
+.clients-rename input {
+  padding: 6px 8px;
+  border: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  border-radius: 6px;
+  font: inherit;
+}
+
+.clients-page button {
+  padding: 6px 12px;
+  border: 1px solid var(--site-green, #1a3d2e);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--site-green, #1a3d2e);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.clients-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.clients-rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
