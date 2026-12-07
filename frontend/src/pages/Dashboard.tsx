@@ -10,6 +10,7 @@ import ChangeEmailCard from "../components/ChangeEmailCard";
 import RequireAal2 from "../components/RequireAal2";
 import OrganizationsCard from "../components/OrganizationsCard";
 import BrandingCard from "../components/BrandingCard";
+import RateAlertsCard from "../components/RateAlertsCard";
 import { ACCOUNT_PATH } from "../lib/deleteAccount";
 import { MFA_SECURITY_PATH } from "../lib/mfa";
 
@@ -129,6 +130,7 @@ export default function Dashboard() {
         <h1>Your Dashboard</h1>
         <p>Welcome, {displayName ?? "there"}</p>
       </div>
+      <RateAlertsCard deals={deals} />
       <section
         aria-label="Phase 18 workspace overview"
         style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14, marginBottom: 24 }}

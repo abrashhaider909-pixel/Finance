@@ -14,6 +14,8 @@ export type PolicyRateData = {
   percent: number | null;
   asOf: string | null;
   source: string | null;
+  /** RATES-ALERTS (optional): the value before this one, for up / down / unchanged. Leave out when unknown. */
+  previous?: { percent: number | null; asOf: string | null };
 };
 
 export type KiborMonths = 3 | 6 | 12;
@@ -24,6 +26,8 @@ export type KiborRateData = {
   offer: number | null;
   asOf: string | null;
   source: string | null;
+  /** RATES-ALERTS (optional): the values before these ones; the offer decides up / down. Leave out when unknown. */
+  previous?: { bid: number | null; offer: number | null; asOf: string | null };
 };
 
 export type PkRatesData = {

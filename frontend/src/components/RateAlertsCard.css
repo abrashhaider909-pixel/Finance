@@ -1,0 +1,68 @@
+/* RATES-ALERTS: the Dashboard "Pakistan rates: what changed" card. Its own classes only (rate-alerts-*). */
+
+.rate-alerts {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 20px;
+  padding: 16px 18px;
+  border: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  border-radius: 10px;
+  background: #fff;
+}
+
+.rate-alerts-heading {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  color: var(--site-green, #1a3d2e);
+}
+
+.rate-alerts-text,
+.rate-alerts-line {
+  margin: 0;
+  color: var(--site-ink, #20372e);
+  font-size: 0.92rem;
+}
+
+.rate-alerts-lines {
+  display: grid;
+  gap: 2px;
+}
+
+.rate-alerts-change {
+  font-weight: 600;
+}
+
+.rate-alerts-old {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #8a4b00;
+}
+
+.rate-alerts-marked {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--site-green, #1a3d2e);
+}
+
+.rate-alerts-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--site-muted, #66766d);
+}
+
+.rate-alerts-button {
+  justify-self: start;
+  padding: 6px 12px;
+  border: 1px solid var(--site-green, #1a3d2e);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--site-green, #1a3d2e);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.rate-alerts-button:focus-visible {
+  outline: 2px solid var(--site-green, #1a3d2e);
+  outline-offset: 2px;
+}
