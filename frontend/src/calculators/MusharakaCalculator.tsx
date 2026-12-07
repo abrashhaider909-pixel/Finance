@@ -338,7 +338,7 @@ export default function MusharakaCalculator() {
           </section>
 
           <p className="musharaka-note">
-            Musharaka: Joint venture, profit shared by agreement, loss by capital ratio - AAOIFI Shariah Standard
+            Musharaka is a partnership: profit is shared as agreed and any loss by each partner's share of the capital. This calculator is for education only and is not Shariah advice. Have any contract reviewed by a qualified Shariah scholar.
           </p>
           <p className="musharaka-disclaimer">
             Illustrative estimate only. Actual profit, ownership transfer, and loss allocation depend on the agreed contract.

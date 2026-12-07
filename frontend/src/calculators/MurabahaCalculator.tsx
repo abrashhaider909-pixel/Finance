@@ -251,7 +251,7 @@ export default function MurabahaCalculator() {
           </section>
 
           <p className="murabaha-note">
-            Murabaha is cost-plus sale, not interest-based loan - AAOIFI Standard
+            Murabaha is a cost-plus sale, not an interest-based loan. This calculator is for education only and is not Shariah advice. Have any contract reviewed by a qualified Shariah scholar.
           </p>
         </>
       )}

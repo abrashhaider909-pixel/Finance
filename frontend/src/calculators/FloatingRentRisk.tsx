@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Plot from "react-plotly.js";
 import SaveCalculationButton from "../components/SaveCalculationButton";
+import PkRatesCard from "../components/PkRatesCard";
 import ActionBar from "../features/phase18/components/ActionBar";
 import { useVault } from "../features/phase18/hooks/useVault";
 import { useCalculatorAccess } from "../hooks/useCalculatorAccess";
@@ -254,6 +255,7 @@ export default function FloatingRentRisk() {
           </label>
           {field("income", F.fields.income, { min: "0.01", step: "0.01" })}
         </div>
+        <PkRatesCard onUse={(value) => update("startingKibor", value)} disabled={locked} place="riskLab" />
         <details className="risk-advanced">
           <summary>{S.advanced}</summary>
           <div className="risk-input-grid">

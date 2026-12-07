@@ -31,6 +31,9 @@ import { floatingRentRiskReport } from "./quant/floatingRentReport";
 import { withRateModel } from "./quant/rateModelReport";
 // QUANT-1E: the Asset value simulation report (Risk Lab, Asset value tab).
 import { assetValueReport } from "./quant/assetValueReport";
+// FD-1: Faraid, Fitrana and the Sadaqah month summary.
+import { faraidReport } from "./faraidReport";
+import { fitranaReport, sadaqahPlanReport } from "./givingReport";
 
 /**
  * PDF report data for the Islamic-finance calculators.
@@ -744,6 +747,10 @@ const BUILDERS: Record<string, ReportBuilder> = {
   "Floating Rent Risk": withRateModel(floatingRentRiskReport, "floating"),
   // QUANT-1E
   "Asset Value Simulation": assetValueReport,
+  // FD-1
+  Faraid: faraidReport,
+  Fitrana: fitranaReport,
+  "Sadaqah Plan": sadaqahPlanReport,
 };
 
 /** True when a saved Vault deal of this calculator type has a shared report builder. */

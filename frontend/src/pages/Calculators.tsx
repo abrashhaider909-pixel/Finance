@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import Paywall from "../components/Paywall";
+import FamilyToolsSection from "../components/FamilyToolsSection";
 import { useCalculatorAccess, type RequiredLevel } from "../hooks/useCalculatorAccess";
 
 type Category = "Debt" | "Equity" | "Social";
@@ -162,6 +163,7 @@ export default function Calculators() {
       <p className="marketplace-count" aria-live="polite">
         Showing {filteredCalculators.length} of {calculators.length} calculators
       </p>
+      <FamilyToolsSection filter={filter} search={search} />
       {paywallTier ? <Paywall tier={paywallTier} onClose={() => setPaywallTier(null)} /> : null}
     </div>
   );

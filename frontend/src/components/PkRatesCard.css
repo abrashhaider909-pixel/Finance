@@ -1,0 +1,97 @@
+/* PK-1: "Pakistan rates (for reference)" card. Its own classes only (pk-rates-*). */
+
+.pk-rates {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  border-radius: 10px;
+  background: #fff;
+}
+
+.pk-rates-heading {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--site-green, #1a3d2e);
+}
+
+.pk-rates-intro,
+.pk-rates-hint,
+.pk-rates-advice {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--site-muted, #66766d);
+}
+
+.pk-rates-advice {
+  font-style: italic;
+}
+
+.pk-rates-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.pk-rates-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--site-line, rgba(26, 61, 46, 0.16));
+  border-radius: 8px;
+}
+
+.pk-rates-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--site-ink, #20372e);
+}
+
+.pk-rates-value {
+  font-size: 1.05rem;
+  color: var(--site-ink, #20372e);
+}
+
+.pk-rates-bid,
+.pk-rates-meta {
+  font-size: 0.78rem;
+  color: var(--site-muted, #66766d);
+  overflow-wrap: anywhere;
+}
+
+.pk-rates-warning {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #8a4b00;
+}
+
+.pk-rates-use {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 5px 10px;
+  border: 1px solid var(--site-green, #1a3d2e);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--site-green, #1a3d2e);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.pk-rates-use:hover:not(:disabled) {
+  background: var(--site-paper, #f5f5e8);
+}
+
+.pk-rates-use:focus-visible {
+  outline: 2px solid var(--site-green, #1a3d2e);
+  outline-offset: 2px;
+}
+
+.pk-rates-use:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

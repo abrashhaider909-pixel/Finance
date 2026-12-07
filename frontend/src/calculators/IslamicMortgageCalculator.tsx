@@ -14,6 +14,7 @@ import MortgagePayoff from "../components/MortgagePayoff";
 import MortgageExtra, { type ExtraSummary } from "../components/MortgageExtra";
 import MortgageCosts from "../components/MortgageCosts";
 import MortgageReportActions from "../components/MortgageReportActions";
+import PkRatesCard from "../components/PkRatesCard";
 import {
   HOME_FINANCE_SCREEN,
   ISLAMIC_MORTGAGE,
@@ -631,6 +632,7 @@ export default function IslamicMortgageCalculator() {
             ) : null}
           </div>
         ) : null}
+        {floating ? <PkRatesCard onUse={setStartingKibor} disabled={freeLimitReached} place="mortgage" /> : null}
         <div className="mortgage-payoff-toggle">
           <button
             type="button"
