@@ -97,6 +97,8 @@ export type ReportData = {
   cover?: boolean;
   /** BR-1: an "Assumptions and notes" page at the end. Optional; without it the PDF is exactly as before. */
   assumptions?: string[];
+  /** CLIENTS-1: "Prepared for {client}" (set only by the Clients page). Optional; without it the PDF is exactly as before. */
+  preparedFor?: string;
 };
 
 export const DEFAULT_DISCLAIMER =
@@ -311,6 +313,15 @@ function drawCover(pdf: jsPDF, data: ReportData, contentWidth: number, contentBo
     }
     y += 4;
   }
+  // CLIENTS-1: "Prepared for {client}" on the cover. Without `preparedFor` nothing here runs.
+  if (data.preparedFor) {
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(12);
+    pdf.setTextColor(...INK);
+    const forLines = pdf.splitTextToSize(`Prepared for ${data.preparedFor}`, contentWidth) as string[];
+    pdf.text(forLines, MARGIN, y);
+    y += forLines.length * 6 + 4;
+  }
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(10);
   pdf.setTextColor(...INK);
@@ -406,6 +417,15 @@ export async function buildReport(data: ReportData): Promise<jsPDF> {
     const subLines = pdf.splitTextToSize(data.subtitle, contentWidth) as string[];
     pdf.text(subLines, MARGIN, y);
     y += subLines.length * 5;
+  }
+  // CLIENTS-1: "Prepared for {client}" under the title when there is no cover. Without `preparedFor` nothing here runs.
+  if (data.preparedFor && !data.cover) {
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(10);
+    pdf.setTextColor(...INK);
+    const forLines = pdf.splitTextToSize(`Prepared for ${data.preparedFor}`, contentWidth) as string[];
+    pdf.text(forLines, MARGIN, y);
+    y += forLines.length * 5;
   }
   y += 4;
 
