@@ -1,15 +1,23 @@
 from __future__ import annotations
 
-from typing import Literal
+import json
+import os
+from pathlib import Path
+from typing import AsyncIterator, Literal
 
+import httpx
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 try:
     from backend.v2 import security as v2_security
 except ImportError:  # started from inside backend/ (render.yaml: uvicorn main:app)
     from v2 import security as v2_security
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 app = FastAPI(
     title="Bond & Sukuk Pricing Engine",
@@ -21,6 +29,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "https://noorfinance.vercel.app",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         *v2_security.extra_cors_origins(),
@@ -52,6 +62,26 @@ class InstrumentRequest(BaseModel):
 
 class DurationRequest(InstrumentRequest):
     pass
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(..., min_length=1, max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(..., min_length=1, max_length=20)
+    currentPath: str = "/"
+
+
+NOOR_GUIDE_INSTRUCTION = """You are NoorGuide, a helpful, clear, and concise guide built into NoorFinance.
+Help users understand the site's Islamic finance calculators and explain related concepts in plain language.
+Keep answers practical and concise. Financial or religious explanations are educational only, not personal financial advice or a formal Shariah fatwa.
+Never ask for API keys, passwords, or credentials."""
+
+
+def encode_chat_event(payload: dict[str, str]) -> str:
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
 def periodic_rate(annual: float, freq: int) -> float:
@@ -234,6 +264,93 @@ YIELD_CURVE = [
 def health() -> dict:
     # Superset of the original {"status": "ok"}; V2 fields are additive.
     return v2_security.health_payload()
+
+
+@app.post("/api/chat")
+async def chat(req: ChatRequest) -> StreamingResponse:
+    messages = [message for message in req.messages if message.text.strip()]
+    if not messages or messages[-1].role != "user":
+        raise HTTPException(status_code=400, detail="Please enter a question to send to NoorGuide.")
+
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="NoorGuide is not configured. Set GEMINI_API_KEY in the server environment.",
+        )
+
+    current_path = req.currentPath[:120] if req.currentPath.startswith("/") else "/"
+    payload = {
+        "systemInstruction": {
+            "parts": [{"text": f"{NOOR_GUIDE_INSTRUCTION}\n\nThe user is viewing route: {current_path}"}]
+        },
+        "contents": [
+            {
+                "role": "model" if message.role == "assistant" else "user",
+                "parts": [{"text": message.text.strip()}],
+            }
+            for message in messages[-20:]
+        ],
+        "generationConfig": {"maxOutputTokens": 1024},
+    }
+
+    async def stream_response() -> AsyncIterator[str]:
+        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent"
+        timeout = httpx.Timeout(90.0, connect=15.0)
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                async with client.stream(
+                    "POST",
+                    url,
+                    params={"alt": "sse"},
+                    headers={"x-goog-api-key": api_key},
+                    json=payload,
+                ) as response:
+                    if response.status_code != 200:
+                        if response.status_code in (401, 403):
+                            error = "Gemini rejected the API key or model access. Check the server configuration."
+                        elif response.status_code == 429:
+                            error = "The AI service is busy. Please try again shortly."
+                        else:
+                            error = f"Gemini could not answer this request (HTTP {response.status_code})."
+                        yield encode_chat_event({"error": error})
+                        return
+
+                    has_text = False
+                    async for line in response.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        raw = line[5:].strip()
+                        if not raw or raw == "[DONE]":
+                            continue
+                        try:
+                            chunk = json.loads(raw)
+                        except json.JSONDecodeError:
+                            yield encode_chat_event({"error": "The AI service returned an invalid response."})
+                            return
+
+                        for candidate in chunk.get("candidates", []):
+                            content = candidate.get("content", {})
+                            for part in content.get("parts", []):
+                                text = part.get("text")
+                                if isinstance(text, str) and text:
+                                    has_text = True
+                                    yield encode_chat_event({"text": text})
+
+                    if has_text:
+                        yield "data: [DONE]\n\n"
+                    else:
+                        yield encode_chat_event({"error": "No answer was returned. Please try again."})
+        except httpx.TimeoutException:
+            yield encode_chat_event({"error": "The AI service timed out. Please try again."})
+        except httpx.HTTPError:
+            yield encode_chat_event({"error": "Unable to contact the AI service. Please try again."})
+
+    return StreamingResponse(
+        stream_response(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/health")

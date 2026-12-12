@@ -7,6 +7,8 @@ type ChatMessage = {
   text: string;
 };
 
+const CHAT_STORAGE_KEY = "noorfinance.noorguide.messages";
+
 const STARTER_PROMPTS = [
   "Which calculator should I use for Islamic home finance?",
   "How does Ijara sukuk differ from a conventional bond?",
@@ -17,8 +19,61 @@ const STARTER_PROMPTS = [
 const WELCOME_MESSAGE: ChatMessage = {
   id: "welcome",
   role: "assistant",
-  text: "Assalamu alaikum! I'm the NoorFinance Assistant. Ask me how any calculator works, which tool fits your question, or about Islamic finance terms like Murabaha, Ijara, Sukuk, Zakat, or Faraid.",
+  text: "Assalamu alaikum! I'm NoorGuide. Ask me how any calculator works, which tool fits your question, or about Islamic finance terms like Murabaha, Ijara, Sukuk, Zakat, or Faraid.",
 };
+
+function loadSavedMessages(): ChatMessage[] {
+  const saved = window.localStorage.getItem(CHAT_STORAGE_KEY);
+  if (!saved) return [WELCOME_MESSAGE];
+
+  try {
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed)) return [WELCOME_MESSAGE];
+    const messages = parsed.filter(
+      (message): message is ChatMessage =>
+        typeof message === "object" &&
+        message !== null &&
+        "id" in message &&
+        typeof message.id === "string" &&
+        "role" in message &&
+        (message.role === "user" || message.role === "assistant") &&
+        "text" in message &&
+        typeof message.text === "string",
+    );
+    return messages.length ? messages : [WELCOME_MESSAGE];
+  } catch (cause) {
+    if (cause instanceof SyntaxError) return [WELCOME_MESSAGE];
+    throw cause;
+  }
+}
+
+function saveMessages(messages: ChatMessage[]): boolean {
+  try {
+    window.localStorage.setItem(
+      CHAT_STORAGE_KEY,
+      JSON.stringify(messages.filter((message) => message.text.trim().length > 0)),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function NoorGuideMark({ className }: { className: string }) {
+  return (
+    <svg className={className} aria-hidden="true" viewBox="0 0 40 40" fill="none">
+      <rect x="1" y="1" width="38" height="38" rx="12" fill="#E5C17C" />
+      <path
+        d="M25.5 7.8a12.3 12.3 0 1 0 6.7 22.2A13.3 13.3 0 0 1 25.5 7.8Z"
+        fill="#1A3D2E"
+      />
+      <path
+        d="m25.1 11.2 1.4 2.8 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4 1.4-2.8Z"
+        fill="#1A3D2E"
+      />
+    </svg>
+  );
+}
 
 function renderMessageText(text: string) {
   const lines = text.split("\n");
@@ -32,7 +87,7 @@ function renderMessageText(text: string) {
 
 export default function HelpChatbot() {
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const [messages, setMessages] = useState<ChatMessage[]>(loadSavedMessages);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +124,9 @@ export default function HelpChatbot() {
     }));
 
     setMessages((prev) => [...prev, userMessage, { id: assistantId, role: "assistant", text: "" }]);
+    if (!saveMessages([...messages, userMessage])) {
+      setError("NoorGuide couldn't save this conversation in your browser.");
+    }
     setInput("");
     setStreaming(true);
 
@@ -86,10 +144,17 @@ export default function HelpChatbot() {
       if (!response.ok || !contentType.includes("text/event-stream") || !response.body) {
         let message = "Unable to reach the assistant right now.";
         try {
-          const payload = (await response.json()) as { error?: string };
+          const payload = (await response.json()) as {
+            error?: string;
+            detail?: string | Array<{ msg?: string }>;
+          };
           if (payload?.error) message = payload.error;
+          else if (typeof payload?.detail === "string") message = payload.detail;
+          else if (payload?.detail?.length) {
+            message = payload.detail.map((issue) => issue.msg).filter(Boolean).join(" ");
+          }
         } catch {
-          // Keep generic fallback message if response was not JSON.
+          if (!response.ok) message = `NoorGuide is unavailable (HTTP ${response.status}).`;
         }
         throw new Error(message);
       }
@@ -119,6 +184,15 @@ export default function HelpChatbot() {
           }
           if (parsed.text) {
             accumulated += parsed.text;
+            if (
+              !saveMessages([
+                ...messages.filter((message) => message.id !== "welcome"),
+                userMessage,
+                { id: assistantId, role: "assistant", text: accumulated },
+              ])
+            ) {
+              setError("NoorGuide couldn't save this conversation in your browser.");
+            }
             setMessages((prev) =>
               prev.map((msg) => (msg.id === assistantId ? { ...msg, text: accumulated } : msg)),
             );
@@ -150,39 +224,26 @@ export default function HelpChatbot() {
     }
   }
 
-  function handleClear() {
-    if (streaming) return;
-    setMessages([WELCOME_MESSAGE]);
-    setError(null);
-  }
-
   const showSuggestions = messages.length === 1 && !streaming;
 
   return (
     <div className="chatbot-root">
       {open ? (
-        <section className="chatbot-panel" role="dialog" aria-label="NoorFinance Help Assistant">
+        <section className="chatbot-panel" role="dialog" aria-label="NoorGuide assistant">
           <header className="chatbot-header">
-            <div>
-              <h2 className="chatbot-title">NoorFinance Assistant</h2>
-              <p className="chatbot-subtitle">Calculator & Islamic finance guide</p>
+            <div className="chatbot-brand">
+              <NoorGuideMark className="chatbot-mark" />
+              <div>
+                <h2 className="chatbot-title">NoorGuide</h2>
+                <p className="chatbot-subtitle">Your Islamic finance companion</p>
+              </div>
             </div>
             <div className="chatbot-header-actions">
               <button
                 type="button"
                 className="chatbot-icon-btn"
-                onClick={handleClear}
-                disabled={streaming}
-                aria-label="Clear conversation"
-                title="Clear conversation"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                className="chatbot-icon-btn"
                 onClick={() => setOpen(false)}
-                aria-label="Close help assistant"
+                aria-label="Close NoorGuide"
               >
                 ✕
               </button>
@@ -232,7 +293,7 @@ export default function HelpChatbot() {
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Ask about a calculator or term…"
-              aria-label="Ask NoorFinance Assistant"
+              aria-label="Ask NoorGuide"
               disabled={streaming}
             />
             <button
@@ -251,25 +312,13 @@ export default function HelpChatbot() {
         className="chatbot-launcher"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        aria-label={open ? "Close help assistant" : "Open help assistant"}
-        title={open ? "Close Help" : "Ask NoorFinance Assistant"}
+        aria-label={open ? "Close NoorGuide" : "Open NoorGuide assistant"}
+        title={open ? "Close NoorGuide" : "Ask NoorGuide"}
       >
         {open ? (
           <span aria-hidden="true" className="chatbot-launcher-close">✕</span>
         ) : (
-          <svg
-            aria-hidden="true"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-          </svg>
+          <NoorGuideMark className="chatbot-mark chatbot-mark-launcher" />
         )}
       </button>
     </div>

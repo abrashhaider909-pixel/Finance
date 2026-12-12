@@ -2,17 +2,14 @@
 
 ## Run
 
-Terminal 1 — API:
+Terminal 1 — Node API:
 
 ```bash
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+npm install
+npm run dev
 ```
 
-Terminal 2 — UI:
+Terminal 2 — Vite frontend:
 
 ```bash
 cd frontend
@@ -20,7 +17,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 (Vite proxies `/api` to uvicorn on port 8000).
+Open http://localhost:5173. Vite proxies `/api` and `/health` to the Node API
+on port 3000. NoorGuide reads `GEMINI_API_KEY` from the repository-root `.env`
+file; it is used only by the server.
 
 ## How to run the tests
 
@@ -74,6 +73,8 @@ profile before that profile is updated.
    only read their own profile.
 2. Set these server-side Vercel environment variables for every deployed
    environment:
+   - `GEMINI_API_KEY` (server-side Gemini API key for NoorGuide; never use a
+     `VITE_` prefix)
    - `SUPABASE_URL`
    - `SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (required for license lookup and update;

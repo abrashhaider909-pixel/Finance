@@ -1,14 +1,19 @@
 import crypto from "node:crypto";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import express, { type Request, type Response } from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import { GoogleGenAI } from "@google/genai";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const envFilePath = path.resolve(__dirname, ".env");
+if (existsSync(envFilePath)) {
+  process.loadEnvFile(envFilePath);
+}
 const PORT = Number(process.env.PORT || 3000);
 const HOST = "0.0.0.0";
 
-const NOORFINANCE_SYSTEM_INSTRUCTION = `You are the NoorFinance Assistant, a helpful, clear, and concise guide built into the NoorFinance web application.
+const NOORFINANCE_SYSTEM_INSTRUCTION = `You are NoorGuide, a helpful, clear, and concise guide built into the NoorFinance web application.
 
 Your role:
 1. Help users understand and use NoorFinance's Islamic finance calculators and tools:
@@ -40,6 +45,28 @@ function createGeminiClient(): GoogleGenAI | null {
       },
     },
   });
+}
+
+function getGeminiFailure(cause: unknown): { status: number; message: string } {
+  const providerStatus =
+    cause && typeof cause === "object" && "status" in cause ? cause.status : undefined;
+
+  if (providerStatus === 401 || providerStatus === 403) {
+    return {
+      status: 503,
+      message: "NoorGuide could not authenticate with Gemini. Check GEMINI_API_KEY in the server environment.",
+    };
+  }
+  if (providerStatus === 429 || providerStatus === 503) {
+    return {
+      status: 503,
+      message: "NoorGuide is temporarily unavailable. Please try again shortly.",
+    };
+  }
+  return {
+    status: 502,
+    message: "NoorGuide could not get a response from Gemini. Please try again.",
+  };
 }
 
 const YIELD_CURVE = [
@@ -187,6 +214,19 @@ function parseInstrumentBody(body: Record<string, unknown>) {
 async function startServer() {
   const app = express();
   app.use(express.json());
+  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (
+      err instanceof SyntaxError &&
+      "type" in err &&
+      err.type === "entity.parse.failed"
+    ) {
+      res.status(400).json({
+        error: "Invalid JSON request body. Send a valid JSON object.",
+      });
+      return;
+    }
+    next(err);
+  });
 
   app.get(["/health", "/api/health"], (_req: Request, res: Response) => {
     res.json({ status: "ok", service: "NoorFinance API" });
@@ -327,18 +367,17 @@ async function startServer() {
   });
 
   app.post("/api/chat", async (req: Request, res: Response) => {
-    const ai = createGeminiClient();
-    if (!ai) {
-      res.status(500).json({
-        error: "Assistant is unavailable: please add your GEMINI_API_KEY in Settings > Secrets.",
-      });
-      return;
-    }
-
     const body = (req.body ?? {}) as {
       messages?: Array<{ role?: unknown; text?: unknown }>;
       currentPath?: unknown;
     };
+    if (!body || typeof body !== "object" || Array.isArray(body) || !Array.isArray(body.messages)) {
+      res.status(400).json({
+        error: "Invalid chat request. Send a JSON object with a messages array.",
+      });
+      return;
+    }
+
     const rawMessages = Array.isArray(body.messages) ? body.messages : [];
     const cleanedMessages = rawMessages
       .filter(
@@ -350,7 +389,15 @@ async function startServer() {
       .slice(-20);
 
     if (cleanedMessages.length === 0 || cleanedMessages[cleanedMessages.length - 1].role !== "user") {
-      res.status(400).json({ error: "Please enter a question to send to the assistant." });
+      res.status(400).json({ error: "Please enter a question to send to NoorGuide." });
+      return;
+    }
+
+    const ai = createGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: "NoorGuide is unavailable: set GEMINI_API_KEY in the server environment or project .env file.",
+      });
       return;
     }
 
@@ -368,7 +415,7 @@ async function startServer() {
 
     try {
       const stream = await ai.models.generateContentStream({
-        model: "gemini-4-hydrogen",
+        model: "gemini-3.8-flash",
         contents,
         config: {
           systemInstruction,
@@ -389,14 +436,11 @@ async function startServer() {
       res.write("data: [DONE]\n\n");
       res.end();
     } catch (cause) {
-      const message =
-        cause instanceof Error && cause.message
-          ? cause.message
-          : "Unable to get a response from the assistant right now.";
+      const failure = getGeminiFailure(cause);
       if (!res.headersSent) {
-        res.status(500).json({ error: message });
+        res.status(failure.status).json({ error: failure.message });
       } else {
-        res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
+        res.write(`data: ${JSON.stringify({ error: failure.message })}\n\n`);
         res.end();
       }
     }
@@ -406,15 +450,7 @@ async function startServer() {
     res.status(404).json({ error: "not_found", message: "API endpoint not available in standalone mode." });
   });
 
-  if (process.env.NODE_ENV !== "production") {
-    const { createServer: createViteServer } = await import("vite");
-    const vite = await createViteServer({
-      root: path.resolve(__dirname, "frontend"),
-      server: { middlewareMode: true, allowedHosts: true },
-      appType: "spa",
-    });
-    app.use(vite.middlewares);
-  } else {
+  if (process.env.NODE_ENV === "production") {
     const distDir = path.resolve(__dirname, "frontend", "dist");
     app.use(express.static(distDir));
     app.use((_req: Request, res: Response) => {
@@ -423,7 +459,7 @@ async function startServer() {
   }
 
   app.listen(PORT, HOST, () => {
-    console.log(`NoorFinance server running on http://${HOST}:${PORT}`);
+    console.log(`NoorFinance API server running on http://${HOST}:${PORT}`);
   });
 }
 
