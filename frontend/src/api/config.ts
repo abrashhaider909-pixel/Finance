@@ -8,9 +8,7 @@ const configuredUrlIsLoopback = configuredApiUrl
 export const API_URL =
   configuredApiUrl && (!import.meta.env.PROD || !configuredUrlIsLoopback)
     ? configuredApiUrl.replace(/\/+$/, "")
-    : import.meta.env.DEV
-      ? "http://127.0.0.1:8000"
-      : "https://noorfinance-api.onrender.com";
+    : "";
 
 export type OfflineResponse = { offline: true };
 export type ApiFetchResult = Response | OfflineResponse;

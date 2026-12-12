@@ -1,0 +1,8 @@
+{
+  "name": "NoorFinance",
+  "description": "Practical, transparent Islamic finance tools and calculators — from Sukuk and Murabaha to Zakat and Risk Lab.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

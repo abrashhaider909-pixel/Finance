@@ -30,6 +30,8 @@ import AccountSecurity from "./pages/AccountSecurity";
 import RequireAal2 from "./components/RequireAal2";
 import IdleSessionGuard from "./components/IdleSessionGuard";
 import DeviceDataNotice from "./components/DeviceDataNotice";
+import GoogleTranslate from "./components/GoogleTranslate";
+import HelpChatbot from "./components/HelpChatbot";
 import { AuthProvider } from "./context/AuthContext";
 import { VaultProvider } from "./features/phase18/hooks/useCloudVault";
 import "./site.css";
@@ -240,6 +242,8 @@ export default function App() {
           <Footer />
           <IdleSessionGuard />
           <DeviceDataNotice />
+          <GoogleTranslate />
+          <HelpChatbot />
         </div>
         </VaultProvider>
       </AuthProvider>

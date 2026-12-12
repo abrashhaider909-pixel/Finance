@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Practical, transparent Islamic finance tools and calculators — from Sukuk and Murabaha to Zakat and Risk Lab."
+    />
     <title>NoorFinance — Islamic Finance Tools</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,16 +16,26 @@
     />
   </head>
   <body>
-    <div id="google_translate_element" aria-label="Translate this page"></div>
-    
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
+      window.__noorGoogleTranslateInit = function () {
+        var el = document.getElementById("google_translate_element");
+        if (!el || el.childElementCount > 0) return;
+        if (window.google && window.google.translate && window.google.translate.TranslateElement) {
+          var layout =
+            window.google.translate.TranslateElement.InlineLayout &&
+            window.google.translate.TranslateElement.InlineLayout.SIMPLE;
+          new window.google.translate.TranslateElement(
+            layout
+              ? { pageLanguage: "en", layout: layout, autoDisplay: false }
+              : { pageLanguage: "en", autoDisplay: false },
+            "google_translate_element"
+          );
+        }
+      };
       function googleTranslateElementInit() {
-        new google.translate.TranslateElement(
-          { pageLanguage: "en", autoDisplay: false },
-          "google_translate_element"
-        );
+        window.__noorGoogleTranslateInit();
       }
     </script>
     <script
